@@ -116,14 +116,6 @@ const OptionsScreen = lazy(() =>
 const ImportWizard = lazy(() =>
   import('../../import/ui/ImportWizard').then((m) => ({ default: m.ImportWizard })))
 
-/**
- * 「이런 게임은 어떠세요?」 — 같은 사람이 만든 나머지 게임 (`OtherGames`).
- *
- * ⚠️ **지연 로드다.** 눌러야 뜨는 창이라 첫 화면이 이것을 지고 뜰 이유가 없다
- */
-const OtherGames = lazy(() =>
-  import('./OtherGames').then((m) => ({ default: m.OtherGames })))
-
 /** 패치노트 — 같은 이유로 지연 로드다 (`PatchNotes`) */
 const PatchNotes = lazy(() =>
   import('./PatchNotes').then((m) => ({ default: m.PatchNotes })))
@@ -192,8 +184,6 @@ function TitleMenu() {
   const [confirmRestore, setConfirmRestore] = useState(false)
   /** 에셋 설치 화면이 떠 있는가 */
   const [importing, setImporting] = useState(false)
-  /** 「이런 게임은 어떠세요?」가 떠 있는가 */
-  const [showOther, setShowOther] = useState(false)
   const [showPatch, setShowPatch] = useState(false)
   const [showBug, setShowBug] = useState(false)
   const [showMore, setShowMore] = useState(false)
@@ -561,7 +551,7 @@ function TitleMenu() {
     setCursor((c) => clampCursor(c, delta, entries.length))
   }
   /** 타이틀 위에 다른 화면이 떠 있다 — 그쪽이 키를 먼저 받는다 */
-  const overlay = menuTop !== null || importing || showOther || showPatch || showBug || showMore
+  const overlay = menuTop !== null || importing || showPatch || showBug || showMore
   const askingRestore = confirmRestore && kept !== null && kept.kind !== 'none'
   /**
    * 확인 창이 떠 있다 — 키는 그 창의 것이다 (`TitleConfirm`).
@@ -1002,14 +992,6 @@ function TitleMenu() {
         </ChunkBoundary>
       )}
 
-      {showOther && (
-        <ChunkBoundary where="이런 게임은 어떠세요?">
-          <Suspense fallback={null}>
-            <OtherGames onClose={() => { setShowOther(false) }} />
-          </Suspense>
-        </ChunkBoundary>
-      )}
-
       {showPatch && (
         <ChunkBoundary where="패치노트">
           <Suspense fallback={null}>
@@ -1037,7 +1019,6 @@ function TitleMenu() {
               onOptions={() => { setShowMore(false); useMenuStore.getState().open('options') }}
               onPatchNotes={() => { setShowMore(false); setShowPatch(true); setNewPatch(false) }}
               onBugReport={() => { setShowMore(false); setShowBug(true) }}
-              onOtherGames={() => { setShowMore(false); setShowOther(true) }}
               onClose={() => { setShowMore(false) }}
             />
           </Suspense>

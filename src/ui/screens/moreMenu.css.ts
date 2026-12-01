@@ -37,6 +37,8 @@ export const item = style({
   color: vars.ink.normal,
   fontFamily: vars.font.ui,
   textAlign: 'left',
+  // 「이런 게임은 어떠세요?」 줄은 `<a>`다 — 밑줄 없이 단추와 같은 몸으로 선다
+  textDecoration: 'none',
   cursor: 'pointer',
   selectors: {
     // ⚠️ **브라우저 포커스 링을 따로 안 돌린다** — 표시는 금 띠(`pickBand`)가 한다. 링을 남기면 게임 커서와

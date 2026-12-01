@@ -14,7 +14,13 @@
 // 그 점을 대신 지고 있어야 한다 (`TitleScreen`의 `newPatch`).
 //
 // 줄의 부연은 전부 사실이다: 설정은 타이틀에서도 열린다는 것, 패치노트는 지금 판과 날짜,
-// 버그 제보는 어디로 가는지, 다른 게임은 무엇인지.
+// 버그 제보는 어디로 가는지, 다른 게임은 어디에 모여 있는지.
+//
+// ⚠️ **「이런 게임은 어떠세요?」는 창이 아니라 링크다.** 한때 게임 셋을 카드로 띄우는
+// 창(`OtherGames`)을 열었는데, 게임이 늘 때마다 저장소마다 목록을 고쳐야 했다. 이제는
+// 만든 사람의 게임 모음(`GAMES_URL`)을 새 탭으로 연다. `<a target="_blank">`라서
+// Z·Enter도 그 링크를 누르는 것이고(사람이 누른 키라 팝업 차단에 안 걸린다), 연 뒤에는
+// 「더보기」를 닫는다 — 돌아왔을 때 창이 떠 있으면 무엇을 하다 왔는지 헷갈린다.
 import { useRef, useState } from 'react'
 import { KeyHints } from '../common/KeyHints'
 import { bandAt } from '../common/pickBand'
@@ -25,11 +31,13 @@ import { PopAbove } from './PopAbove'
 import { NOTES } from './patchLog'
 import * as css from './moreMenu.css'
 
+/** 만든 사람의 게임 모음 — 「이런 게임은 어떠세요?」가 새 탭으로 여는 곳 */
+const GAMES_URL = 'https://siwon.it.kr/games'
+
 interface Props {
   onOptions: () => void
   onPatchNotes: () => void
   onBugReport: () => void
-  onOtherGames: () => void
   /** 안 본 판이 있나 — 「패치노트」 줄에 점을 띄운다 */
   newPatch: boolean
   /** 꼭지가 가리킬 「더보기」 칸 */
@@ -38,20 +46,21 @@ interface Props {
 }
 
 export function MoreMenu({
-  onOptions, onPatchNotes, onBugReport, onOtherGames, newPatch, anchor = null, onClose,
+  onOptions, onPatchNotes, onBugReport, newPatch, anchor = null, onClose,
 }: Props) {
   const [cursor, setCursor] = useState(0)
-  const items = useRef<(HTMLButtonElement | null)[]>([])
+  const items = useRef<(HTMLElement | null)[]>([])
 
   const latest = NOTES[0]
-  const entries = [
+  const entries: { key: string, label: string, sub: string, go: () => void, dot?: boolean, href?: string }[] = [
     { key: 'options', label: '설정', sub: '게임을 열기 전에도 바꿀 수 있습니다', go: onOptions },
     {
       key: 'patch', label: '패치노트', go: onPatchNotes, dot: newPatch,
       sub: latest === undefined ? '' : `${latest.v} · ${latest.date}`,
     },
     { key: 'bug', label: '버그 제보', sub: '만든 사람에게 곧장 갑니다', go: onBugReport },
-    { key: 'more', label: '이런 게임은 어떠세요?', sub: '같은 사람이 만든 포켓몬 웹 게임', go: onOtherGames },
+    // 링크가 새 탭을 열고, `go`는 「더보기」만 닫는다
+    { key: 'more', label: '이런 게임은 어떠세요?', sub: '만든 사람의 게임 모음 · siwon.it.kr/games', href: GAMES_URL, go: onClose },
   ]
 
   useMenuKeys({
@@ -72,23 +81,46 @@ export function MoreMenu({
           <span className={pickBand.y} aria-hidden style={bandAt('y', cursor, css.ROW)}>
             <span className={caret} />
           </span>
-          {entries.map((entry, i) => (
-            <button
-              key={entry.key}
-              ref={(node) => { items.current[i] = node }}
-              type="button"
-              aria-label={entry.label}
-              className={i === cursor ? `${css.item} ${css.itemOn}` : css.item}
-              onClick={entry.go}
-              onPointerMove={(e) => { if (pointerMoved(e)) setCursor(i) }}
-            >
-              <span className={css.name} aria-hidden>
-                {entry.label}
-                {entry.dot === true && <span className={css.dot} />}
-              </span>
-              <span className={i === cursor ? `${css.sub} ${css.subOn}` : css.sub} aria-hidden>{entry.sub}</span>
-            </button>
-          ))}
+          {entries.map((entry, i) => {
+            const inner = (
+              <>
+                <span className={css.name} aria-hidden>
+                  {entry.label}
+                  {entry.dot === true && <span className={css.dot} />}
+                </span>
+                <span className={i === cursor ? `${css.sub} ${css.subOn}` : css.sub} aria-hidden>{entry.sub}</span>
+              </>
+            )
+            const className = i === cursor ? `${css.item} ${css.itemOn}` : css.item
+            const onPointerMove = (e: React.PointerEvent): void => { if (pointerMoved(e)) setCursor(i) }
+            return entry.href === undefined ? (
+              <button
+                key={entry.key}
+                ref={(node) => { items.current[i] = node }}
+                type="button"
+                aria-label={entry.label}
+                className={className}
+                onClick={entry.go}
+                onPointerMove={onPointerMove}
+              >
+                {inner}
+              </button>
+            ) : (
+              <a
+                key={entry.key}
+                ref={(node) => { items.current[i] = node }}
+                href={entry.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={entry.label}
+                className={className}
+                onClick={entry.go}
+                onPointerMove={onPointerMove}
+              >
+                {inner}
+              </a>
+            )
+          })}
         </div>
         <div className={css.foot}><KeyHints text="↑↓ 고르기 · Z 열기 · X 닫기" /></div>
       </PopAbove>

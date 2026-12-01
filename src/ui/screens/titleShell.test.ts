@@ -4,7 +4,7 @@
 //   ① 무대(`attachKeyboard`)가 서기 전에도 Tab · 오른쪽 클릭 · 그림 끌기가 브라우저로 안 새는가
 //   ② 타이틀·부팅이 지연으로 받는 화면이 **하나하나** 청크 경계 안에 있는가 — 안 그러면
 //      하나를 못 받아도 맨 바깥 경계가 앱을 통째로 내린다
-//   ③ 타이틀 위의 창(「더보기」·「이런 게임은 어떠세요?」)이 브라우저 포커스 링을 안 돌리는가
+//   ③ 타이틀 위의 창(「더보기」)이 브라우저 포커스 링을 안 돌리는가 · 「이런 게임은 어떠세요?」가 새 탭 링크인가
 //   ④ 세이브 확인 도구(`tools/saves/check.mjs`)가 찾는 글이 화면에 정말 있는가
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -33,7 +33,6 @@ vi.mock('../theme/day.css', () => ({ dayTheme: 'dayTheme' }))
 
 const { guardTitleShell } = await import('./TitleScreen')
 const moreMenu = await import('./moreMenu.css')
-const otherGames = await import('./otherGames.css')
 
 // 노드에는 DOM 생성자가 없다. `typingInto`·그림 판정이 이름만 보므로 세워 준다
 // (`engine/input/keys.test`와 같다)
@@ -139,7 +138,7 @@ function wrapped(source: string, name: string): boolean[] {
 
 describe('지연 화면마다 청크 경계가 따로 있다', () => {
   it.each([
-    ['src/ui/screens/TitleScreen.tsx', 6],
+    ['src/ui/screens/TitleScreen.tsx', 5],
     ['src/app/BootGate.tsx', 1],
   ])('%s', (file, expected) => {
     const source = readFileSync(resolve(file), 'utf8')
@@ -162,10 +161,31 @@ function focusRule(name: string): Record<string, unknown> | undefined {
 describe('타이틀 위의 창도 포커스 링을 안 돌린다', () => {
   it.each([
     ['더보기 · 고를 것', moreMenu.item],
-    ['이런 게임은 어떠세요? · 고를 것', otherGames.card],
-    ['이런 게임은 어떠세요? · 돌아가기', otherGames.close],
   ])('%s', (_where, name) => {
     expect(focusRule(name)).toMatchObject({ outline: 'none' })
+  })
+})
+
+describe('「이런 게임은 어떠세요?」는 창이 아니라 새 탭 링크다', () => {
+  const more = readFileSync(resolve('src/ui/screens/MoreMenu.tsx'), 'utf8')
+
+  it('만든 사람의 게임 모음을 새 탭으로 연다', () => {
+    expect(more).toContain("const GAMES_URL = 'https://siwon.it.kr/games'")
+    expect(more).toMatch(/label: '이런 게임은 어떠세요\?', sub: '만든 사람의 게임 모음 · siwon\.it\.kr\/games', href: GAMES_URL/)
+    expect(more).toContain('target="_blank"')
+    expect(more).toContain('rel="noopener noreferrer"')
+  })
+
+  it('Z·Enter도 같은 링크를 누른다 — 확인 키가 줄을 click()한다', () => {
+    expect(more).toMatch(/confirm: \(\) => \{ items\.current\[cursor\]\?\.click\(\) \}/)
+  })
+
+  it('타이틀에 게임 목록 창이 남아 있지 않다', () => {
+    expect(titleSource).not.toMatch(/OtherGames|showOther/)
+  })
+
+  it('링크 줄은 밑줄 없이 단추와 같은 몸이다', () => {
+    expect(rules.get(moreMenu.item)).toMatchObject({ textDecoration: 'none' })
   })
 })
 

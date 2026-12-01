@@ -4,7 +4,7 @@
 // 비켜 주어서 안내의 「X·Esc 닫기」가 둘 다 안 먹었다. 폼이 Esc만 따로 받고, 안내는
 // 칸 안에서도 맞는 말만 적는다
 import { describe, expect, it, vi } from 'vitest'
-import { BUG_HINT, describeMachine, escClosesForm } from './BugReport'
+import { BUG_HINT, describeMachine, emailBad, escClosesForm, machine } from './BugReport'
 
 describe('폼 안의 Esc', () => {
   it('입력칸에 포커스가 있어도 Esc는 닫는다', () => {
@@ -54,6 +54,33 @@ describe('함께 가는 것', () => {
     vi.stubGlobal('navigator', { userAgent: '' })
     const text = describeMachine().map((r) => `${r.label} ${r.value}`).join(' ')
     expect(text).not.toMatch(/롬|rom|해시|hash|리포트|rpsave/i)
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('답장 받을 메일', () => {
+  it('비어 있으면 괜찮다 — 선택 칸이다', () => {
+    expect(emailBad('')).toBe(false)
+    expect(emailBad('   ')).toBe(false)
+  })
+
+  it('메일 모양이면 괜찮고, 앞뒤 공백은 잘라서 본다', () => {
+    expect(emailBad('a@b.co')).toBe(false)
+    expect(emailBad('  someone@example.com  ')).toBe(false)
+  })
+
+  it('메일 모양이 아니면 막는다', () => {
+    expect(emailBad('abc')).toBe(true)
+    expect(emailBad('a@b')).toBe(true)
+    expect(emailBad('a b@c.d')).toBe(true)
+    expect(emailBad('@b.co')).toBe(true)
+  })
+
+  it('본문 끝 줄들의 맨 앞에 적은 메일, 안 적었으면 「안 적음」이다', () => {
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720 })
+    vi.stubGlobal('navigator', { userAgent: 'UA/1.0' })
+    expect(machine('a@b.co').split('\n')).toEqual(['답장 받을 메일: a@b.co', expect.stringMatching(/^판 v/), '창 1280×720', 'UA/1.0'])
+    expect(machine('').split('\n')[0]).toBe('답장 받을 메일: 안 적음')
     vi.unstubAllGlobals()
   })
 })

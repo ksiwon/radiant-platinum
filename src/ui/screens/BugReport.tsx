@@ -7,7 +7,8 @@
 //
 //   · 사람이 치고 사람이 누를 때만 나간다. 저 혼자 부르는 자리가 없다
 //   · **OPFS를 안 읽는다.** 롬 바이트도 변환 결과도 리포트도 여기 안 담긴다
-//   · 담기는 것은 사람이 친 제목·내용과 판·창 크기·브라우저 종류가 전부다
+//   · 담기는 것은 사람이 친 제목·내용(과 **적었다면** 답장 받을 메일)과 판·창 크기·
+//     브라우저 종류가 전부다. 메일은 선택이다 — 안 적으면 빈 채로 간다
 //   · 무엇이 담기는지를 **누르기 전에** 같은 화면에서 말한다
 //
 // 무엇이 나가고 무엇이 안 나가는지는 COPYRIGHT.md §11의 표가 정본이다.
@@ -36,6 +37,16 @@ const TO = 'getosukuri@gmail.com'
 
 const MAX_TITLE = 60
 const MAX_BODY = 2000
+const MAX_EMAIL = 100
+
+/** 답장 받을 메일의 모양 — 다른 게임들과 같은 식이다. 받는 쪽이 진짜인지는 모른다 */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** 적은 메일이 보낼 수 없는 모양인가. **비어 있으면 괜찮다** — 선택 칸이다 */
+export function emailBad(raw: string): boolean {
+  const reply = raw.trim()
+  return reply !== '' && !EMAIL_RE.test(reply)
+}
 
 export type Phase = 'idle' | 'sending' | 'done' | 'fail'
 
@@ -54,11 +65,18 @@ export function describeMachine(): { label: string, value: string }[] {
   ]
 }
 
-/** 메일 본문 끝에 붙는 줄들. `describeMachine`과 같은 값이다 */
-function machine(): string {
-  return describeMachine().map((row) => (
-    row.label === '게임 판' ? `판 ${row.value}` : row.label === '창 크기' ? `창 ${row.value}` : row.value
-  )).join('\n')
+/**
+ * 메일 본문 끝에 붙는 줄들. 맨 앞이 답장 받을 메일이고, 나머지는 `describeMachine`과 같은 값이다.
+ *
+ * ⚠️ **메일은 `reply_to`로도 따로 간다.** 본문에도 적는 것은 받은 메일함에서 한눈에 보이게 하려는 것이다
+ */
+export function machine(reply: string): string {
+  return [
+    `답장 받을 메일: ${reply === '' ? '안 적음' : reply}`,
+    ...describeMachine().map((row) => (
+      row.label === '게임 판' ? `판 ${row.value}` : row.label === '창 크기' ? `창 ${row.value}` : row.value
+    )),
+  ].join('\n')
 }
 
 /**
@@ -93,7 +111,10 @@ interface Props { onClose: () => void }
 export function BugReport({ onClose }: Props) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [email, setEmail] = useState('')
   const [phase, setPhase] = useState<Phase>('idle')
+  /** 보낼 때 적혀 있던 메일 — 보낸 뒤 문구가 어디로 알려 드리는지를 말한다 */
+  const [sentTo, setSentTo] = useState('')
   const first = useRef<HTMLInputElement | null>(null)
   // 「함께 가는 것」 표의 창 크기는 보내는 값 그대로 실시간이다
   const [machineRows, setMachineRows] = useState(describeMachine)
@@ -111,11 +132,13 @@ export function BugReport({ onClose }: Props) {
   // 폼이 따로 받는다(`escClosesForm`)
   useMenuKeys({ cancel: onClose }, phase !== 'sending')
 
-  const ready = title.trim() !== '' && body.trim() !== '' && phase !== 'sending'
+  const badEmail = emailBad(email)
+  const ready = title.trim() !== '' && body.trim() !== '' && !badEmail && phase !== 'sending'
 
   async function send(e: React.FormEvent): Promise<void> {
     e.preventDefault()
     if (!ready) return
+    const reply = email.trim().slice(0, MAX_EMAIL)
     setPhase('sending')
     try {
       const res = await fetch(API, {
@@ -128,12 +151,15 @@ export function BugReport({ onClose }: Props) {
           template_params: {
             name: 'Radiant Platinum 플레이어',
             title: `[레디언트] ${title.trim().slice(0, MAX_TITLE)}`,
-            message: `${body.trim().slice(0, MAX_BODY)}\n\n────────\n${machine()}`,
+            message: `${body.trim().slice(0, MAX_BODY)}\n\n────────\n${machine(reply)}`,
             to_email: TO,
+            // 안 적었으면 빈 글자다
+            reply_to: reply,
           },
         }),
       })
       if (!res.ok) throw new Error(`${String(res.status)}`)
+      setSentTo(reply)
       setPhase('done')
     } catch (err) {
       console.warn('제보를 못 보냈습니다', err)
@@ -158,7 +184,11 @@ export function BugReport({ onClose }: Props) {
         {phase === 'done' ? (
           <>
             <div className={css.doneBody}>
-              <p className={css.done}>보냈습니다. 읽고 고치겠습니다.</p>
+              <p className={css.done}>
+                {sentTo === '' ? '보냈습니다. 읽고 고치겠습니다.' : `보냈습니다. 고치면 ${sentTo}로 알려 드리겠습니다.`}
+                <br />
+                대학원생이라 답이 조금 늦을 수 있습니다.
+              </p>
               <p className={css.intro}>
                 같은 것이 또 보이면 한 번 더 적어 주세요 — 어디서 무엇을 하다가 났는지가
                 적혀 있으면 훨씬 빨리 찾습니다.
@@ -209,6 +239,26 @@ export function BugReport({ onClose }: Props) {
                   />
                 </label>
 
+                <label className={css.row}>
+                  <span className={css.label}>답장 받을 메일 (선택)</span>
+                  <input
+                    className={css.input}
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    maxLength={MAX_EMAIL}
+                    placeholder="고친 뒤 알림을 받고 싶으면 적어 주세요"
+                    aria-invalid={badEmail}
+                    onChange={(e) => { setEmail(e.target.value) }}
+                  />
+                  {badEmail && <span className={css.fieldError} role="alert">메일 주소 모양이 아닙니다</span>}
+                </label>
+
+                {/* ⚠️ 누르기 전에 같은 화면에서 늘 보인다 — 늦는 까닭과 메일을 받는 까닭을 같이 말한다 */}
+                <p className={css.notice}>
+                  만든 사람이 대학원생이라 확인과 수정이 늦을 수 있습니다. 메일을 남기시면 고친 뒤 알려 드립니다.
+                </p>
+
                 {phase === 'fail' && (
                   <p className={css.fail}>
                     못 보냈습니다. 잠시 뒤에 다시 눌러 보세요. 인터넷이 끊겨 있어도 게임은
@@ -223,6 +273,8 @@ export function BugReport({ onClose }: Props) {
                 <dl className={css.table}>
                   <dt className={css.cellHead}>적으신 글</dt>
                   <dd className={css.cellValue}>제목과 내용</dd>
+                  <dt className={css.cellHead}>적으신 메일</dt>
+                  <dd className={css.cellValue}>적은 경우만</dd>
                   {machineRows.map((row) => (
                     <Fragment key={row.label}>
                       <dt className={css.cellHead}>{row.label}</dt>
