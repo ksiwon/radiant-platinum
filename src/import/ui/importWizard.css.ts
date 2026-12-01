@@ -14,6 +14,13 @@ import { EDGE, GAP, RADIUS, TEXT } from '../../ui/theme/scale'
 import { BAR_FILL, BAR_TRACK, RULE, WINDOW } from '../../ui/theme/window.css'
 import { scrollList } from '../../ui/common/parts.css'
 
+/**
+ * 폰(폭 ≤640px · 높이 ≤500px) — 세로 폰은 두 칸(296px + 나머지)이 폭 360에 안 들어가 오른쪽 칸이 글자 하나 폭으로 눌리고 글이 창 밖으로 잘렸고,
+ * 가로 폰(740×360)은 오른쪽 칸의 준비물(파일 고르기)이 몇 px 높이로 눌렸다.
+ * 칸을 위아래로 쌓고, 칸마다 따로 스크롤하던 것을 창 하나의 스크롤로 바꾼다 (버그 제보 창 bugReport.css.ts 와 같은 기준)
+ */
+const PHONE = 'screen and (max-width: 640px), screen and (max-height: 500px)'
+
 export const wrap = style({
   position: 'fixed',
   inset: 0,
@@ -25,6 +32,7 @@ export const wrap = style({
   padding: `${String(GAP.loose)}px ${String(GAP.loose + 8)}px`,
   color: vars.ink.normal,
   fontFamily: vars.font.ui,
+  '@media': { [PHONE]: { padding: GAP.base } },
 })
 
 /**
@@ -164,6 +172,7 @@ export const sheet = style({
   flexDirection: 'column',
   gap: GAP.base,
   padding: `${String(GAP.wide)}px ${String(GAP.loose)}px`,
+  '@media': { [PHONE]: { height: '100%', overflowY: 'auto', padding: `${String(GAP.wide)}px ${String(GAP.wide)}px` } },
 })
 
 /** 가운데 — 왼쪽 사실 · 오른쪽 준비물과 설치 */
@@ -173,17 +182,20 @@ export const split = style({
   display: 'grid',
   gridTemplateColumns: '296px minmax(0, 1fr)',
   columnGap: GAP.loose,
+  '@media': { [PHONE]: { flex: '0 0 auto', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: GAP.wide } },
 })
 
 /** 왼쪽 — 「이 기기 안에서만」의 사실 넷. 접지 않는다 (IMPORT.md §4). 모자라면 이 칸만 스크롤한다 */
 export const facts = style({
   minHeight: 0,
   borderRight: RULE,
+  '@media': { [PHONE]: { borderRight: 'none', borderBottom: RULE, paddingBottom: GAP.wide } },
 })
 export const factsScroll = style([scrollList, {
   flex: '1 1 auto',
   minHeight: 0,
   paddingRight: GAP.base + 6,
+  '@media': { [PHONE]: { overflowY: 'visible', maskImage: 'none', paddingRight: 0 } },
 }])
 
 /** `ScrollPane`의 바깥 — 칸 자리를 잡고 손잡이 홈(오른쪽 6px)을 그 안에 세운다 */
@@ -213,6 +225,7 @@ export const scrollInner = style([scrollList, {
   flexDirection: 'column',
   gap: GAP.wide,
   paddingRight: GAP.base + 6,
+  '@media': { [PHONE]: { overflowY: 'visible', maskImage: 'none', paddingRight: 0 } },
 }])
 
 /** 설치 줄 — 준비물과 같은 구획 안이라 눈이 안 움직인다. 길어지면 이 줄만 스크롤한다 */
@@ -226,6 +239,7 @@ export const actions = style({
   paddingTop: GAP.base,
   borderTop: RULE,
   scrollbarWidth: 'thin',
+  '@media': { [PHONE]: { maxHeight: 'none', overflowY: 'visible' } },
 })
 
 export const title = style({
