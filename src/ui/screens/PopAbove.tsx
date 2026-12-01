@@ -5,7 +5,7 @@
 //
 // 자리는 순수 함수(`placeAbove`)가 정한다 — 원인 칸의 가운데에 창의 가운데를 맞추되 화면 가장자리를 안 넘고, 꼭지는 칸의
 // 가운데를 가리킨다.
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NIB } from '../theme/scale'
 import { popoverSide } from '../theme/window.css'
 import * as css from './popAbove.css'
@@ -39,16 +39,26 @@ export function PopAbove(
   },
 ) {
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  const [cover, setCover] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!anchor) return
     const place = (): void => {
       const r = anchor.getBoundingClientRect()
       const at = placeAbove(r, width, window.innerWidth)
+      const wide = Math.min(width, window.innerWidth - EDGE_MARGIN * 2)
+      // ⚠️ **칸 위 빈자리에 안 들어가면 덮어 선다.** 폰 가로(812×375)에서 「더보기」 네 줄이 화면 위로 넘쳐 윗줄을 못 골랐다 —
+      // 그때는 꼭지를 떼고 아래 창을 덮어 화면 바닥에서 세우며, 그래도 길면 안에서 스크롤한다. 높이는 실제 폭에서 잰다(폭이 줄바꿈을 바꾼다)
+      if (box.current) box.current.style.width = `${String(wide)}px`
+      const tall = (box.current?.scrollHeight ?? 0) > r.top - NIB - 4 - EDGE_MARGIN
+      setCover(tall)
       setStyle({
         left: at.left,
-        bottom: window.innerHeight - r.top + NIB + 4,
-        width: Math.min(width, window.innerWidth - EDGE_MARGIN * 2),
+        width: wide,
         ['--nib-at' as string]: `${String(at.nibAt)}px`,
+        ...(tall
+          ? { bottom: EDGE_MARGIN, maxHeight: window.innerHeight - EDGE_MARGIN * 2, overflowY: 'auto' }
+          : { bottom: window.innerHeight - r.top + NIB + 4 }),
       })
     }
     place()
@@ -57,7 +67,7 @@ export function PopAbove(
   }, [anchor, width])
 
   return (
-    <div className={[css.root, popoverSide.bottom, className ?? ''].filter(Boolean).join(' ')} style={style}>
+    <div ref={box} className={[css.root, cover ? '' : popoverSide.bottom, className ?? ''].filter(Boolean).join(' ')} style={style}>
       {children}
     </div>
   )

@@ -10,7 +10,9 @@ import { vars } from '../theme/contract.css'
 import { EDGE, GAP, RADIUS, TEXT } from '../theme/scale'
 import { RULE, WINDOW, riseIn, scrim } from '../theme/window.css'
 
-export const over = style([scrim, { zIndex: 20 }])
+// ⚠️ **막의 칸 하나를 막 높이로 못 박는다.** `scrim`의 줄은 기본(auto)이라 창 높이(`--h`)만큼 자라서, 창의 `maxHeight: 100%`가
+// 그 자란 줄을 기준으로 잡혀 아무것도 안 줄였다 — 폰 가로(812×375 · 844×390)에서 560 높이 창이 위아래로 넘쳐 「보내기」에 닿지 못했다
+export const over = style([scrim, { zIndex: 20, gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)' }])
 
 export const window_ = style([riseIn, {
   ...WINDOW,
