@@ -185,7 +185,7 @@ export function BugReport({ onClose }: Props) {
           <>
             <div className={css.doneBody}>
               <p className={css.done}>
-                {sentTo === '' ? '보냈습니다. 읽고 고치겠습니다.' : `보냈습니다. 고치면 ${sentTo}로 알려 드리겠습니다.`}
+                {sentTo === '' ? '보냈습니다. 읽고 고치겠습니다.' : `보냈습니다. 고치면 ${sentTo} 주소로 알려 드리겠습니다.`}
                 <br />
                 대학원생이라 답이 조금 늦을 수 있습니다.
               </p>
