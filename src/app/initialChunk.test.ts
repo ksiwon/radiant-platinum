@@ -114,4 +114,23 @@ describe('초기 청크', () => {
     // 깨우기는 남는다 — 첫 제스처를 놓치면 소리가 영영 안 난다 (§11.1)
     expect(seen).toContain(resolve('src/engine/audio/unlock.ts'))
   })
+
+  /**
+   * ⚠️ **번식 규칙과 팩토리 표도 첫 화면 밖이다** (REPAIR §197).
+   *
+   * 세이브 스토어가 새 게임의 **빈 자리 하나씩**(`newDaycare` · `newFactoryRecords`)을
+   * 읽으려고 `breeding` · `frontier/records`를 정적으로 잡고 있었다. 그러면 궁합 ·
+   * 유전 · 알 · 부화와 세트 뽑기 · 라운드 표가 통째로 딸려 온다 — 둘이 첫 화면
+   * gzip에 3.6kB였고, 예산까지 0.7kB 남은 자리에서 §180~§196이 2.8kB를 얹자
+   * `pnpm build`가 섰다(152.1kB > 150.0kB). 빈 것을 만드는 자리만 따로 뺐다
+   */
+  it('번식 규칙 · 팩토리 표는 첫 화면 그래프에 없다', () => {
+    for (const at of ['src/engine/pokemon/breeding.ts', 'src/engine/frontier/records.ts',
+      'src/engine/frontier/factory.ts', 'src/engine/frontier/factoryTables.ts']) {
+      expect(seen, at).not.toContain(resolve(at))
+    }
+    // 빈 것을 만드는 자리는 남는다 — 세이브 스토어가 설 때 바로 부른다
+    expect(seen).toContain(resolve('src/engine/pokemon/daycareState.ts'))
+    expect(seen).toContain(resolve('src/engine/frontier/recordsState.ts'))
+  })
 })

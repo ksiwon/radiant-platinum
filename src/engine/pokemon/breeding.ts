@@ -9,6 +9,7 @@ import type { Species, Stats } from '../../data/schema'
 import { genderOf, type MoveSlot, type PokemonInstance, type Rng } from './instance'
 import { natureOf } from './instance'
 import { hatchedAt, metToday } from './origin'
+import type { DaycareState } from './daycareState'
 
 /** `generated/egg_groups.txt`. 줄 번호가 곧 값이다 */
 export const EggGroup = {
@@ -81,27 +82,8 @@ export const INCENSE_BABIES: readonly (readonly [number, number, number])[] = [
   [433, 321, 358], // 종이 ← 청아한향로 · 없으면 치렁
 ]
 
-/** 육성가에 맡긴 한 마리. 개체 그대로에 맡긴 뒤의 걸음이 붙는다 */
-interface DaycareMon {
-  mon: PokemonInstance
-  /** 맡긴 뒤 걸은 수. 경험치와 요금이 이걸 본다 */
-  steps: number
-  /** 맡길 때의 레벨. 몇 레벨 올랐는지를 이걸로 센다 */
-  levelIn: number
-}
-
-export interface DaycareState {
-  /** 두 자리. 앞에서부터 채운다 */
-  slots: (DaycareMon | null)[]
-  /** 알이 생겼으면 그 개체의 PID. 0이면 아직 없다 (`offspringPersonality`) */
-  eggPid: number
-  /** 알 주기 계수기 (`Daycare_GetStepCounter`). 255마다 부화 걸음이 깎인다 */
-  cycle: number
-}
-
-export function newDaycare(): DaycareState {
-  return { slots: [null, null], eggPid: 0, cycle: 0 }
-}
+// ⚠️ 육성가 자리의 모양(`DaycareState`)과 빈 것(`newDaycare`)은 `daycareState.ts`에
+// 있다 — 세이브 스토어가 그 둘 때문에 이 파일을 통째로 첫 화면에 끌어왔다 (REPAIR §197)
 
 // ── 궁합 ─────────────────────────────────────────────────────────────────────
 

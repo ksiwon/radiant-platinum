@@ -10,7 +10,7 @@
 //
 // ⚠️ **없는 과거를 지어내지 않는다.** 1~6으로 저장된 리포트는 세상에 없다 —
 // 판이 7에서 처음 올랐고, 그래서 표가 7에서 시작한다.
-import { newDaycare } from '../../engine/pokemon/breeding'
+import { newDaycare } from '../../engine/pokemon/daycareState'
 import { dayNumber, minuteNumber, newDaily } from '../../engine/world/daily'
 import { newRecentRoutes, newRoamers } from '../../engine/world/roamer'
 import { newJournal } from '../../engine/world/journal'
@@ -22,7 +22,7 @@ import { newRadarRecords, RADAR_BATTERY_STEPS } from '../../engine/world/pokeRad
 import { newBerryPatches } from '../../engine/world/berryPatches'
 import { newSafari, TRAM_START } from '../../engine/world/safari'
 import { newFashionCase } from '../../engine/world/fashionCase'
-import { newFactoryRecords } from '../../engine/frontier/records'
+import { newFactoryRecords } from '../../engine/frontier/recordsState'
 import { newGameRecords } from '../../engine/world/gameRecords'
 import { newMailbox } from '../../engine/world/mail'
 import { newEasyChatUnlocks } from '../../engine/world/easyChat'

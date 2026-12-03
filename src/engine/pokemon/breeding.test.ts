@@ -11,10 +11,11 @@ import { withData } from '../../data/romData.testkit'
 import {
   Compatibility, EggGroup, HATCHED_FRIENDSHIP, INCENSE_BABIES, INHERITED_IVS,
   compatibility, daycareStep, eggCycleLength, eggMoveset, eggSpeciesAndParents,
-  hatch, hatchStep, incenseSpecies, inheritedIvs, newDaycare, offspringPid,
-  voltTackle, type DaycareState,
+  hatch, hatchStep, incenseSpecies, inheritedIvs, offspringPid,
+  voltTackle,
 } from './breeding'
 import { ABILITY_FLAME_BODY, ABILITY_MAGMA_ARMOR } from './breeding'
+import { newDaycare, type DaycareState } from './daycareState'
 import type { PokemonInstance } from './instance'
 import { noOrigin } from './origin'
 

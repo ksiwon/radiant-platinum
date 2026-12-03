@@ -30,7 +30,9 @@ export { DEX_BYTES, dexHas, dexSet } from '../engine/pokemon/dex'
 export type { DexField } from '../engine/pokemon/dex'
 import { DEX_BYTES, dexSet, type DexField } from '../engine/pokemon/dex'
 import { dayNumber, newDaily, type DailyState } from '../engine/world/daily'
-import { newDaycare, type DaycareState } from '../engine/pokemon/breeding'
+// ⚠️ `breeding`이 아니라 `daycareState`다 — 빈 자리 하나 때문에 번식 규칙이 통째로
+// 첫 화면에 실렸었다 (REPAIR §197 · `app/initialChunk.test.ts`)
+import { newDaycare, type DaycareState } from '../engine/pokemon/daycareState'
 import {
   newRecentRoutes, newRoamers, type RecentRoutes, type Roamer,
 } from '../engine/world/roamer'
@@ -46,7 +48,8 @@ import { newSealCase } from '../engine/world/sealCase'
 import { newCapsules, type BallSeal } from '../engine/world/ballCapsule'
 import { newMailbox, type Mail } from '../engine/world/mail'
 import { newEasyChatUnlocks, type EasyChatUnlocks } from '../engine/world/easyChat'
-import { newFactoryRecords, type FactoryRecords } from '../engine/frontier/records'
+// ⚠️ `records`가 아니라 `recordsState`다 — 같은 이유 (`factory` · `factoryTables`가 딸려 온다)
+import { newFactoryRecords, type FactoryRecords } from '../engine/frontier/recordsState'
 import { newGameRecords } from '../engine/world/gameRecords'
 import { newJournal, type JournalEntry } from '../engine/world/journal'
 import { newPoketch, type PoketchState } from '../engine/world/poketch'

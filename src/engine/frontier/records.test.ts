@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { ChallengeType } from './factory'
 import {
-  beginChallenge, clearSuspended, dropStreak, factorySlot, FACTORY_SLOTS, finishChallenge,
-  newFactoryRecords, recordAt, suspendChallenge, type FactorySuspended,
+  beginChallenge, clearSuspended, dropStreak, factorySlot, finishChallenge,
+  recordAt, suspendChallenge,
 } from './records'
+import { FACTORY_SLOTS, newFactoryRecords, type FactorySuspended } from './recordsState'
 
 describe('넉 줄', () => {
   it('레벨50·오픈레벨 × 싱글·더블', () => {
