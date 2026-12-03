@@ -18,13 +18,17 @@
 // 크기로 막던 것을 걸음으로 막는다. 지우기 전에 파일로 받아 두는 것은 그대로다
 // (`resetSave`).
 //
+// ⚠️ **자동 저장도 「하던 것」이다** (REPAIR §181). 「시작」은 자동 저장 칸도 지우고, 「이어하기」로 리포트에서 이어 가면
+// 다음 자동 저장이 그 칸을 덮는다. 그래서 리포트보다 최근인 자동 저장이 있으면 두 단추 다 **한 번 묻는다**
+// (`needsNewConfirm` · `continueChoice`). 리포트 없이 자동 저장만 있는 사람에게는 「이어하기」가 그 자동 저장을 연다.
+//
 // 요약 넷(주인공·플레이 시간·도감·배지)의 글은 원작 `main_menu_options` 뱅크에서
 // 온다. 우리가 이름을 새로 짓지 않는다.
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 import { loadUiText, MAIN_MENU } from '../../data/uiText'
 import { readAutosaveDetailed, readReportDetailed, readSaveTimes } from '../../state/report'
-import { NOT_WRITER_WHY } from '../../state/writerLock'
+import { refusalWhy } from '../../state/writerLock'
 import { useMenuStore } from '../../state/menuStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { APP_ROOT } from '../../data/assetBase'
@@ -136,6 +140,77 @@ const CALLOUT_W = 470
 /** 알림이 저절로 사라지는 때 */
 const NOTICE_MS = 6000
 
+/** 저장소가 약속을 거부했을 때의 알림 — 단추가 말없이 안 먹는 것으로 보이지 않게 (REPAIR §181) */
+const STORAGE_DEAD = '브라우저 저장소를 읽지 못했습니다 — 탭을 닫았다가 다시 열어 주세요'
+
+/**
+ * 리포트보다 **더 최근인** 자동 저장의 사정 (`scene/autosave`).
+ *
+ * - `none` — 자동 저장이 없거나 리포트가 같거나 더 최근이다
+ * - `ok` — 있고 읽힌다. 「이어하기」가 고르게 한다
+ * - `unreadable` — 있는데 이 버전이 못 읽는다. 열 수는 없지만 **지워지거나 덮일 수 있는 것**이라 묻는 데는 든다
+ */
+type NewerAuto = 'none' | 'ok' | 'unreadable'
+
+/**
+ * 「시작」이 지우기 전에 한 번 물어야 하는가 — 지워질 것이 하나라도 있으면 묻는다.
+ *
+ * ⚠️ **자동 저장만 있어도 묻는다.** 한때 조건이 리포트뿐이라, 리포트를 한 번도 안 쓰고 자동 저장으로만 이어 온 사람이
+ * 타이틀에서 누른 Enter 한 번에 그 자동 저장이 지워졌다(`resetSave`가 두 칸을 다 지운다 — 코드로 따진 것이다)
+ */
+export function needsNewConfirm(hasSave: boolean, unreadable: boolean, auto: NewerAuto): boolean {
+  return hasSave || unreadable || auto !== 'none'
+}
+
+/**
+ * 「이어하기」가 할 일.
+ *
+ * - `report` — 리포트에서 잇는다. 원칙이다(「이어하기는 리포트한 자리」)
+ * - `auto` — 리포트가 없고 읽히는 자동 저장만 있다. 그것을 연다 — 달리 이을 것이 없다
+ * - `ask` — 리포트도 있고 더 최근인 자동 저장도 있다. 리포트에서 이으면 다음 자동 저장이 그 칸을 덮으므로 고르게 한다
+ * - `none` — 이을 것이 없다 (못 읽는 것만 있는 때도 여기다 — 그 사정은 줄 2가 적는다)
+ */
+export function continueChoice(hasSave: boolean, auto: NewerAuto): 'report' | 'auto' | 'ask' | 'none' {
+  if (!hasSave) return auto === 'ok' ? 'auto' : 'none'
+  return auto === 'none' ? 'report' : 'ask'
+}
+
+/** 확인 창에 적는 판 한 줄 — 사람이 알아볼 수 있는 것은 이름과 시간이다 */
+interface HeldGame { name: string, playtimeMs: number }
+
+/**
+ * 「시작」 확인 창의 글 — **무엇이 지워지는지를 있는 그대로** 적는다.
+ *
+ * 리포트가 있으면 리포트를 앞세우고, 더 최근인 자동 저장이 있으면 그것도 같이 지워진다고 덧붙인다. 리포트가 없으면
+ * 남은 것(자동 저장 · 못 읽는 리포트)을 그 이름으로 부른다 — 「지금 리포트가 지워집니다」라고 하면 없는 것을 말하게 된다
+ */
+export function newConfirmText(held: {
+  report: HeldGame | null
+  /** 저장돼 있지만 이 버전이 못 읽는 리포트가 있다 */
+  unreadable: boolean
+  /** 리포트보다 최근이고 읽히는 자동 저장 */
+  auto: HeldGame | null
+  /** 리포트보다 최근인데 이 버전이 못 읽는 자동 저장이 있다 */
+  autoStuck: boolean
+}): string {
+  const line = (g: HeldGame): string => `${g.name || '이름 없음'} · ${clock(g.playtimeMs)}`
+  if (held.report !== null) {
+    return `하던 모험이 있습니다 — ${line(held.report)}\n`
+      + '처음부터 시작하면 지금 리포트가 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
+      + (held.auto !== null
+        ? `\n리포트보다 최근인 자동 저장(${clock(held.auto.playtimeMs)})도 같이 지워집니다.`
+        : held.autoStuck ? '\n리포트보다 최근인 자동 저장도 같이 지워집니다.' : '')
+  }
+  if (held.auto !== null) {
+    return `하던 모험의 자동 저장이 있습니다 — ${line(held.auto)}\n`
+      + '처음부터 시작하면 그 자동 저장이 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
+  }
+  // 조사까지 같이 든다 — 「리포트」는 받침이 없다
+  const what = !held.unreadable ? '자동 저장이' : held.autoStuck ? '리포트와 자동 저장이' : '리포트가'
+  return `이 버전이 못 읽는 ${what} 있습니다\n`
+    + `처음부터 시작하면 그 ${what} 지워집니다. 지우기 전에 원본을 세이브 파일로 받아 둡니다.`
+}
+
 /**
  * 타이틀 — **이 탭에서 이미 세계를 세웠으면 통째로 다시 켠다** (원작의 리셋).
  *
@@ -167,12 +242,25 @@ function TitleMenu() {
    * 리포트 칸은 안 바뀌므로 「이어하기」는 그대로 리포트로 가고, 이것은 따로 고르는 길이다
    */
   const [auto, setAuto] = useState<SaveData | null>(null)
+  /**
+   * 자동 저장 칸을 어디까지 읽었나 — `reading`이면 아직 모른다.
+   *
+   * ⚠️ **모르는 동안에는 「시작」도 「이어하기」도 아무 일을 안 한다.** 리포트와 자동 저장은 따로 읽혀서, 리포트가 먼저
+   * 오고 자동 저장이 아직인 틈이 있다 — 그 틈에 누르면 「지워질 자동 저장이 있는가」를 모르는 채로 지우거나 덮는 갈래로
+   * 간다(리포트를 읽기 전의 「시작」과 같은 자리다 · 아래 `new` 칸).
+   * `unreadable`은 더 최근인 자동 저장이 있는데 이 버전이 못 읽는다는 뜻이다 — `auto`는 null이지만 없는 것이 아니다
+   */
+  const [autoState, setAutoState] = useState<'reading' | NewerAuto>('reading')
+  /** 두 칸을 다시 읽게 하는 손잡이 — 이어하기가 실패했을 때 화면이 본 것이 옛것이다 */
+  const [reread, setReread] = useState(0)
   /** 저장돼 있지만 **이 판이 못 읽는** 리포트. 없는 것과 다른 일이다 */
   const [unreadable, setUnreadable] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState<(ImportPreview & { ok: true }) | null>(null)
-  /** 「시작」을 눌렀는데 하던 리포트가 있다. 지우기 전에 한 번 묻는다 */
+  /** 「시작」을 눌렀는데 하던 것(리포트 · 자동 저장)이 있다. 지우기 전에 한 번 묻는다 */
   const [confirmNew, setConfirmNew] = useState(false)
+  /** 「이어하기」를 눌렀는데 리포트보다 최근인 자동 저장이 있다. 어느 쪽에서 이을지 한 번 묻는다 */
+  const [confirmContinue, setConfirmContinue] = useState(false)
   /**
    * 지우거나 덮기 직전에 남겨 둔 한 벌 (REPAIR.md §10 · IMPORT.md §11-8).
    *
@@ -275,10 +363,15 @@ function TitleMenu() {
       setUnreadable(got.kind === 'unreadable' ? explainStored(got.reason.kind) : null)
     }).catch(() => { if (alive) setReport(null) })
     void readSaveTimes().then(async (t) => {
-      if (t.auto === null || (t.report !== null && t.report >= t.auto)) return
-      const got = await readAutosaveDetailed(SAVE_VERSION)
-      if (alive && got.kind === 'ok') setAuto(got.save)
-    }).catch(() => { /* 자동 저장이 없는 것으로 친다 */ })
+      const newer = t.auto !== null && (t.report === null || t.auto > t.report)
+      const got = newer ? await readAutosaveDetailed(SAVE_VERSION) : null
+      if (!alive) return
+      setAuto(got?.kind === 'ok' ? got.save : null)
+      setAutoState(got === null || got.kind === 'none' ? 'none' : got.kind)
+    }).catch(() => {
+      // 자동 저장이 없는 것으로 친다 — 저장소가 죽었으면 누르는 쪽이 제 알림을 낸다(`STORAGE_DEAD`)
+      if (alive) { setAuto(null); setAutoState('none') }
+    })
     // 남겨 둔 한 벌이 있는가. **여기서는 열어 보기만 한다** — 되찾는 것은
     // 사람이 단추를 누른 뒤고, 그때까지 저장된 것은 한 바이트도 안 바뀐다
     void useSaveStore.getState().previewBackup()
@@ -287,11 +380,23 @@ function TitleMenu() {
     void loadUiText('mainMenu', locale).then((bank) => { if (alive) setText(bank) })
       .catch(() => { /* 우리 글로 떨어진다 */ })
     return () => { alive = false }
-  }, [locale])
+  }, [locale, reread])
 
   const at = (i: number, fallback: string): string => text[i] ?? fallback
 
-  /** 이어하기는 바로 필드로, 새 모험은 인트로를 거친다 */
+  /** 저장소가 약속을 거부했다 — 단추가 말없이 안 먹는 것으로 보이지 않게 알린다 */
+  const storageDead = (e: unknown): void => {
+    console.warn('[title] 저장소가 거부했다', e)
+    setNotice(STORAGE_DEAD)
+  }
+
+  /**
+   * 이어하기는 바로 필드로, 새 모험은 인트로를 거친다.
+   *
+   * ⚠️ **부은 것을 확인한 뒤에만 필드로 간다** (REPAIR §181). 한때 `loadReport`의 답을 안 보고 `/play`로 갔다 — 타이틀이
+   * 읽은 뒤에 리포트가 사라졌으면(다른 탭이 지웠다 · 못 읽게 됐다) 빈 판으로 필드에 섰다. 들머리의 문지기(`app/PlayRoute`)가
+   * 그 판을 다시 돌려보내긴 하지만, 여기서 먼저 말해 주는 쪽이 낫다 — 무슨 일인지와 할 일을 적을 수 있다
+   */
   const go = (fresh: boolean): void => {
     const save = useSaveStore.getState()
     if (fresh) {
@@ -299,15 +404,24 @@ function TitleMenu() {
       void save.resetSave().then((ok) => {
         // 다른 탭이 저장소를 쥐고 있으면 지우지 않았다 — 인트로로 보내면 이 탭에서는 저장도 못 하는 새 모험이 된다
         if (ok) void navigate('/intro')
-        else setNotice(NOT_WRITER_WHY)
-      })
+        else setNotice(refusalWhy())
+      }).catch(storageDead)
       return
     }
-    void save.loadReport().then(() => { navigate('/play') })
+    void save.loadReport().then((ok) => {
+      if (ok) { void navigate('/play'); return }
+      setNotice('리포트를 읽지 못했습니다 — 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오거나, '
+        + '「백업에서 되찾기」가 보이면 그것을 써 주세요')
+      setReread((n) => n + 1)
+    }).catch(storageDead)
   }
   /** 자동 저장에서 이어하기 — 리포트 칸은 그대로 두고 스토어만 자동 저장으로 붓는다 */
   const goAuto = (): void => {
-    void useSaveStore.getState().loadReport('auto').then((ok) => { if (ok) navigate('/play') })
+    void useSaveStore.getState().loadReport('auto').then((ok) => {
+      if (ok) { void navigate('/play'); return }
+      setNotice('자동 저장을 읽지 못했습니다')
+      setReread((n) => n + 1)
+    }).catch(storageDead)
   }
 
   // ⚠️ **파일 이름만 띄우지 않는다.** 한때 알림 칸에 `이름-날짜.rpsave` 한 줄만
@@ -319,7 +433,7 @@ function TitleMenu() {
         ? `리포트를 파일로 받았습니다 — ${got.fileName}`
           + (got.raw ? '\n(이 버전이 못 읽는 리포트라 원본 그대로 담았습니다)' : '')
         : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
-    })
+    }).catch(storageDead)
   }
 
   // ⚠️ **확인 창은 한 번에 하나만 선다.** 둘이 겹쳐 서면 키가 어느 쪽에 가는지
@@ -327,12 +441,22 @@ function TitleMenu() {
   const askNew = (): void => {
     setPending(null)
     setConfirmRestore(false)
+    setConfirmContinue(false)
     setConfirmNew(true)
+  }
+
+  const askContinue = (): void => {
+    setNotice(null)
+    setPending(null)
+    setConfirmRestore(false)
+    setConfirmNew(false)
+    setConfirmContinue(true)
   }
 
   const askRestore = (): void => {
     setNotice(null)
     setConfirmNew(false)
+    setConfirmContinue(false)
     setPending(null)
     setConfirmRestore(true)
   }
@@ -350,6 +474,7 @@ function TitleMenu() {
       const preview = await useSaveStore.getState().previewImport(raw)
       if (!preview.ok) { setPending(null); setNotice(preview.why); return }
       setConfirmNew(false)
+      setConfirmContinue(false)
       setConfirmRestore(false)
       setPending(preview)
     }).catch(() => { setNotice('파일을 읽지 못했습니다') })
@@ -361,8 +486,8 @@ function TitleMenu() {
     setPending(null)
     void useSaveStore.getState().commitImport(target).then((done) => {
       if (!done.ok) { setNotice(`불러오지 못했습니다 — ${done.why}\n지금 리포트는 그대로입니다`); return }
-      navigate('/play')
-    })
+      void navigate('/play')
+    }).catch(storageDead)
   }
 
   /** 남겨 둔 한 벌을 `.rpsave` 파일로 받는다. 못 읽는 것도 원본 그대로 나간다 */
@@ -373,7 +498,7 @@ function TitleMenu() {
         ? `백업을 파일로 받았습니다 — ${got.fileName}`
           + (got.raw ? '\n(이 버전이 못 읽는 백업이라 원본 그대로 담았습니다)' : '')
         : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
-    })
+    }).catch(storageDead)
   }
 
   /**
@@ -393,10 +518,15 @@ function TitleMenu() {
         return
       }
       void navigate('/play')
-    })
+    }).catch(storageDead)
   }
 
   const hasSave = report !== null && report !== undefined
+  /** 리포트보다 최근인 자동 저장의 사정. 아직 읽는 중이면 `none`으로 보이되, 누르는 쪽은 `slotsRead`를 먼저 본다 */
+  const newerAuto: NewerAuto = autoState === 'reading' ? 'none' : autoState
+  /** 두 칸을 다 읽었는가 — 읽기 전에는 「시작」 · 「이어하기」가 아무 일도 안 한다 */
+  const slotsRead = report !== undefined && autoState !== 'reading'
+  const continueTo = continueChoice(hasSave, newerAuto)
   /**
    * 고를 것 다섯. **한 줄에 놓이고 커서도 다섯을 다 돈다.**
    *
@@ -436,7 +566,10 @@ function TitleMenu() {
       //
       // ⚠️ **못 읽는 리포트도 「하던 것」이다.** `hasSave`만 보면 미래 판·스키마를 어긴 리포트가 있는 사람의
       // Enter 한 번이 확인 없이 `resetSave()`로 갔다 (실측 2026-10-25 · 칸의 리포트가 지워지고 백업 한 칸만 남음)
-      go: () => { if (report === undefined) return; if (hasSave || unreadable !== null) askNew(); else go(true) },
+      //
+      // ⚠️ **자동 저장도 「하던 것」이고, 그것도 읽은 뒤에 정한다** (`needsNewConfirm` · `slotsRead` · REPAIR §181).
+      // 리포트 없이 자동 저장만 있는 사람의 Enter 한 번이 확인 없이 그 자동 저장을 지웠다(코드로 따진 것이다)
+      go: () => { if (!slotsRead) return; if (needsNewConfirm(hasSave, unreadable !== null, newerAuto)) askNew(); else go(true) },
     },
     {
       key: 'continue',
@@ -447,8 +580,16 @@ function TitleMenu() {
       // 말이고 이쪽은 앱 껍데기의 말이다
       label: '이어하기',
       group: 'main',
-      off: !hasSave,
-      go: () => { if (hasSave) go(false) },
+      // ⚠️ **리포트가 없어도 자동 저장이 있으면 눌린다** — 그 사람에게 이을 것은 그 자동 저장 하나다. 리포트도 있고 더
+      // 최근인 자동 저장도 있으면 곧바로 리포트로 안 간다: 한 번 묻는다(`askContinue`). 한때는 그 자동 저장을 여는 길이
+      // 줄 2의 마우스 링크뿐이라 키보드로는 못 골랐다 (Tab은 `guardTitleShell`이 막는다)
+      off: continueTo === 'none',
+      go: () => {
+        if (!slotsRead) return
+        if (continueTo === 'report') go(false)
+        else if (continueTo === 'auto') goAuto()
+        else if (continueTo === 'ask') askContinue()
+      },
     },
     // ⚠️ **리포트가 없어도 보인다.** 새 브라우저·새 기계에서 파일을 들고 온
     // 사람에게는 이 둘이 유일한 입구인데, "리포트가 있을 때만"으로 두면
@@ -474,7 +615,9 @@ function TitleMenu() {
     { key: 'more', label: '더보기', group: 'more', dot: newPatch,
       go: () => {
         // ⚠️ **열 때 다른 뜨는 창을 닫는다.** 확인 창이 뜬 채 더보기가 열리면 두 창이 같은 자리에 겹친다
-        if (!showMore) { setConfirmNew(false); setPending(null); setConfirmRestore(false); setNotice(null) }
+        if (!showMore) {
+          setConfirmNew(false); setConfirmContinue(false); setPending(null); setConfirmRestore(false); setNotice(null)
+        }
         setShowMore(!showMore)
       },
     },
@@ -533,16 +676,19 @@ function TitleMenu() {
    * ⚠️ **첫 칸이 「시작」이라 그렇다.** 타이틀이 뜨자마자 Enter를 누르는 사람이
    * 있는데, 그 자리에 「시작」이 있으면 하던 모험이 지워진다 — 지우기 전에
    * 백업을 뜨긴 하지만(`go`) 그건 되돌리는 길이지 안 겪는 것이 아니다.
-   * 리포트는 비동기로 오므로 온 뒤에 옮긴다
+   * 리포트는 비동기로 오므로 온 뒤에 옮긴다.
+   *
+   * 자동 저장만 있는 사람도 같다 — 그 자리의 「시작」은 그 자동 저장을 지운다
    */
+  const canContinue = continueTo !== 'none'
   useEffect(() => {
-    if (!hasSave || moved.current) return
+    if (!canContinue || moved.current) return
     const at = entries.findIndex((e) => e.key === 'continue')
     if (at >= 0) setCursor(at)
     // entries는 매 렌더 새로 만들어지므로 의존성에 넣지 않는다 — 넣으면 사람이
     // 커서를 옮긴 직후에도 이 효과가 다시 돌아 도로 끌어온다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasSave])
+  }, [canContinue])
   // ⚠️ **버튼이 가로로 놓인다** (`titleScreen.css`의 `menu`가 `flex-direction: row`).
   // 한동안 ↑↓만 묶여 있어서, 나란히 놓인 것을 보고 ←→를 누르면 아무 일도 안
   // 일어났다. 네 방향을 다 받는다
@@ -560,7 +706,7 @@ function TitleMenu() {
    * 차림표를 움직이고 눌렀다 — 「시작」에서 Z를 다시 누르면 같은 창만 또 열리고,
    * →로 「이어하기」에 가서 Z를 누르면 창이 뜬 채로 게임에 들어갔다
    */
-  const asking = confirmNew || pending !== null || askingRestore
+  const asking = confirmNew || confirmContinue || pending !== null || askingRestore
   useMenuKeys({
     left: () => { move(-1) },
     right: () => { move(1) },
@@ -609,7 +755,7 @@ function TitleMenu() {
 
   // ⚠️ **뜨는 창은 사람이 부른 것에 한한다.** 확인 창 셋은 서로 겹치지 않고(`askNew` 등), 알림은 방금 누른 칸에 붙는다.
   // 못 읽는 리포트와 어긋난 에셋은 **그 일을 고치는 칸에 커서가 있을 때만** 자세한 안내가 선다 — 기본 상태는 그림을 안 가린다
-  const confirmAnchor = askingRestore ? 'restore' : pending ? 'load' : confirmNew ? 'new' : null
+  const confirmAnchor = askingRestore ? 'restore' : pending ? 'load' : confirmNew ? 'new' : confirmContinue ? 'continue' : null
   const showUnreadable = unreadable !== null && cursorKey === 'backup'
   const showBroken = assetBroken && cursorKey === 'import'
   const callout = confirmAnchor !== null || notice !== null || showUnreadable || showBroken
@@ -771,11 +917,17 @@ function TitleMenu() {
                 ⚠️ **남겨 둔 한 벌이 있으면 그 말을 여기서 한다.** 리포트가 없는 사람이 바로 그 한 벌을 찾는 사람이다.
                 ⚠️ **못 읽는 리포트가 있으면 「없습니다」라고 안 한다.** 「있는데 못 읽는다」를 말하는데 「없다 — 「시작」으로…」를
                 같이 띄우면 남은 리포트를 덮는 길로 이끈다
+                ⚠️ **자동 저장만 있을 때도 「없습니다 — 「시작」으로…」라고 안 한다** (REPAIR §181). 그 「시작」이 바로 그 자동
+                저장을 지우는 길이다. 이을 것이 있다는 것과 어느 단추인지를 적는다. 자동 저장 칸을 읽기 전에는 말을 미룬다
               */
-              report === null && (
+              report === null && autoState !== 'reading' && (
                 <p className={css.status}>
                   {unreadable !== null
                     ? '저장된 리포트를 이 버전이 못 읽습니다'
+                    : auto !== null
+                      ? '리포트는 없지만 자동 저장이 있습니다 — 「이어하기」로 자동 저장에서 이어합니다'
+                    : autoState === 'unreadable'
+                      ? '리포트는 없고, 남아 있는 자동 저장은 이 버전이 못 읽습니다'
                     : kept !== null && kept.kind !== 'none'
                       ? '이어할 리포트가 없습니다 — 「백업에서 되찾기」로 지우기 직전에 남겨 둔 한 벌을 '
                         + '열어 보거나, 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오세요'
@@ -786,7 +938,8 @@ function TitleMenu() {
             )}
             {/*
               ⚠️ **자동 저장은 고르는 사람만 연다.** 리포트보다 더 최근일 때만 선다 — 탭이 죽어 리포트 뒤의 진행을 잃은 사람이
-              찾는 길이다. 「이어하기」를 바꾸지 않는다(그것은 리포트한 자리다)
+              찾는 길이다. 「이어하기」의 자리를 바꾸지 않는다(그것은 리포트한 자리다) — 다만 이것이 서 있는 동안에는
+              「이어하기」도 한 번 묻는다(`askContinue`). 마우스로는 여기서 곧바로 연다
             */}
             {auto !== null && (
               <button
@@ -917,9 +1070,12 @@ function TitleMenu() {
             {confirmNew && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {'하던 모험이 있습니다 — '}
-                  {`${report?.trainer.name || '이름 없음'} · ${clock(report?.trainer.playtimeMs ?? 0)}\n`}
-                  {'처음부터 시작하면 지금 리포트가 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'}
+                  {newConfirmText({
+                    report: report ? { name: report.trainer.name, playtimeMs: report.trainer.playtimeMs } : null,
+                    unreadable: unreadable !== null,
+                    auto: auto !== null ? { name: auto.trainer.name, playtimeMs: auto.trainer.playtimeMs } : null,
+                    autoStuck: autoState === 'unreadable',
+                  })}
                 </p>
                 {/* ⚠️ **커서는 「그만두기」에서 시작한다.** 이 창은 「시작」에서 Enter로 열린다 — 그 Enter를 길게 누르고
                     있으면 반복 키가 곧바로 리포트를 지운다 */}
@@ -930,6 +1086,39 @@ function TitleMenu() {
                   choices={[
                     { key: 'new', label: '처음부터 시작하기', go: () => { setConfirmNew(false); go(true) } },
                     { key: 'cancel', label: '그만두기', go: () => { setConfirmNew(false) } },
+                  ]}
+                />
+              </div>
+            )}
+
+            {/*
+              ⚠️ **리포트에서 이으면 더 최근인 자동 저장이 덮인다** (REPAIR §181). 필드에 들어서면 다음 자동 저장이 그 칸에
+              리포트 갈래의 판을 쓴다 — 탭이 죽어 타이틀로 돌아온 사람이 평소처럼 「이어하기」를 누르면, 되찾으려던 진행이
+              물음 없이 사라진다. 그래서 여기서 한 번 고르게 한다. 「이어하기는 리포트한 자리」는 그대로다: 리포트가 더
+              최근이면 이 창은 안 뜬다.
+
+              커서는 「자동 저장에서 이어하기」에서 시작한다 — 이 창이 뜨는 사람이 찾는 것이 대개 그쪽이고, 그쪽은 아무것도
+              안 덮는다(리포트 칸은 그대로다). 못 읽는 자동 저장이면 열 수가 없으므로 그 줄이 없고 커서는 「그만두기」다
+            */}
+            {confirmContinue && (
+              <div className={css.block}>
+                <p className={css.blockText}>
+                  {auto !== null
+                    ? `리포트보다 최근인 자동 저장이 있습니다 — ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}\n`
+                    : '리포트보다 최근인 자동 저장이 있지만 이 버전이 못 읽습니다\n'}
+                  {'리포트에서 이어하면 다음 자동 저장 때 그 자동 저장이 덮입니다.'}
+                </p>
+                <TitleConfirm
+                  key={auto !== null ? 'auto' : 'stuck'}
+                  enabled={!overlay}
+                  initial={auto !== null ? 'auto' : 'cancel'}
+                  onCancel={() => { setConfirmContinue(false) }}
+                  choices={[
+                    ...(auto !== null
+                      ? [{ key: 'auto', label: '자동 저장에서 이어하기', go: () => { setConfirmContinue(false); goAuto() } }]
+                      : []),
+                    { key: 'report', label: '리포트에서 이어하기', go: () => { setConfirmContinue(false); go(false) } },
+                    { key: 'cancel', label: '그만두기', go: () => { setConfirmContinue(false) } },
                   ]}
                 />
               </div>

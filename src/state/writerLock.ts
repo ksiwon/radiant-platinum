@@ -9,6 +9,12 @@
 // 이어하기·불러오기·내보내기(읽기)는 되고 리포트·자동 저장·백업·지우기·가져오기 덮기(쓰기)는 거절된다.
 // 못 잡은 탭은 락을 **대기로 걸어 둔다** — 쥔 탭이 닫히면 브라우저가 락을 풀고 대기 중이던 탭이 이어받는다.
 //
+// ⚠️ **이어받기 전에 「이 탭의 판이 옛것인가」를 묻는다** (`setStaleProbe` · REPAIR §185). 기다리는 동안 쥔 탭이 진행을
+// 저장했으면 이 탭의 메모리 판은 그보다 옛것이다. 그대로 쓰는 탭이 되면 이 탭의 자동 저장이 옛 판을 `savedAt=지금`으로 써서
+// 「더 최근」이 되고, 리포트를 쓰면 다른 탭의 리포트를 옛 진행으로 덮는다(`writerLock.test.ts`의 (d′)가 고치기 전 코드에서
+// 그 쓰기가 통과하는 것을 쟀다). 그런 탭은 **옛 판(`stale`)** 으로 남아 쓰기를 계속 거절하고, 락은 **놓는다** — 새로
+// 여는 탭(이 탭의 새로고침 포함)이 쓰는 탭이 될 수 있어야 한다.
+//
 // ⚠️ **정상 한 탭 사용이 막히면 안 된다.** 아래 어느 경우든 「쓴다」로 간주한다 (`canWrite`):
 //   - `navigator.locks`가 없다(구형 · 시험 환경) — 기능 감지로 아무것도 안 건다
 //   - 락 요청이 예외를 던지거나 거절된다 (보안 컨텍스트가 아님 · 샌드박스 iframe 등)
@@ -26,6 +32,14 @@ const LOCK_NAME = 'rp-save-writer'
 
 /** 쓰기를 거절할 때의 이유 문장 — 저장 실패의 `why`와 안내 띠가 같이 쓴다 (이 앱 껍데기의 안내는 한국어 한 벌이다) */
 export const NOT_WRITER_WHY = '다른 탭에서 이미 게임이 열려 있어 이 탭에서는 저장하지 않습니다'
+/** 옛 판 탭의 거절 문장 — 쥔 탭은 이미 닫혔으므로 「열려 있어」가 아니다. 할 일(새로고침)까지 적는다 */
+export const STALE_TAB_WHY = '다른 탭에서 저장한 더 최근 진행이 있어 이 탭(옛 판)에서는 저장하지 않습니다 — 새로고침해 주세요'
+
+/**
+ * 이어받기 전의 물음을 기다리는 상한. 넘으면 「옛 판이 아니다」로 친다 — 저장소가 대답을 안 한다고 이 탭이 락을 쥔 채
+ * 영영 읽기 전용이면 어느 탭도 못 쓴다(정상 사용이 막힌다). 값은 정한 것이다(재지 않았다)
+ */
+const PROBE_TIMEOUT_MS = 4000
 
 type Role =
   /** 락을 안 쓴다 · 아직 판정 전 · 락 요청이 실패했다 — 쓴다 */
@@ -34,11 +48,22 @@ type Role =
   | 'writer'
   /** 다른 탭이 쥐고 있다 — 읽기 전용 */
   | 'reader'
+  /** 쥔 탭은 닫혔지만 이 탭의 판이 저장소보다 옛것이다 — 읽기 전용이고, 새로고침해야 풀린다 */
+  | 'stale'
+
+/** 이 탭이 든 판이 저장소보다 옛것인가. `readerSince`는 이 탭이 읽기 전용이 된 시각(epoch ms)이다 */
+type StaleProbe = (readerSince: number) => Promise<boolean>
 
 interface State {
   role: Role
   started: boolean
   listeners: Set<() => void>
+  // ⚠️ **아래 둘은 없을 수 있다.** 이 상태는 `globalThis`에 남아 모듈 재평가(HMR)를 건너는데, 이 칸들이 생기기 전의
+  // 평가가 만든 상태에는 없다 — 읽는 쪽이 `undefined`를 기본값으로 다룬다
+  /** 읽기 전용이 된 시각 */
+  readerSince?: number
+  /** 저장소 쪽이 건 물음 (`setStaleProbe`) */
+  staleProbe?: StaleProbe
 }
 
 const KEY = Symbol.for('rp.writerLock')
@@ -53,12 +78,54 @@ function setRole(role: Role): void {
 
 /** 이 탭이 지금 저장소에 써도 되는가. 락이 없거나 판정 전이면 true */
 export function canWrite(): boolean {
-  return state.role !== 'reader'
+  return state.role !== 'reader' && state.role !== 'stale'
 }
 
-/** 읽기 전용 탭인가 (`canWrite`의 반대 — 안내 띠가 본다) */
+/** 읽기 전용 탭인가 (`canWrite`의 반대 — 안내 띠가 본다). 옛 판 탭도 읽기 전용이다 */
 export function isReadOnlyTab(): boolean {
-  return state.role === 'reader'
+  return !canWrite()
+}
+
+/** 옛 판 탭인가 — 쥔 탭이 닫혔는데도 못 쓰는 탭. 안내 띠가 할 일(새로고침)을 다르게 적는다 */
+export function isStaleTab(): boolean {
+  return state.role === 'stale'
+}
+
+/** 지금 쓰기를 거절하는 까닭 문장 — 역할에 맞는 쪽을 준다. 쓸 수 있는 탭에서 부르면 읽기 전용 문장이다 */
+export function refusalWhy(): string {
+  return state.role === 'stale' ? STALE_TAB_WHY : NOT_WRITER_WHY
+}
+
+/**
+ * 「이 탭의 판이 옛것인가」를 묻는 자를 건다 — 저장소 쪽(`saveStore`)이 모듈 평가 때 한 번 건다.
+ *
+ * ⚠️ **이 모듈이 저장소를 직접 안 읽는다.** `state/report`가 이 모듈을 import하므로 거꾸로 import하면 고리가 된다.
+ * 안 걸려 있으면(저장소 모듈을 안 받은 화면 · 시험) 묻지 않고 예전처럼 이어받는다
+ */
+export function setStaleProbe(probe: StaleProbe): void {
+  state.staleProbe = probe
+}
+
+/**
+ * 이어받아도 되는가를 묻는다 — 옛 판이면 true.
+ *
+ * ⚠️ **모르면 「아니다」다.** 물음이 던지거나 `PROBE_TIMEOUT_MS` 안에 대답이 없으면 이어받는다 — 정상 한 탭 사용을
+ * 막지 않는 것이 먼저다(머리말의 세 조건과 같은 쪽으로 기운다)
+ */
+async function wentStale(): Promise<boolean> {
+  const probe = state.staleProbe
+  if (probe === undefined) return false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      probe(state.readerSince ?? 0),
+      new Promise<boolean>((resolve) => { timer = setTimeout(() => { resolve(false) }, PROBE_TIMEOUT_MS) }),
+    ])
+  } catch {
+    return false
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
 }
 
 /** 역할이 바뀔 때 부른다. 끄는 함수를 돌려준다 (`useSyncExternalStore` 모양) */
@@ -89,12 +156,19 @@ export function startWriterLock(): void {
           return holdForever()
         }
         // 못 잡았다 — 읽기 전용으로 두고, 쥔 탭이 닫히면 이어받도록 대기로 건다
+        state.readerSince = Date.now()
         setRole('reader')
         try {
           locks
-            .request(LOCK_NAME, { mode: 'exclusive' }, () => {
+            .request(LOCK_NAME, { mode: 'exclusive' }, async () => {
+              // ⚠️ **묻는 동안은 아직 읽기 전용이다** — 역할을 먼저 바꾸면 대답이 오기 전의 자동 저장이 통과한다.
+              // 옛 판이면 콜백을 **끝낸다**: 브라우저가 락을 풀어, 새로 여는 탭이 쓰는 탭이 된다
+              if (await wentStale()) {
+                setRole('stale')
+                return
+              }
               setRole('writer')
-              return holdForever()
+              await holdForever()
             })
             .catch(() => { setRole('free') })
         } catch { setRole('free') }

@@ -9,10 +9,10 @@ import { addPlaytimeCapped } from '../engine/world/playTime'
 import { create } from 'zustand'
 import {
   backupAutosave, backupReport, clearAutosave, clearReport, readAutosaveDetailed, readBackupDetailed, readReport, readReportDetailed,
-  readSaveTimes,
+  readSaveTimes, slotsHoldAnotherAdventure,
   writeAutosaveVerified, writeReportVerified,
 } from './report'
-import { canWrite, NOT_WRITER_WHY } from './writerLock'
+import { canWrite, refusalWhy, setStaleProbe } from './writerLock'
 import { downloadPortable, saveFileName, type DownloadOutcome } from './save/download'
 import {
   buildPortable, buildPortableRaw, explainFailure, parsePortable, type PortableSave,
@@ -643,6 +643,13 @@ interface SaveStore extends SaveData {
   /** 리포트(기본)나 자동 저장을 스토어로 붓는다 */
   loadReport: (from?: 'report' | 'auto') => Promise<boolean>
   /**
+   * **지금 메모리의 판**을 `.rpsave` 파일로 받는다 — 저장소를 안 읽고 안 쓴다.
+   *
+   * 리포트 쓰기가 실패한 뒤의 대피로다(`ui/menu/SaveScreen`의 `failed` 단계). `exportReport`는 저장소에 **있던** 리포트를
+   * 주므로 못 쓴 판을 밖으로 꺼내지 못한다. 스크립트 플래그는 부르는 쪽이 먼저 끌어온다(`commitScriptState` — `report`와 같은 차례)
+   */
+  exportCurrent: (position: SaveData['position']) => ExportOutcome
+  /**
    * 지금 리포트를 `.rpsave` 파일로 받는다.
    *
    * 못 읽는 리포트여도 **원본 그대로** 내보낸다 — 버리는 것보다 낫다
@@ -690,7 +697,11 @@ interface ReportOutcome {
   saved: boolean
   /** 내부 저장이 실패한 이유. 성공이면 없다 */
   why?: string
-  /** 파일 다운로드를 시작했는가. 막혀도 위의 `saved`를 취소하지 않는다 */
+  /**
+   * 파일 다운로드를 시작했는가. 막혀도 위의 `saved`를 취소하지 않는다.
+   *
+   * ⚠️ **내부 저장이 실패해도 시도한다** — 그때는 이 파일이 지금 판의 유일한 한 벌이다 (REPAIR §183)
+   */
   backup: DownloadOutcome
   fileName: string
 }
@@ -745,6 +756,67 @@ type RestoreOutcome =
   | { ok: false; why: string }
 
 /**
+ * 이 메모리 판이 **아무 모험도 아닌 빈 판**인가 — 스토어가 처음 선 그대로(`createNewSave`)인 판이다.
+ *
+ * 리포트를 찾았는데 없었거나(`loadReport`가 false), 지운 직후(`resetSave`)의 스토어가 이 모양이다. 이것이 저장 칸에
+ * 쓰이면 하던 모험이 빈 판으로 덮인다 (REPAIR §180).
+ *
+ * - 새 모험은 `startNewGame`이 이름과 시작 시각을 찍으므로 안 걸린다
+ * - 옛 리포트(이주로 `adventureStartedAt: null`)는 `loaded`가 참이라 안 걸린다
+ * - 개발 손잡이로 파티만 채운 판도 안 걸린다 — 넷 다 처음 그대로일 때만 빈 판이다
+ */
+export function isBlankGame(s: {
+  loaded: boolean
+  trainer: { name: string; adventureStartedAt: number | null }
+  party: readonly unknown[]
+}): boolean {
+  return !s.loaded && s.trainer.adventureStartedAt === null && s.party.length === 0 && s.trainer.name === ''
+}
+
+/**
+ * 이 메모리 판을 **자동 저장 칸에 쓰면 안 되는 까닭**. 써도 되면 null.
+ *
+ * 쓸 수 있는 판은 둘뿐이다 — 저장에서 부은 판(`loaded`), 그리고 새 게임 초기화가 **끝난** 판. 그 밖의 것이 칸에 닿으면
+ * 타이틀에는 「더 최근 자동 저장」으로 보이고, 고르면 하던 모험 대신 그것이 열린다.
+ *
+ * - 아직 저장소를 안 찾아봤다(`hydrated` 전) — 스토어는 빈 판이거나 무엇이 부어질지 모른다
+ * - 빈 판이다 (`isBlankGame`)
+ * - 새 게임 초기화가 아직이다(`pendingInit`) — 플래그가 0인 채로 쓰이면, 이어할 때는 `loaded`라 초기화 스크립트가 다시
+ *   안 돌아 숨어야 할 사람들이 다 서 있는 판이 된다 (`scene/MapStreamer`의 `initNewGame` 갈래)
+ *
+ * `scene/autosave`의 `whyNotSaveNow`와 아래 `autosave` 액션이 같이 본다 — 앞은 「지금 써도 되는 순간인가」고
+ * 여기는 「쓸 만한 판인가」다. 까닭 문자열은 콘솔 · 진단용이다
+ */
+export function unsavableWhy(
+  s: Parameters<typeof isBlankGame>[0] & { hydrated: boolean; pendingInit: boolean },
+): string | null {
+  if (!s.hydrated) return '판을 아직 안 읽었다'
+  if (isBlankGame(s)) return '빈 판이다'
+  if (s.pendingInit) return '새 게임 초기화가 아직 안 끝났다'
+  return null
+}
+
+/**
+ * 이 탭의 메모리 판을 **마지막으로 통째로 갈아 끼운 시각** (epoch ms). 한 번도 없으면 null.
+ *
+ * 저장에서 붓거나 · 파일을 들이거나 · 백업에서 되찾거나 · 새 판을 열 때 적는다. 읽기 전용이던 탭이 쓰는 탭을 이어받을
+ * 때 「그 뒤로 다른 탭이 저장소에 썼는가」를 가르는 자다 (`state/writerLock`의 `setStaleProbe`)
+ */
+let pouredAt: number | null = null
+function markPoured(): void { pouredAt = Date.now() }
+
+// ⚠️ **읽기 전용이 된 시각이 아니라 판을 부은 시각과 견준다.** 탭을 새로 열면 먼저 있던 탭이 숨으면서 자동 저장을
+// 쓰는데(`scene/autosave`의 `onHidden`), 그 쓰기는 새 탭이 읽기 전용이 된 뒤 · 새 탭이 판을 붓기 전에 떨어질 수 있다 —
+// 읽기 전용 시각으로 재면 그 자동 저장까지 읽고 이어 간 멀쩡한 탭이 옛 판으로 몰린다(차례는 코드로 따진 것이고
+// 브라우저에서 재지는 않았다). 부은 **뒤에** 저장소가 바뀌었을 때만 옛 판이다. 부은 판이 없으면(타이틀 — 누를 때마다
+// 새로 읽는다) 지킬 것이 없다
+setStaleProbe(async (readerSince) => {
+  if (pouredAt === null || !useSaveStore.getState().hydrated) return false
+  const t = await readSaveTimes()
+  return Math.max(t.report ?? 0, t.auto ?? 0) > Math.max(readerSince, pouredAt)
+})
+
+/**
  * 인트로가 끝났다. 이름·성별·라이벌 이름을 적고 판을 연다.
  *
  * 플래그는 **여기서 안 세운다** — 필드가 뜰 때 `scripts_init_new_game`이 돈다
@@ -770,6 +842,7 @@ export function startNewGame(
     /** 필드가 뜨면 새 게임 초기화를 돌려야 한다 */
     pendingInit: true,
   })
+  markPoured()
 }
 
 /**
@@ -1026,7 +1099,10 @@ export const useSaveStore = create<SaveStore>()(
 
         const written = await writeReportVerified(data)
         if (!written.ok) {
-          return { saved: false, why: written.why, backup: { started: false, why: 'blocked' }, fileName }
+          // ⚠️ **못 썼어도 지금 판을 파일로 낸다** (REPAIR §183). 여기서 그냥 돌아가면 몇 시간 한 판을 밖으로 꺼낼 길이
+          // 없다 — 저장소에 있는 것은 옛 리포트고(`exportReport`가 주는 것), 지금 판은 이 탭의 메모리에만 있다.
+          // 성공 길의 차례(내부 저장 → 파일)는 그대로다: 이 파일은 실패가 정해진 **뒤**에 나간다
+          return { saved: false, why: written.why, backup: downloadSnapshot(data, at, fileName), fileName }
         }
         set({ position, loaded: true })
 
@@ -1036,7 +1112,25 @@ export const useSaveStore = create<SaveStore>()(
       },
 
       autosave: async (position) => {
-        const data = snapshot(useSaveStore.getState(), position)
+        // ⚠️ **쓸 만한 판이 아니면 칸에 안 닿는다** (`unsavableWhy` · REPAIR §180). 자동 저장 칸으로 가는 문은 이 액션
+        // 하나라(`writeAutosaveVerified`를 부르는 곳이 여기뿐이다) 부르는 쪽이 무엇을 빠뜨려도 여기서 멎는다
+        //
+        // 읽기 전용 탭은 그 까닭을 먼저 말한다 — 판이 어떻든 이 탭은 못 쓰고, 사람이 할 일도 그쪽에 있다
+        if (!canWrite()) return { saved: false, why: refusalWhy() }
+        const now = useSaveStore.getState()
+        const unsavable = unsavableWhy(now)
+        if (unsavable !== null) return { saved: false, why: unsavable }
+        // ⚠️ **리포트를 한 번도 안 쓴 새 모험은 남의 판이 든 칸을 안 덮는다.** 새 모험은 「시작」이 확인을 받고 두 칸을
+        // 지운 뒤에 열리므로(`resetSave`) 평소에는 칸이 비었거나 제 자동 저장뿐이다. 그 걸음 없이 열린 새 판 — `/intro`를
+        // 주소로 새로 열었거나, 필드에서 브라우저 「뒤로」로 오프닝에 돌아가 다시 끝낸 판 — 이 숨는 순간 하던 모험의
+        // 자동 저장을 물음 없이 덮게 된다(두 길 다 코드로 따진 것이고 브라우저에서 재지는 않았다). 리포트를 쓰면(`loaded`)
+        // 그것이 사람이 고른 것이라 그 뒤로는 묻지 않는다.
+        //
+        // 스냅숏은 묻기 **전에** 뜬다 — 자리(`position`)를 받은 그 순간의 판이어야 한다
+        const data = snapshot(now, position)
+        if (!now.loaded && await slotsHoldAnotherAdventure(now.trainer)) {
+          return { saved: false, why: '지우지 않은 다른 모험의 저장이 칸에 남아 있다' }
+        }
         const written = await writeAutosaveVerified(data)
         return written.ok ? { saved: true } : { saved: false, why: written.why }
       },
@@ -1050,7 +1144,15 @@ export const useSaveStore = create<SaveStore>()(
         // ⚠️ **새 판 표식을 내린다** — 가져오기·되찾기와 같다. 남아 있으면 필드가 뜰 때
         // 불러온 판 위에서 `scripts_init_new_game`이 돌아 플래그를 새 게임 것으로 덮는다
         set({ ...data, loaded: true, pendingInit: false })
+        markPoured()
         return true
+      },
+
+      exportCurrent: (position) => {
+        const data = snapshot(useSaveStore.getState(), position)
+        const at = new Date()
+        const fileName = saveFileName(data.trainer.name, at)
+        return { kind: 'done', fileName, raw: false, outcome: downloadSnapshot(data, at, fileName) }
       },
 
       exportReport: async () => {
@@ -1106,7 +1208,7 @@ export const useSaveStore = create<SaveStore>()(
       },
 
       commitImport: async (preview) => {
-        if (!canWrite()) return { ok: false, why: NOT_WRITER_WHY }
+        if (!canWrite()) return { ok: false, why: refusalWhy() }
         // ⚠️ **덮기 전에 지금 것을 먼저 받는다** (IMPORT.md §11-8). 여기서
         // 실패해도 들이는 것을 막지는 않는다 — 막으면 다운로드가 차단된 브라우저에서
         // 영영 못 들인다
@@ -1117,6 +1219,7 @@ export const useSaveStore = create<SaveStore>()(
         if (!written.ok) return { ok: false, why: written.why }
 
         set({ ...preview.save, hydrated: true, loaded: true, pendingInit: false })
+        markPoured()
         return { ok: true, backedUp }
       },
 
@@ -1130,7 +1233,7 @@ export const useSaveStore = create<SaveStore>()(
       },
 
       restoreBackup: async (save) => {
-        if (!canWrite()) return { ok: false, why: NOT_WRITER_WHY }
+        if (!canWrite()) return { ok: false, why: refusalWhy() }
         // ⚠️ **파일로만 지킨다.** 백업 슬롯에도 한 벌 옮기는 평소 길로 가면
         // 지금 되찾으려는 그 한 벌이 **현재 리포트로 덮인다**
         const backedUp = await backupBeforeOverwrite(false)
@@ -1142,6 +1245,7 @@ export const useSaveStore = create<SaveStore>()(
         if (!written.ok) return { ok: false, why: written.why }
 
         set({ ...save, hydrated: true, loaded: true, pendingInit: false })
+        markPoured()
         return { ok: true, backedUp }
       },
 
@@ -1172,10 +1276,26 @@ export const useSaveStore = create<SaveStore>()(
         // 옛 판의 자동 저장이 새 모험보다 「더 최근」으로 타이틀에 남지 않게 같이 지운다
         await clearAutosave().catch(() => undefined)
         set({ ...createNewSave(), hydrated: true, loaded: false })
+        markPoured()
         return true
       },
     }),
 )
+
+/**
+ * 메모리 판 한 벌을 파일로 낸다 — 내부 저장이 실패했을 때의 대피로 (`report` · `exportCurrent`).
+ *
+ * ⚠️ **스키마를 어기는 판도 그대로 담는다.** 스키마 위반은 쓰기가 실패하는 까닭 가운데 하나고(REPAIR §154), 그 판을
+ * 거르면 대피로가 바로 그 사람에게만 닫힌다. 봉투는 스키마를 안 본다(`buildPortable`) — 들일 때 이주기가 본다.
+ * 봉투를 짓다 던지면(코덱이 못 옮기는 값) 막힌 것으로 돌려준다: 부르는 쪽은 「못 받았다」만 알면 된다
+ */
+function downloadSnapshot(data: SaveData, at: Date, fileName: string): DownloadOutcome {
+  try {
+    return downloadPortable(buildPortable(data, at), fileName)
+  } catch (e) {
+    return { started: false, why: 'blocked', detail: e instanceof Error ? e.message : String(e) }
+  }
+}
 
 /**
  * 지우거나 덮기 직전의 백업 (IMPORT.md §11-8).
@@ -1193,10 +1313,15 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false): Promise<D
   const got = await readReportDetailed(SAVE_VERSION)
   // ⚠️ **더 최근인 자동 저장도 같이 지킨다** (`withAuto` — 새 모험이 자동 저장을 지우는 길에서만 켠다).
   // 가져오기·되찾기는 자동 저장 칸을 안 건드리므로 거기서는 지킬 것이 없다
-  const auto = withAuto ? await newerAutosave() : null
-  if (got.kind === 'none' && auto === null) return { started: false, why: 'no-dom' }
-  // 백업 슬롯은 한 칸이다 — 더 최근인 쪽이 들어가고, 덜 최근인 리포트는 파일로만 남는다
-  if (toSlot) await (auto !== null ? backupAutosave() : backupReport()).catch(() => false)
+  //
+  // ⚠️ **이 버전이 못 읽는 자동 저장도 지킨다** (REPAIR §181). 못 읽는 리포트는 원본 그대로 파일로 나가는데 자동 저장은
+  // 읽힐 때만 지켜서, 못 읽는 자동 저장은 새 모험이 한 벌도 안 남기고 지웠다(코드로 따진 것이다). 같은 잣대로 맞춘다
+  const auto: Awaited<ReturnType<typeof readAutosaveDetailed>> = withAuto ? await newerAutosaveDetailed() : { kind: 'none' }
+  if (got.kind === 'none' && auto.kind === 'none') return { started: false, why: 'no-dom' }
+  // 백업 슬롯은 한 칸이다 — 더 최근인 쪽이 들어가고, 덜 최근인 리포트는 파일로만 남는다.
+  // 못 읽는 자동 저장은 리포트가 아예 없을 때만 슬롯에 든다: 「백업에서 되찾기」가 열 수 있는 것은 읽히는 한 벌이다
+  const autoToSlot = auto.kind === 'ok' || (auto.kind === 'unreadable' && got.kind === 'none')
+  if (toSlot) await (autoToSlot ? backupAutosave() : backupReport()).catch(() => false)
   const at = new Date()
   const outcomes: DownloadOutcome[] = []
   if (got.kind === 'ok') {
@@ -1205,21 +1330,32 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false): Promise<D
     const found = got.reason.kind === 'invalid' ? (got.reason.found ?? 0) : got.reason.found
     outcomes.push(downloadPortable(buildPortableRaw(got.raw, found, at), saveFileName('복구', at)))
   }
-  if (auto !== null) {
-    outcomes.push(downloadPortable(buildPortable(auto, at), saveFileName(`${auto.trainer.name}-자동`, at)))
+  if (auto.kind === 'ok') {
+    outcomes.push(downloadPortable(buildPortable(auto.save, at), saveFileName(`${auto.save.trainer.name}-자동`, at)))
+  } else if (auto.kind === 'unreadable') {
+    const found = auto.reason.kind === 'invalid' ? (auto.reason.found ?? 0) : auto.reason.found
+    outcomes.push(downloadPortable(buildPortableRaw(auto.raw, found, at), saveFileName('복구-자동', at)))
   }
   // 하나라도 못 받았으면 못 받은 쪽을 알린다
   return outcomes.find((o) => !o.started) ?? { started: true }
 }
 
-/** 자동 저장이 리포트보다 더 최근이고 읽을 수 있으면 그 저장. 아니면 null (타이틀의 「자동 저장에서 이어하기」와 같은 판정) */
-async function newerAutosave(): Promise<SaveData | null> {
+/**
+ * 리포트보다 더 최근인 자동 저장을 **판정까지 붙여** 읽는다. 없거나 리포트가 같거나 더 최근이면 `none`.
+ * 부등호는 타이틀 · 들머리와 같다 (`ui/screens/TitleScreen` · `app/coldEntry` — `report >= auto`면 리포트)
+ */
+async function newerAutosaveDetailed(): Promise<Awaited<ReturnType<typeof readAutosaveDetailed>>> {
   try {
     const t = await readSaveTimes()
-    if (t.auto === null || (t.report !== null && t.report >= t.auto)) return null
-    const got = await readAutosaveDetailed(SAVE_VERSION)
-    return got.kind === 'ok' ? got.save : null
-  } catch { return null }
+    if (t.auto === null || (t.report !== null && t.report >= t.auto)) return { kind: 'none' }
+    return await readAutosaveDetailed(SAVE_VERSION)
+  } catch { return { kind: 'none' } }
+}
+
+/** 자동 저장이 리포트보다 더 최근이고 읽을 수 있으면 그 저장. 아니면 null (타이틀의 「자동 저장에서 이어하기」와 같은 판정) */
+async function newerAutosave(): Promise<SaveData | null> {
+  const got = await newerAutosaveDetailed()
+  return got.kind === 'ok' ? got.save : null
 }
 
 /**

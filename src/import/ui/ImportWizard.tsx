@@ -21,7 +21,7 @@
 // ⚠️ **화면 글은 사람 말이다.** 그룹은 id가 아니라 이름으로(`groupLabels`), 예외는
 // 원문이 아니라 할 일로(`installErrors`) 적는다. 원문·경로·바이트는 버리지 않고
 // 접힌 「자세히」·「진단 정보」로 보낸다 — 지원 문의에는 그쪽이 필요하다.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ValidationReport } from '../worker/protocol'
 import { spawnImportWorker, WorkerCancelled, type ImportClient } from '../worker/client'
 import { explain, STEP_LABEL, SUPPORTED, type Validation } from '../platinum/validate'
@@ -44,6 +44,7 @@ import { activateInstall } from '../../app/boot'
 import { Hint, HintCaveat, HintTree } from '../../ui/common/Hint'
 import { ScrollPane } from './ScrollPane'
 import { explainInstallError, type ExplainedError } from './installErrors'
+import { keyboardLikelyMissing } from './inputProbe'
 import * as css from './importWizard.css'
 
 /**
@@ -206,6 +207,9 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   from?: 'boot' | 'title'
 }) {
   const [caps] = useState(capabilities)
+  // 게임 입력은 키보드뿐이다. 터치 화면뿐인 기기는 막지 않고 알린 뒤 「설치 시작」을 한 번 더 누르게 한다
+  const touchOnly = useMemo(() => keyboardLikelyMissing(window), [])
+  const [keyboardAck, setKeyboardAck] = useState(false)
   const [gpu, setGpu] = useState<GpuPath | null>(null)
   const [platinum, setPlatinum] = useState<ValidationReport | null>(null)
   const [checking, setChecking] = useState(false)
@@ -845,6 +849,12 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                   </div>
                 )}
                 {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
+                {touchOnly && (
+                  <div className={`${css.body} ${css.bad}`}>
+                    {'이 게임은 키보드로 조작합니다 — 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
+                      + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
+                  </div>
+                )}
                 {import.meta.env.DEV && (
                   <div className={css.groups}>
                     <Line label="보안 컨텍스트 (HTTPS·localhost)" ok={caps.secure} />
@@ -1000,7 +1010,19 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             <section className={css.step}>
               <div className={css.stepHead}>④ 설치</div>
               <div className={css.row}>
-                <button className={css.button} disabled={!canInstall} onClick={() => { install() }}>
+                <button
+                  className={css.button}
+                  disabled={!canInstall}
+                  onClick={() => {
+                    // 터치뿐인 기기는 첫 클릭에 알리기만 하고, 두 번째 클릭부터 설치한다
+                    if (touchOnly && !keyboardAck) {
+                      setKeyboardAck(true)
+                      say('키보드가 없으면 설치해도 플레이할 수 없습니다 — 그래도 설치하려면 「설치 시작」을 한 번 더 누르세요')
+                      return
+                    }
+                    install()
+                  }}
+                >
                   {phase === 'installing' ? '변환하는 중…' : '설치 시작'}
                 </button>
                 <button

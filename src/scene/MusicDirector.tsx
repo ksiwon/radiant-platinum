@@ -72,6 +72,23 @@ export function MusicDirector() {
   // 메뉴 소리는 미리 펴 둔다. 안 그러면 첫 커서 이동에서 452KB를 받느라 소리가 늦다
   useEffect(() => { void music.prewarm([SFX.MENU]) }, [])
 
+  /**
+   * 곡을 틀고, **못 틀었으면 5초 뒤 다시 고르게** 한다.
+   *
+   * ⚠️ `last`를 먼저 적으므로 그냥 두면 같은 곡이라는 이유로 다시 안 튼다 — 파일
+   * 읽기가 한 번 끊기면 그 맵을 떠날 때까지 조용했다. 못 틀었으면 `last`를 비우고
+   * 셈(`since`)을 4초 앞당겨 둔다. 그 사이 다른 곡을 골랐으면 건드리지 않는다
+   */
+  const start = (want: number): void => {
+    last.current = want
+    const retry = (): void => {
+      if (last.current !== want) return
+      last.current = null
+      since.current = -4
+    }
+    music.play(want).then((ok) => { if (!ok) retry() }, retry)
+  }
+
   useFrame((_, delta) => {
     // 오프닝이 끝나면 필드 곡을 **다시 고르게** 남겨 둔다 — 마지막에 고른 것을
     // 그대로 들고 있으면 같은 곡이라는 이유로 안 틀고 오프닝 곡이 계속 흐른다
@@ -79,7 +96,9 @@ export function MusicDirector() {
     // 조우 컷인이 돌면 **그 첫 틱에** 배틀 곡으로 갈아탄다 (`FieldTask_RunEncounterEffect`) — 1초 간격을 안 기다린다
     const pending = cutInSong.now
     if (pending !== null && phase === 'off') {
-      if (last.current !== pending) { last.current = pending; void music.play(pending) }
+      // 방금 못 틀었으면 기다린다 — 안 그러면 실패한 읽기를 프레임마다 다시 한다
+      if (since.current < 0) { since.current += delta; return }
+      if (last.current !== pending) start(pending)
       return
     }
     since.current += delta
@@ -100,9 +119,8 @@ export function MusicDirector() {
       : victorySong ?? battleSongFor({ kind, trainerClass: foeClass, doubles, foeSpecies: foeSpecies ?? 0, mapId: world.mapId })
 
     if (want === last.current) return
-    last.current = want
-    if (want === null) music.stop()
-    else void music.play(want)
+    if (want === null) { last.current = null; music.stop() }
+    else start(want)
   })
 
   return null

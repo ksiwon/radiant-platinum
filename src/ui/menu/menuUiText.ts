@@ -42,6 +42,13 @@ interface MenuUiText {
   saveClose: string
   backupDone: string
   backupBlocked: string
+  /** 리포트를 못 썼을 때의 백업 줄 — 지금 판을 파일로 받았는가 · 그것마저 막혔는가 (`SaveScreen`의 `failed` 단계) */
+  saveFailedFile: string
+  saveFailedBlocked: string
+  /** 못 쓴 까닭 한 줄 — 저장 공간 · 다른 탭 · 그 밖 (`SaveScreen`의 `failedWhyKind`). 개발 말 원문은 콘솔에 남는다 */
+  saveFailedQuota: string
+  saveFailedOtherTab: string
+  saveFailedUnknown: string
   yes: string
   no: string
   backupButtons: readonly [string, string]
@@ -88,6 +95,11 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     saveClose: 'Z 닫기',
     backupDone: '백업 파일도 받았다',
     backupBlocked: '브라우저가 백업 파일 다운로드를 막았다. 리포트는 남아 있다',
+    saveFailedFile: '리포트는 못 썼지만 지금 판을 백업 파일로 받았다',
+    saveFailedBlocked: '리포트도 못 썼고 브라우저가 백업 파일도 막았다. 「백업 파일 받기」를 눌러 달라',
+    saveFailedQuota: '브라우저 저장 공간이 모자란다',
+    saveFailedOtherTab: '다른 탭 때문에 이 탭에서는 저장하지 않는다',
+    saveFailedUnknown: '브라우저 저장소에 쓰지 못했다',
     yes: '예',
     no: '아니오',
     backupButtons: ['백업 파일 받기', '닫기'],
@@ -143,6 +155,11 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     saveClose: 'Z Close',
     backupDone: 'Backup file saved too',
     backupBlocked: 'The browser blocked the backup download. Your report is still saved',
+    saveFailedFile: 'The report was not written, but this game was saved as a backup file',
+    saveFailedBlocked: 'The report was not written and the browser blocked the backup file. Choose “Get backup file”',
+    saveFailedQuota: 'Browser storage is full',
+    saveFailedOtherTab: 'This tab does not save because of another tab',
+    saveFailedUnknown: 'Could not write to browser storage',
     yes: 'YES',
     no: 'NO',
     backupButtons: ['Get backup file', 'Close'],
@@ -199,6 +216,11 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     saveClose: 'Z\u3000とじる',
     backupDone: 'バックアップの\u3000ファイルも\u3000うけとった',
     backupBlocked: 'ブラウザが\u3000バックアップの\u3000ダウンロ－ドを\u3000とめた。\u3000レポ－トは\u3000のこっている',
+    saveFailedFile: 'レポ－トは\u3000かけなかったが\u3000いまの\u3000じょうたいを\u3000バックアップ\u3000ファイルで\u3000うけとった',
+    saveFailedBlocked: 'レポ－トも\u3000かけず\u3000ブラウザが\u3000バックアップも\u3000とめた。「バックアップを\u3000うけとる」を\u3000えらんでください',
+    saveFailedQuota: 'ブラウザの\u3000ほぞん\u3000スペ－スが\u3000たりない',
+    saveFailedOtherTab: 'ほかの\u3000タブが\u3000あるため\u3000この\u3000タブでは\u3000セ－ブしない',
+    saveFailedUnknown: 'ブラウザに\u3000かきこめなかった',
     yes: 'はい',
     no: 'いいえ',
     backupButtons: ['バックアップを\u3000うけとる', 'とじる'],

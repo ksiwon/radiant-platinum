@@ -25,6 +25,7 @@ import { SaveInfo } from './SaveInfo'
 import * as pop from '../common/choiceMenu.css'
 import * as own from './saveScreen.css'
 import { menuUiText } from './menuUiText'
+import { NOT_WRITER_WHY, STALE_TAB_WHY } from '../../state/writerLock'
 
 type Phase = 'ask' | 'overwrite' | 'writing' | 'done' | 'failed'
 
@@ -34,6 +35,9 @@ type Phase = 'ask' | 'overwrite' | 'writing' | 'done' | 'failed'
  * ⚠️ 둘을 하나로 묶으면 브라우저가 반복 다운로드를 막았을 때 "리포트를 쓰지
  * 못했다"가 뜬다. 사실은 써졌다. 그래서 두 줄로 나눠 보여 주고, 못 받았으면
  * 그 자리에 "백업 파일 받기"를 남긴다
+ *
+ * ⚠️ **리포트를 못 썼을 때도 이 줄이 선다** (REPAIR §183). 그때 나가는 파일은 저장소의 옛 리포트가 아니라 **지금 판**이다 —
+ * 못 쓴 판을 밖으로 꺼낼 유일한 길이라 받았든 막혔든 「백업 파일 받기」를 남긴다
  */
 type Backup = { started: boolean } | null
 
@@ -41,8 +45,8 @@ type Backup = { started: boolean } | null
  * 지금 키가 하는 일.
  *
  * - `answer` — 「작성할까요?」·「덮어써도 괜찮습니까?」의 예/아니오
- * - `retry` — 다 썼는데 백업 다운로드가 막혔다. 「백업 파일 받기 / 닫기」를 고른다
- * - `close` — 다 썼거나 못 썼다. 결정 키로 닫는다
+ * - `retry` — 다 썼는데 백업 다운로드가 막혔다, 또는 **못 썼다.** 「백업 파일 받기 / 닫기」를 고른다
+ * - `close` — 다 썼다. 결정 키로 닫는다
  * - `wait` — 쓰는 중. 아무 키도 안 먹는다
  *
  * ⚠️ **`retry`는 커서로 고른다.** 한때 「백업 파일 받기」가 맨 `<button>`뿐이었다.
@@ -55,6 +59,9 @@ export function saveKeys(phase: Phase, backup: Backup): SaveKeys {
   if (phase === 'ask' || phase === 'overwrite') return 'answer'
   if (phase === 'writing') return 'wait'
   if (phase === 'done' && backup && !backup.started) return 'retry'
+  // ⚠️ **못 썼으면 늘 고른다** — 파일을 이미 받았어도 그렇다. 브라우저가 「시작했다」고 한 것이 정말 디스크에 앉았는지는
+  // 페이지가 모르고(`state/save/download`), 이 파일은 지금 판의 하나뿐인 한 벌이다. 한 번 더 받을 길을 닫지 않는다
+  if (phase === 'failed') return 'retry'
   return 'close'
 }
 
@@ -136,6 +143,39 @@ export function backupLine(backup: NonNullable<Backup>, locale: DataLocale): str
 }
 
 /**
+ * 못 썼을 때의 백업 줄 — 지금 판을 파일로 받았는가, 그것마저 막혔는가.
+ *
+ * 다 썼을 때의 줄(`backupLine`)과 글이 달라야 한다: 그쪽은 「리포트는 남아 있다」고 말하는데 여기서는 안 남았다
+ */
+export function failedBackupLine(backup: NonNullable<Backup>, locale: DataLocale): string {
+  const ui = menuUiText(locale)
+  return backup.started ? ui.saveFailedFile : ui.saveFailedBlocked
+}
+
+/** 못 쓴 까닭의 갈래 — 사람이 할 일이 갈리는 만큼만 가른다 */
+type FailedWhy = 'quota' | 'otherTab' | 'unknown'
+
+/**
+ * 실패 원문(`report`의 `why` · 던져진 오류의 글)을 갈래로 읽는다.
+ *
+ * - 저장 공간 — 브라우저의 `QuotaExceededError`가 원문에 실려 온다(`state/report`가 오류 글을 그대로 붙인다).
+ *   설치본(OPFS)과 리포트(IndexedDB)가 같은 출처의 한도를 나눠 쓴다
+ * - 다른 탭 — 읽기 전용 탭 · 옛 판 탭의 거절 문장 (`state/writerLock`)
+ * - 그 밖 — 스키마 위반 · 되읽기 불일치 · 저장소 내부 오류. 사람이 가를 수 있는 것이 아니라 한 줄로 뭉친다
+ */
+export function failedWhyKind(why: string): FailedWhy {
+  if (/quota/i.test(why)) return 'quota'
+  if (why.includes(NOT_WRITER_WHY) || why.includes(STALE_TAB_WHY)) return 'otherTab'
+  return 'unknown'
+}
+
+/** 까닭 한 줄 — 백업 줄 밑에 선다 */
+export function failedWhyLine(kind: FailedWhy, locale: DataLocale): string {
+  const ui = menuUiText(locale)
+  return kind === 'quota' ? ui.saveFailedQuota : kind === 'otherTab' ? ui.saveFailedOtherTab : ui.saveFailedUnknown
+}
+
+/**
  * 쓰는 중 글 — 처음 쓰는 판(`SAVE_TYPE_NO_DATA_EXISTS`)은 21번 「리포트에 많은 내용을 기록 중입니다」,
  * 이미 리포트가 있는 판(평소 quick 저장)은 15번 「작성하고 있습니다」다 (`CommonScript_TrySaveGame`).
  * `loaded`는 이 판이 리포트를 불러온 것인가(`saveStore.loaded`)
@@ -208,6 +248,8 @@ export function SaveScreen() {
     () => (useSaveStore.getState().loaded ? 'overwrite' : 'ask'),
   )
   const [backup, setBackup] = useState<Backup>(null)
+  /** 못 쓴 까닭의 갈래 — `failed` 단계의 백업 줄 밑에 한 줄로 선다 */
+  const [failedWhy, setFailedWhy] = useState<FailedWhy>('unknown')
   const [yes, setYes] = useState(true)
   /** 쓰기를 **시작할 때** 리포트를 불러온 판이었나 — 쓰는 중 글(15 · 21번)을 고른다. 쓰고 나면 `loaded`가 참이 되므로 그때 값을 쥔다 */
   const [loadedAtStart, setLoadedAtStart] = useState(() => useSaveStore.getState().loaded)
@@ -228,39 +270,66 @@ export function SaveScreen() {
     return () => { alive = false }
   }, [locale])
 
+  /** 리포트가 적는 자리 — 지금 선 곳이다 */
+  const here = (): Parameters<ReturnType<typeof useSaveStore.getState>['report']>[0] => {
+    const p = worldState.player.position
+    return {
+      map: world.mapId,
+      matrix: world.matrix,
+      x: p.x,
+      z: p.z,
+      facing: worldState.player.facing,
+      // 깨어진 세계는 격자에 높이가 없다 (`state/save/schema`의 `position.y`)
+      y: p.y,
+      avatar: avatarState(),
+    }
+  }
+
   const write = (): void => {
     setLoadedAtStart(useSaveStore.getState().loaded)
     setPhase('writing')
     // 스크립트가 세운 플래그를 먼저 스토어로 끌어온다. 안 그러면 방금 만난
     // NPC의 상태가 리포트에 안 들어간다
     save.commitScriptState(fieldScripts.vars.saved, fieldScripts.vars.flags)
-    const p = worldState.player.position
     void useSaveStore.getState()
-      .report({
-        map: world.mapId,
-        matrix: world.matrix,
-        x: p.x,
-        z: p.z,
-        facing: worldState.player.facing,
-        // 깨어진 세계는 격자에 높이가 없다 (`state/save/schema`의 `position.y`)
-        y: p.y,
-        avatar: avatarState(),
-      })
+      .report(here())
       .then((got) => {
         setBackup({ started: got.backup.started })
         // 막혔으면 커서는 「백업 파일 받기」에서 시작한다
-        if (got.saved) { setYes(true); setPhase('done'); return }
+        setYes(true)
+        if (got.saved) { setPhase('done'); return }
+        // 원문은 개발 말이라 화면에는 갈래 한 줄만 낸다 (`failedLine` 머리말). 제보용으로 여기 남긴다
         console.warn('[report] 리포트를 쓰지 못했다', got.why)
+        setFailedWhy(failedWhyKind(got.why ?? ''))
+        // 파일을 이미 받았으면 커서는 「닫기」에서 시작한다 — 결정 키 연타가 같은 파일을 또 받지 않게
+        setYes(!got.backup.started)
         setPhase('failed')
       })
       .catch((e: unknown) => {
+        // ⚠️ **던져진 실패에서도 대피로를 연다.** 저장소가 되읽기에서 거부하면 `report`가 결과 대신 던진다 — 그때는
+        // 파일을 시도조차 못 했으므로 막힌 것으로 두고 「백업 파일 받기」(`exportCurrent`)를 남긴다
         console.warn('[report] 리포트를 쓰지 못했다', e)
+        setFailedWhy(failedWhyKind(e instanceof Error ? `${e.name} ${e.message}` : String(e)))
+        setBackup({ started: false })
+        setYes(true)
         setPhase('failed')
       })
   }
 
-  /** 다운로드가 막혔을 때. 사용자 클릭 안에서 다시 부르면 통과하는 일이 많다 */
+  /**
+   * 다운로드가 막혔을 때. 사용자 클릭 안에서 다시 부르면 통과하는 일이 많다.
+   *
+   * ⚠️ **못 썼을 때는 저장소가 아니라 지금 판을 낸다** (`exportCurrent`). 저장소에 있는 것은 옛 리포트라, 그것을 주면
+   * 사람은 방금 한 판을 받았다고 믿고 탭을 닫는다
+   */
   const retryBackup = (): void => {
+    if (phase === 'failed') {
+      // `write`와 같은 차례 — 스크립트 플래그를 먼저 끌어온다
+      save.commitScriptState(fieldScripts.vars.saved, fieldScripts.vars.flags)
+      const got = useSaveStore.getState().exportCurrent(here())
+      if (got.kind === 'done') setBackup({ started: got.outcome.started })
+      return
+    }
     void useSaveStore.getState().exportReport().then((got) => {
       if (got.kind === 'none') return
       setBackup({ started: got.outcome.started })
@@ -302,6 +371,13 @@ export function SaveScreen() {
         {backup && phase === 'done' && (
           <div className={backup.started ? own.backup : `${own.backup} ${own.backupBad}`}>
             {backupLine(backup, locale)}
+          </div>
+        )}
+        {/* 못 썼다 — 지금 판을 파일로 받았는지와 까닭 한 줄. 대사(롬의 실패 줄)와 따로 선다 */}
+        {backup && phase === 'failed' && (
+          <div className={`${own.backup} ${own.backupFailed}`}>
+            <div className={backup.started ? undefined : own.backupBad}>{failedBackupLine(backup, locale)}</div>
+            <div>{failedWhyLine(failedWhy, locale)}</div>
           </div>
         )}
 

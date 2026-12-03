@@ -8,6 +8,7 @@
 // 충분하다 — 타입드 배열이 없어서 JSON으로 나가도 잃는 것이 없다.
 import { create } from 'zustand'
 import type { DataLocale } from '../data/gameData'
+import { setMasterVolume } from '../engine/audio/lazy'
 import { LEGACY_OPTIONS_KEY, OPTIONS_KEY } from './storageNames'
 
 /** 13·14번 — 본다 · 보지 않는다 */
@@ -83,6 +84,24 @@ export interface Options {
   battlePace: BattlePace
   /** 글의 언어. 원작에 없다 — `LANGUAGES` 참조 */
   language: Language
+  /** 소리 크기. 정수 0~`VOLUME_MAX`이고 0이면 소리가 안 난다. 원작에 없다 — 아래 참조 */
+  volume: number
+}
+
+/**
+ * 음량의 끝값.
+ *
+ * **원작에 없는 항목이다.** DS는 본체의 음량 손잡이가 했다 — 브라우저에는 그런
+ * 손잡이가 탭마다 따로 없어서, 소리를 줄이려면 기기 전체를 줄여야 했다. 열한 칸
+ * (0~10)이고 기본 7은 그전까지 고정이던 마스터 0.7과 같다 — 기본값으로는 소리가
+ * 바뀌지 않는다
+ */
+export const VOLUME_MAX = 10
+const DEFAULT_VOLUME = 7
+
+/** 저장된 음량이 쓸 수 있는 값인가 — 정수 0~`VOLUME_MAX` */
+function validVolume(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= VOLUME_MAX
 }
 
 /**
@@ -112,6 +131,7 @@ export const BATTLE_PACE: readonly number[] = [1, 0.5, 0.25]
 
 const DEFAULTS: Options = {
   battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, language: 0,
+  volume: DEFAULT_VOLUME,
 }
 
 const KEY = OPTIONS_KEY
@@ -130,7 +150,11 @@ function load(): Options {
     // 없어진 `speed`도 여기서 조용히 떨어진다
     const saved = JSON.parse(raw) as Partial<Options> & { speed?: unknown }
     delete saved.speed
-    return { ...DEFAULTS, ...saved }
+    // ⚠️ 음량은 **소리 크기에 바로 곱한다.** 손으로 고친 값(문자 · 11 · 3.5)이 남아
+    // 있으면 소리가 터지거나 `NaN`이 마스터에 들어간다 — 기본으로 떨군다.
+    // 이 칸이 없는 옛 설정도 여기서 기본 7을 받는다
+    const volume = validVolume(saved.volume) ? saved.volume : DEFAULT_VOLUME
+    return { ...DEFAULTS, ...saved, volume }
   } catch {
     return DEFAULTS
   }
@@ -147,19 +171,33 @@ export const useOptionsStore = create<OptionsStore>()((set, get) => ({
   set: (key, value) => {
     set({ [key]: value } as Partial<Options>)
     save(get())
+    if (key === 'volume') pushVolume(get().volume)
   },
 
   reset: () => {
     set(DEFAULTS)
     save(DEFAULTS)
+    pushVolume(DEFAULTS.volume)
   },
 }))
 
+/**
+ * 음량을 소리 쪽에 민다.
+ *
+ * ⚠️ **스토어가 민다 — 무대(`MusicDirector`)가 아니다.** 타이틀 곡은 무대가 서기 전에
+ * 나므로 거기에 걸면 타이틀에서는 음량이 안 먹는다. `setMasterVolume`은 소리 뭉치를
+ * 열지 않고 적어만 둔다(첫 화면 예산) — 뭉치가 열릴 때 그 값을 쓴다
+ */
+function pushVolume(volume: number): void {
+  setMasterVolume(volume / VOLUME_MAX)
+}
+pushVolume(useOptionsStore.getState().volume)
+
 function save(o: Options): void {
-  const { battleScene, battleRule, sound, view, battlePace, language } = o
+  const { battleScene, battleRule, sound, view, battlePace, language, volume } = o
   try {
     localStorage.setItem(KEY, JSON.stringify({
-      battleScene, battleRule, sound, view, battlePace, language,
+      battleScene, battleRule, sound, view, battlePace, language, volume,
     }))
     // 새 키로 한 번 쓰고 나면 옛 키는 헷갈리게만 한다
     localStorage.removeItem(OLD_KEY)

@@ -87,6 +87,8 @@ export function EngineDriver({ bloom: useBloom = true }: { bloom?: boolean }) {
    * 올리는 `retry()`뿐이고, 그때는 이 부품도 통째로 새로 만들어진다
    */
   const crashed = useRef(false)
+  /** 연달아 `gameLoop.tick`이 던진 프레임 수 — 한 번 무사히 돌면 0으로 돌아간다 */
+  const tickFails = useRef(0)
   /** 지난 프레임에 걷기를 클립이 몰았는가 (`engine/actor/clipGait`) */
   const gaitWasClip = useRef(false)
 
@@ -243,7 +245,21 @@ export function EngineDriver({ bloom: useBloom = true }: { bloom?: boolean }) {
   }, [])
 
   useFrame((state, delta) => {
-    gameLoop.tick(delta)
+    // ⚠️ 시스템이 던져도 그 프레임을 **계속 그린다.** 안 싸면 렌더까지 못 가서 오류 창도 없이 화면이
+    // 멎는다. 한두 프레임짜리는 로그 한 줄만 남기고, 30프레임(약 0.5초) 연달아 터지면 오류 창을 세운다
+    // (다시 세우기는 그 창의 단추가 한다 — 그 세대에서는 아래 렌더도 안 돈다)
+    try {
+      gameLoop.tick(delta)
+      tickFails.current = 0
+    } catch (e) {
+      tickFails.current += 1
+      if (tickFails.current === 1) console.error('[loop] 고정 스텝이 터졌다', e)
+      if (tickFails.current >= 30 && !crashed.current) {
+        crashed.current = true
+        useRendererStore.getState().markSceneCrashed(String((e as Error).message ?? e))
+        return
+      }
+    }
 
     // 스크립트가 터진 것을 개발 HUD로 올린다. 읽기 둘이라 프레임마다 해도 싸다 —
     // 안 올리면 대사창이 그냥 사라지는 것으로만 보인다 (`noteScriptError`)

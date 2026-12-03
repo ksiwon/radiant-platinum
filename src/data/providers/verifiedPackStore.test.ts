@@ -43,6 +43,17 @@ describe('처음 읽을 때 한 번', () => {
     expect(checked.checked()).toBe(0)
   })
 
+  it('설치본 도장은 설치가 끝난 시각이고, 기록이 없으면 빈 글이다', async () => {
+    // 뒤에서 도는 전체 검사가 「이 설치본은 얼마 전에 온전했다」를 이것으로 기억한다
+    const { store, manifest } = await build()
+    expect(verifiedPackStore(store, manifest).stamp).toBe('')
+    const committed: InstallManifest = {
+      ...manifest,
+      commit: { at: '2026-11-30T12:00:00.000Z', appVersion: '1', buildId: 'b', assetFormat: 1 },
+    }
+    expect(verifiedPackStore(store, committed).stamp).toBe('2026-11-30T12:00:00.000Z')
+  })
+
   it('읽은 파일만 센다', async () => {
     const { store, manifest } = await build()
     const checked = verifiedPackStore(store, manifest)

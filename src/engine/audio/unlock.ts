@@ -29,8 +29,22 @@ export function installAudioUnlock() {
   for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(ev, resume, { once: true, passive: true })
   }
-  // 탭 복귀 시 재시도 (iOS interrupted 대응)
+  /**
+   * 탭을 숨기면 소리를 멈추고, 돌아오면 다시 튼다.
+   *
+   * ⚠️ **게임 루프는 숨으면 멎는데 BGM은 계속 났다** (`scene/EngineDriver`) — 다른 탭을
+   * 보는 동안 곡이 혼자 흘렀다. 문맥째 `suspend`하면 곡 · 효과음이 그 자리에 선다.
+   *
+   * 돌아올 때의 `resume`은 iOS의 `interrupted`(전화 · 다른 앱 소리에 문맥이 뺏긴 것)도
+   * 되살린다. **첫 제스처 전에는 아무것도 안 한다** — 그때는 음악이 아직 안 깨어나
+   * 멈출 소리가 없고, 여기서 멈춘 문맥을 돌아올 때 되살릴 근거도 없다
+   */
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && ctx && ctx.state !== 'running') void ctx.resume()
+    if (!ctx || !already) return
+    if (document.hidden) {
+      if (ctx.state === 'running') void ctx.suspend()
+    } else if (ctx.state !== 'running') {
+      void ctx.resume()
+    }
   })
 }

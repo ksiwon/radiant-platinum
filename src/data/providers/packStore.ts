@@ -18,11 +18,11 @@ export interface PackStore {
 /** 쓰는 쪽까지 있는 저장소. 설치기가 쓴다 (IMPORT.md §8 "임시 이름에 쓴 뒤 commit") */
 export interface WritablePackStore extends PackStore {
   /**
-   * 임시 이름에 쓰고 검증한 뒤 제자리로 옮긴다.
+   * 쓰고 길이를 맞춰 본다. 오류는 감싸지 않고 그대로 올린다 (설치기가 `QuotaExceededError`를 본다).
    *
-   * ⚠️ **바로 제자리에 쓰면 안 된다.** 쓰는 도중에 탭이 죽으면 반쯤 쓰인 파일이
-   * 정상 이름으로 남고, 다음 실행이 그걸 완성품으로 읽는다 — 저널이 완료로
-   * 적어 두면 영영 안 고쳐진다
+   * ⚠️ **쓰다 만 파일이 정상 이름으로 남으면 안 된다.** 탭이 죽거나 쓰기가 던져도 본 파일이 반쯤 쓰인 채
+   * 남고 다음 실행이 그걸 완성품으로 읽으면, 저널이 완료로 적어 두는 순간 영영 안 고쳐진다. OPFS 저장소는
+   * 닫을 때 한 번에 바꿔 끼우는 쓰기 스트림으로 그걸 지키고, 닫은 뒤 길이가 다르면 던진다
    */
   write(path: string, bytes: Uint8Array): Promise<void>
   remove(path: string): Promise<void>
@@ -127,32 +127,31 @@ export function opfsPackStore(base = `${OPFS_ROOT}/${OPFS_ASSETS}`): WritablePac
     },
 
     async write(path, bytes) {
-      const dir = await root()
-      // ⚠️ 임시 이름 → 검증 → 옮기기. OPFS에는 rename이 없어서 **임시 파일에
-      // 쓰고 다시 읽어 길이를 맞춘 뒤 제자리에 복사하고 임시를 지운다**.
-      // 복사가 한 번 더 도는 대신, 반쯤 쓰인 파일이 정상 이름으로 남지 않는다
-      const tmp = `${path}.part`
-      const tmpHandle = await fileAt(dir, tmp, true)
-      if (!tmpHandle) throw new Error(`임시 파일을 못 만들었다: ${tmp}`)
-      const stream = await tmpHandle.createWritable()
-      await stream.write(bytes as unknown as BufferSource)
-      await stream.close()
-
-      // ⚠️ **길이만 확인하고 바이트는 JS 힙으로 안 끌어올린다.** 한때 여기서
-      // `.arrayBuffer()`로 통째로 다시 읽었다 — 그러면 `bytes`와 읽어 온 것이
-      // 동시에 살아 있어서 큰 파일 하나에 메모리가 두 배로 뛴다. `File`은
-      // Blob이라 그대로 쓰기 스트림에 넘길 수 있고, 그 복사는 브라우저가 한다
-      const back = await tmpHandle.getFile()
-      if (back.size !== bytes.byteLength) {
-        throw new Error(`${path}: 쓴 길이가 다르다 (${String(bytes.byteLength)} → ${String(back.size)})`)
+      const handle = await fileAt(await root(), path, true)
+      if (!handle) throw new Error(`파일을 못 만들었다: ${path}`)
+      // ⚠️ **본 이름에 바로 쓴다 — 그래도 반쯤 쓰인 파일이 안 남는다.** `createWritable()`은 임시 사본에
+      // 쓰다가 **`close()`에서 한 번에 바꿔 끼운다.** 그 전에 탭이 죽거나 쓰기가 던지면 본 파일은
+      // 그대로다 (한때 `.part`에 쓰고 다시 본 이름에 복사했다 — 1.7GB 설치에서 디스크 쓰기가 두 배였다).
+      // 오류는 감싸지 않는다: 설치기가 `error.name === 'QuotaExceededError'`를 본다
+      const out = await handle.createWritable()
+      try {
+        await out.write(bytes as unknown as BufferSource)
+        await out.close()
+      } catch (e) {
+        // 닫히지 않은 쓰기는 본 파일을 안 바꾼다 — 버리고 원래 오류를 그대로 올린다
+        await out.abort().catch(() => undefined)
+        throw e
       }
 
-      const handle = await fileAt(dir, path, true)
-      if (!handle) throw new Error(`파일을 못 만들었다: ${path}`)
-      const out = await handle.createWritable()
-      await out.write(back)
-      await out.close()
-      await this.remove(tmp)
+      // ⚠️ **길이만 확인하고 바이트는 JS 힙으로 안 끌어올린다.** 한때 여기서 `.arrayBuffer()`로
+      // 통째로 다시 읽었다 — 그러면 `bytes`와 읽어 온 것이 동시에 살아 있어서 큰 파일 하나에 메모리가
+      // 두 배로 뛴다. 닫힌 파일의 크기는 `File`만 읽어도 알 수 있다
+      const back = await handle.getFile()
+      if (back.size !== bytes.byteLength) {
+        // 길이가 틀린 파일이 정상 이름으로 남아 완성품처럼 읽히지 않게 치우고 던진다
+        await this.remove(path)
+        throw new Error(`${path}: 쓴 길이가 다르다 (${String(bytes.byteLength)} → ${String(back.size)})`)
+      }
     },
 
     async remove(path) {

@@ -1,10 +1,10 @@
 // 시간대 조명과 인물 키 라이트 (PLAN §6.2)
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   CHAR_KEY_COLOR, CHAR_KEY_GAIN, CHAR_KEY_OFFSET, CHAR_KEY_RANGE, DAY as DAY_PRESET, DOWN_DIR,
   HORIZON, NIGHT_FLOOR, TIME_LOOKS, ZENITH_WEATHER, backFill, blendLooks, bodyLight,
-  characterKey, downFill, faceLight, groundLight, litBody, luminance, mixHex, skyAt, skyStops,
-  weatherFogColor,
+  characterKey, downFill, faceLight, groundLight, litBody, luminance, makeSkyTexture, mixHex,
+  paintSky, skyAt, skyStops, weatherFogColor,
 } from './sky'
 import { weatherFogProfile } from '../weatherVisual'
 
@@ -389,5 +389,58 @@ describe('날씨를 탄 하늘', () => {
     }
     expect(spread(storm)).toBeLessThan(spread(RAIN))
     expect(spread(RAIN)).toBeLessThan(spread())
+  })
+})
+
+describe('하늘 칠하기 — 필드는 텍스처 하나를 다시 칠한다', () => {
+  /** 정지점과 칠한 사각형을 적어 두는 가짜 2D 문맥. 시험 환경(node)에는 캔버스가 없다 */
+  function fakeCtx() {
+    const log = {
+      stops: [] as [number, string][],
+      rects: [] as number[][],
+      gradients: [] as number[][],
+    }
+    const ctx = {
+      fillStyle: null as unknown,
+      createLinearGradient(...args: number[]) {
+        log.gradients.push(args)
+        return { addColorStop: (at: number, color: string) => { log.stops.push([at, color]) } }
+      },
+      fillRect(...args: number[]) { log.rects.push(args) },
+    }
+    return { ctx, log }
+  }
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('makeSkyTexture와 같은 정지점·같은 칸을 칠한다', () => {
+    const RAIN = weatherFogProfile('rain')
+    for (const [look, atmosphere] of [[DAY, undefined], [NIGHT, RAIN], [DUSK, RAIN]] as const) {
+      const painted = fakeCtx()
+      paintSky(painted.ctx as unknown as CanvasRenderingContext2D, look, atmosphere)
+
+      const made = fakeCtx()
+      vi.stubGlobal('document', {
+        createElement: () => ({ width: 0, height: 0, getContext: () => made.ctx }),
+      })
+      const tex = makeSkyTexture(look, atmosphere)
+      expect(tex?.name).toBe('sky-gradient')
+
+      expect(painted.log.stops).toEqual(made.log.stops)
+      expect(painted.log.stops).toEqual(skyStops(look, atmosphere).map(([at, c]) => [at, c]))
+      expect(painted.log.gradients).toEqual(made.log.gradients)
+      expect(painted.log.rects).toEqual(made.log.rects)
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('다시 칠하면 그 시간대의 정지점만 남는다 — 지난 색이 섞이지 않는다', () => {
+    const { ctx, log } = fakeCtx()
+    paintSky(ctx as unknown as CanvasRenderingContext2D, DAY)
+    log.stops.length = 0
+    paintSky(ctx as unknown as CanvasRenderingContext2D, NIGHT)
+    expect(log.stops).toEqual(NIGHT.stops.map(([at, c]) => [at, c]))
+    // 매번 캔버스 전체를 덮는다
+    expect(log.rects.at(-1)).toEqual([0, 0, 2, 256])
   })
 })

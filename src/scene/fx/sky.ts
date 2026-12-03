@@ -477,6 +477,26 @@ export function skyStops(
   })
 }
 
+/** 하늘 캔버스의 크기. 가로 2 · 세로 256 — 세로로만 색이 변한다 */
+const SKY_W = 2
+const SKY_H = 256
+
+/**
+ * 하늘 그라디언트를 이미 있는 캔버스에 칠한다.
+ *
+ * 필드 하늘(`MapStreamer`)은 텍스처를 한 번만 만들고 시간대·날씨가 바뀔 때 이것으로
+ * 다시 칠한다 — 바뀔 때마다 캔버스와 텍스처를 새로 만들면 섞는 구간 내내 GPU
+ * 텍스처가 서고 버려진다. 배틀 무대는 `makeSkyTexture`로 한 장 만들어 쓴다
+ */
+export function paintSky(
+  ctx: CanvasRenderingContext2D, preset: SkyPreset, atmosphere?: SkyAtmosphere,
+): void {
+  const grad = ctx.createLinearGradient(0, 0, 0, SKY_H)
+  for (const [at, color] of skyStops(preset, atmosphere)) grad.addColorStop(at, color)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, SKY_W, SKY_H)
+}
+
 /**
  * 그라디언트 텍스처. 구(sphere) 안쪽에 입힌다.
  *
@@ -492,14 +512,11 @@ export function makeSkyTexture(
   preset: SkyPreset, atmosphere?: SkyAtmosphere,
 ): CanvasTexture | null {
   const canvas = document.createElement('canvas')
-  canvas.width = 2
-  canvas.height = 256
+  canvas.width = SKY_W
+  canvas.height = SKY_H
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
-  const grad = ctx.createLinearGradient(0, 0, 0, 256)
-  for (const [at, color] of skyStops(preset, atmosphere)) grad.addColorStop(at, color)
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 2, 256)
+  paintSky(ctx, preset, atmosphere)
   const tex = new CanvasTexture(canvas)
   // 이름은 GPU 라벨로 그대로 간다 — 안 붙이면 오류가 `unlabeled`라고만 한다 (REPAIR §48)
   tex.name = 'sky-gradient'

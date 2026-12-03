@@ -284,13 +284,133 @@ describe('뜨는 창 자리', () => {
 
 describe('리포트를 읽기 전의 「시작」', () => {
   it('하던 것이 있는지 모르는 동안에는 지우는 갈래로 안 간다 — 뜨자마자 누른 Enter가 리포트를 지웠다', () => {
-    // `report === undefined`면 아무 일도 안 하고, 읽은 뒤에야 확인 창(`askNew`) 또는 새 모험(`go(true)`)
-    expect(titleSource).toContain("go: () => { if (report === undefined) return; if (hasSave || unreadable !== null) askNew(); else go(true) },")
+    // 두 칸(리포트 · 자동 저장)을 다 읽기 전에는 아무 일도 안 하고, 읽은 뒤에야 확인 창(`askNew`) 또는 새 모험(`go(true)`)
+    expect(titleSource).toContain("go: () => { if (!slotsRead) return; if (needsNewConfirm(hasSave, unreadable !== null, newerAuto)) askNew(); else go(true) },")
+    // 「읽었다」는 리포트와 자동 저장 둘 다다 — 리포트만 보면 자동 저장을 아직 모르는 틈에 지우는 갈래로 간다
+    expect(titleSource).toContain("const slotsRead = report !== undefined && autoState !== 'reading'")
   })
 
-  it('못 읽는 리포트가 있어도 확인 없이 지우지 않는다 · 큰 파일은 읽기 전에 거절한다', () => {
-    expect(titleSource).toContain('hasSave || unreadable !== null')
+  it('못 읽는 리포트가 있어도 확인 없이 지우지 않는다 · 큰 파일은 읽기 전에 거절한다', async () => {
+    const { needsNewConfirm } = await import('./TitleScreen')
+    expect(needsNewConfirm(false, true, 'none')).toBe(true)
     expect(titleSource).toContain('file.size > MAX_PORTABLE_BYTES')
     expect(titleSource.indexOf('file.size > MAX_PORTABLE_BYTES')).toBeLessThan(titleSource.indexOf('file.text()'))
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────
+// 자동 저장도 「하던 것」이다 (REPAIR §181)
+// ─────────────────────────────────────────────────────────────────
+
+describe('「시작」은 지워질 것이 하나라도 있으면 묻는다', () => {
+  it('⚠️ 리포트 없이 자동 저장만 있어도 묻는다 — 한때 Enter 한 번에 그 자동 저장이 지워졌다', async () => {
+    const { needsNewConfirm } = await import('./TitleScreen')
+    expect(needsNewConfirm(false, false, 'ok')).toBe(true)
+    // 이 버전이 못 읽는 자동 저장도 지워지는 것은 같다
+    expect(needsNewConfirm(false, false, 'unreadable')).toBe(true)
+  })
+
+  it('리포트가 있으면 지금처럼 묻고, 아무것도 없을 때만 곧바로 새 모험이다', async () => {
+    const { needsNewConfirm } = await import('./TitleScreen')
+    expect(needsNewConfirm(true, false, 'none')).toBe(true)
+    expect(needsNewConfirm(true, false, 'ok')).toBe(true)
+    expect(needsNewConfirm(false, false, 'none')).toBe(false)
+  })
+
+  it('확인 글은 지워지는 것을 그 이름으로 부른다 — 없는 리포트를 지운다고 하지 않는다', async () => {
+    const { newConfirmText } = await import('./TitleScreen')
+    const none = { report: null, unreadable: false, auto: null, autoStuck: false }
+    const game = { name: '빛나', playtimeMs: 40 * 60_000 }
+
+    const autoOnly = newConfirmText({ ...none, auto: game })
+    expect(autoOnly).toContain('하던 모험의 자동 저장이 있습니다 — 빛나 · 0:40')
+    expect(autoOnly).toContain('그 자동 저장이 지워집니다')
+    expect(autoOnly).not.toContain('리포트가 지워집니다')
+
+    const both = newConfirmText({ ...none, report: { name: '빛나', playtimeMs: 10 * 60_000 }, auto: game })
+    expect(both).toContain('하던 모험이 있습니다 — 빛나 · 0:10')
+    expect(both).toContain('지금 리포트가 지워집니다')
+    expect(both).toContain('리포트보다 최근인 자동 저장(0:40)도 같이 지워집니다')
+
+    const reportOnly = newConfirmText({ ...none, report: game })
+    expect(reportOnly).toContain('지금 리포트가 지워집니다')
+    expect(reportOnly).not.toContain('자동 저장')
+
+    // 못 읽는 것만 남은 때 — 조사까지 맞는다
+    expect(newConfirmText({ ...none, unreadable: true })).toContain('이 버전이 못 읽는 리포트가 있습니다')
+    expect(newConfirmText({ ...none, autoStuck: true })).toContain('이 버전이 못 읽는 자동 저장이 있습니다')
+    expect(newConfirmText({ ...none, unreadable: true, autoStuck: true })).toContain('리포트와 자동 저장이 지워집니다')
+    // 이름을 안 지은 판
+    expect(newConfirmText({ ...none, auto: { name: '', playtimeMs: 0 } })).toContain('이름 없음 · 0:00')
+  })
+
+  it('확인 창은 「그만두기」에서 시작한다 — 창을 연 Enter의 반복이 곧바로 지우지 않게', () => {
+    const at = titleSource.indexOf('{confirmNew && (')
+    expect(at).toBeGreaterThan(0)
+    const block = titleSource.slice(at, titleSource.indexOf("label: '처음부터 시작하기'", at))
+    expect(block).toContain('initial="cancel"')
+  })
+})
+
+describe('「이어하기」는 더 최근인 자동 저장이 있으면 한 번 묻는다', () => {
+  it('리포트만 있으면 리포트에서 잇는다 — 원칙 그대로다', async () => {
+    const { continueChoice } = await import('./TitleScreen')
+    expect(continueChoice(true, 'none')).toBe('report')
+  })
+
+  it('⚠️ 리포트도 있고 더 최근인 자동 저장도 있으면 묻는다 — 리포트에서 이으면 다음 자동 저장이 그 칸을 덮는다', async () => {
+    const { continueChoice } = await import('./TitleScreen')
+    expect(continueChoice(true, 'ok')).toBe('ask')
+    // 못 읽는 자동 저장도 덮이는 것은 같다
+    expect(continueChoice(true, 'unreadable')).toBe('ask')
+  })
+
+  it('리포트가 없고 읽히는 자동 저장만 있으면 그것을 연다 · 이을 것이 없으면 안 눌린다', async () => {
+    const { continueChoice } = await import('./TitleScreen')
+    expect(continueChoice(false, 'ok')).toBe('auto')
+    expect(continueChoice(false, 'none')).toBe('none')
+    expect(continueChoice(false, 'unreadable')).toBe('none')
+  })
+
+  it('두 칸을 다 읽기 전에는 아무 데로도 안 간다 · 못 누르는 조건은 「이을 것이 없다」 하나다', () => {
+    expect(titleSource).toContain("off: continueTo === 'none',")
+    const at = titleSource.indexOf("off: continueTo === 'none',")
+    const body = titleSource.slice(at, titleSource.indexOf('askContinue()', at))
+    expect(body).toContain('if (!slotsRead) return')
+    expect(body.indexOf('if (!slotsRead) return')).toBeLessThan(body.indexOf('go(false)'))
+  })
+
+  it('묻는 창의 고를 것 — 자동 저장 · 리포트 · 그만두기, 커서는 자동 저장에서 시작한다', () => {
+    const at = titleSource.indexOf('{confirmContinue && (')
+    expect(at).toBeGreaterThan(0)
+    const block = titleSource.slice(at, titleSource.indexOf('{notice !== null && (', at))
+    const order = ["label: '자동 저장에서 이어하기'", "label: '리포트에서 이어하기'", "label: '그만두기'"].map((s) => block.indexOf(s))
+    expect(order.every((n) => n > 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(block).toContain("initial={auto !== null ? 'auto' : 'cancel'}")
+    // 리포트 갈래는 `go(false)`, 자동 저장 갈래는 `goAuto()` — 서로 안 바뀌었다
+    expect(block).toMatch(/label: '자동 저장에서 이어하기', go: \(\) => \{ setConfirmContinue\(false\); goAuto\(\) \}/)
+    expect(block).toMatch(/label: '리포트에서 이어하기', go: \(\) => \{ setConfirmContinue\(false\); go\(false\) \}/)
+  })
+
+  it('확인 창은 한 번에 하나만 선다 — 여는 쪽마다 이 창도 닫는다', () => {
+    for (const opener of ['const askNew = ', 'const askRestore = ']) {
+      const at = titleSource.indexOf(opener)
+      expect(titleSource.slice(at, at + 200), opener).toContain('setConfirmContinue(false)')
+    }
+    expect(titleSource).toContain('const asking = confirmNew || confirmContinue || pending !== null || askingRestore')
+  })
+})
+
+describe('타이틀은 부은 것을 확인한 뒤에만 필드로 간다', () => {
+  it('리포트 · 자동 저장을 못 부었으면 `/play`로 안 가고 알린다', () => {
+    expect(titleSource).not.toMatch(/loadReport\(\)\.then\(\(\) =>/)
+    expect(titleSource).toMatch(/save\.loadReport\(\)\.then\(\(ok\) => \{\r?\n\s+if \(ok\) \{ void navigate\('\/play'\); return \}/)
+    expect(titleSource).toMatch(/loadReport\('auto'\)\.then\(\(ok\) => \{\r?\n\s+if \(ok\) \{ void navigate\('\/play'\); return \}/)
+  })
+
+  it('저장소가 거부해도 단추가 말없이 안 먹는 것으로 끝나지 않는다', () => {
+    // 지우기 · 붓기 · 내보내기 · 들이기 · 되찾기 — 약속마다 받는 자리가 있다
+    expect([...titleSource.matchAll(/\.catch\(storageDead\)/g)].length).toBeGreaterThanOrEqual(7)
   })
 })

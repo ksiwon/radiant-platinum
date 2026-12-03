@@ -1,11 +1,13 @@
 // 자동 저장 칸 (`state/report`의 `AUTO` · `scene/autosave` · REPAIR §153)
 //
-// 재는 것: 리포트 칸을 안 덮는다 · 같은 검증을 거친다 · 어느 쪽이 더 최근인지 · 새 모험이 지운다 · 자동 저장에서 붓는다
+// 재는 것: 리포트 칸을 안 덮는다 · 같은 검증을 거친다 · 어느 쪽이 더 최근인지 · 새 모험이 지운다 · 자동 저장에서 붓는다 ·
+// **쓸 만한 판만 칸에 닿는다** (REPAIR §180 — 저장에서 부었거나 새 게임 초기화가 끝난 판. 그 밖의 것은 한 바이트도 못 쓴다) ·
+// 새 모험이 지울 때 못 읽는 자동 저장도 원본으로 남긴다 (REPAIR §181)
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clear, createStore, get } from 'idb-keyval'
-import { createNewSave, useSaveStore, type SaveData } from './saveStore'
-import { readSaveTimes, writeAutosaveVerified, writeReportVerified } from './report'
+import { clear, createStore, get, keys, set } from 'idb-keyval'
+import { createNewSave, startNewGame, useSaveStore, type SaveData } from './saveStore'
+import { readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, writeReportVerified } from './report'
 
 const DB = createStore('radiant-platinum', 'save')
 const where = { map: 415, matrix: 129, x: 4.5, z: 6.5, facing: 0, y: null, avatar: 0 as const }
@@ -17,9 +19,22 @@ function saveWith(name: string, money: number): SaveData {
   return save
 }
 
+/** 저장소 전체를 한 벌로 — 「한 바이트도 안 바뀌었다」를 맞대 본다 */
+async function disk(): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {}
+  for (const key of await keys(DB)) out[String(key)] = await get(key, DB)
+  return out
+}
+
+/** 오프닝을 마치고 필드에서 새 게임 초기화까지 끝난 판 (`scene/MapStreamer`가 `pendingInit`을 내린 뒤) */
+function newAdventure(name: string): void {
+  startNewGame({ name, gender: 'girl', rivalName: '용식' })
+  useSaveStore.setState({ pendingInit: false })
+}
+
 beforeEach(async () => {
   await clear(DB)
-  useSaveStore.setState({ ...createNewSave(), hydrated: true, loaded: false })
+  useSaveStore.setState({ ...createNewSave(), hydrated: true, loaded: false, pendingInit: false })
 })
 
 describe('자동 저장 칸', () => {
@@ -44,6 +59,8 @@ describe('자동 저장 칸', () => {
 
   it('스토어의 `autosave`는 지금 판을 자동 저장 칸에만 쓰고, `loadReport(auto)`가 그것을 붓는다', async () => {
     await writeReportVerified(saveWith('리포트', 100))
+    // 리포트에서 이어 간 판이다 — 부은 적 없는 스토어는 칸에 못 쓴다(아래 「쓸 만한 판만」)
+    expect(await useSaveStore.getState().loadReport()).toBe(true)
     useSaveStore.setState({ money: 4321 })
     expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
     expect((await get<SaveData>('report', DB))?.money).toBe(100)
@@ -62,5 +79,84 @@ describe('자동 저장 칸', () => {
     await useSaveStore.getState().resetSave({ backup: false })
     expect(await get('report.auto', DB)).toBeUndefined()
     expect((await readSaveTimes()).auto).toBeNull()
+  })
+})
+
+describe('쓸 만한 판만 자동 저장 칸에 닿는다', () => {
+  /** 거절되고, 저장소가 한 바이트도 안 바뀐다 */
+  async function expectRefused(why: string): Promise<void> {
+    const before = await disk()
+    expect(await useSaveStore.getState().autosave(where)).toEqual({ saved: false, why })
+    expect(await disk()).toEqual(before)
+  }
+
+  it('⚠️ 저장소를 찾아보기 전의 스토어는 못 쓴다 — 탭이 숨는 것이 리포트를 붓는 것보다 먼저일 수 있다', async () => {
+    await writeAutosaveVerified(saveWith('40분', 4000))
+    useSaveStore.setState({ ...createNewSave(), hydrated: false, loaded: false, pendingInit: false })
+    await expectRefused('판을 아직 안 읽었다')
+    expect((await get<SaveData>('report.auto', DB))?.trainer.name).toBe('40분')
+  })
+
+  it('⚠️ 찾아봤지만 없었던 스토어(빈 판)는 못 쓴다 — 하던 모험의 자동 저장이 빈 판으로 덮였다', async () => {
+    await writeAutosaveVerified(saveWith('40분', 4000))
+    useSaveStore.setState({ ...createNewSave(), hydrated: false, loaded: false, pendingInit: false })
+    // 리포트 칸은 비었다 — `hydrated`만 참이 되고 스토어는 빈 판 그대로다
+    expect(await useSaveStore.getState().loadReport()).toBe(false)
+    expect(useSaveStore.getState().hydrated).toBe(true)
+    await expectRefused('빈 판이다')
+    expect((await get<SaveData>('report.auto', DB))?.trainer.name).toBe('40분')
+  })
+
+  it('새 게임 초기화가 끝나기 전에는 못 쓰고, 끝나면 쓴다', async () => {
+    startNewGame({ name: '새모험', gender: 'girl', rivalName: '용식' })
+    await expectRefused('새 게임 초기화가 아직 안 끝났다')
+    useSaveStore.setState({ pendingInit: false })
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    // 제 자동 저장은 다음에도 덮는다
+    useSaveStore.setState({ money: 77 })
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.auto', DB))?.money).toBe(77)
+  })
+
+  it('⚠️ 리포트를 안 쓴 새 모험은 남의 판이 든 칸을 안 덮는다 — 「시작」의 확인을 안 거치고 열린 판이다', async () => {
+    await writeReportVerified(saveWith('하던모험', 100))
+    await writeAutosaveVerified(saveWith('하던모험', 150))
+    newAdventure('새모험')
+    await expectRefused('지우지 않은 다른 모험의 저장이 칸에 남아 있다')
+
+    // 자동 저장 칸만 남의 것이어도 같다
+    await clear(DB)
+    await writeAutosaveVerified(saveWith('하던모험', 150))
+    await expectRefused('지우지 않은 다른 모험의 저장이 칸에 남아 있다')
+  })
+
+  it('「시작」이 두 칸을 지운 뒤에 연 새 모험은 평소처럼 쓴다', async () => {
+    await writeReportVerified(saveWith('하던모험', 100))
+    await writeAutosaveVerified(saveWith('하던모험', 150))
+    expect(await useSaveStore.getState().resetSave({ backup: false })).toBe(true)
+    // 지운 직후의 스토어는 빈 판이다 — 오프닝이 끝나기 전에 탭이 숨어도 칸에 안 닿는다
+    await expectRefused('빈 판이다')
+    newAdventure('새모험')
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.auto', DB))?.trainer.name).toBe('새모험')
+  })
+
+  it('저장에서 부은 판은 칸의 임자를 안 묻는다 — 사람이 고른 판이다', async () => {
+    await writeReportVerified(saveWith('리포트', 100))
+    await writeAutosaveVerified(saveWith('다른자동', 150))
+    expect(await useSaveStore.getState().loadReport()).toBe(true)
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.auto', DB))?.trainer.name).toBe('리포트')
+  })
+
+  it('칸의 임자는 트레이너 번호 둘로 가른다 — 빈 칸은 남의 것이 아니고, 모양을 못 알아보면 남의 것이다', async () => {
+    const mine = saveWith('나', 1)
+    expect(await slotsHoldAnotherAdventure(mine.trainer)).toBe(false)
+    await writeAutosaveVerified(mine)
+    expect(await slotsHoldAnotherAdventure(mine.trainer)).toBe(false)
+    expect(await slotsHoldAnotherAdventure({ id: mine.trainer.id, secretId: (mine.trainer.secretId + 1) & 0xffff })).toBe(true)
+    // 이 버전이 못 읽는 판도 「있는 판」이다
+    await set('report', { version: 9999, junk: true }, DB)
+    expect(await slotsHoldAnotherAdventure(mine.trainer)).toBe(true)
   })
 })

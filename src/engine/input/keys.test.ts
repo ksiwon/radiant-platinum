@@ -218,7 +218,16 @@ describe('Esc는 타이틀로 안 보낸다', () => {
   it('PlayRoute에 Esc 손이 없다', () => {
     const play = readFileSync(join(root, 'app/PlayRoute.tsx'), 'utf8')
     expect(play).not.toMatch(/'Escape'/)
-    expect(play).not.toMatch(/useNavigate|navigate\(/)
+    // 문지기(`PlayRoute`)는 판 없이 `/play`에서 새로 뜬 문서를 타이틀로 돌려보내려고 라우터를 딱 한 번 쓴다
+    // (REPAIR §180 · `coldEntry.ts`). 그 손은 키를 안 본다. 키를 보는 쪽(`PlayField`부터 아래)에는
+    // 라우트를 바꾸는 손이 여전히 없어야 한다
+    const cut = play.indexOf('function PlayField')
+    expect(cut).toBeGreaterThan(0)
+    const gate = play.slice(0, cut)
+    const field = play.slice(cut)
+    expect(field).not.toMatch(/useNavigate|navigate\(/)
+    expect(gate).not.toMatch(/keydown|keyup|addEventListener/)
+    expect(gate.match(/navigate\(/g) ?? []).toHaveLength(1)
   })
 
   it('Esc를 보는 소스 중 타이틀로 나가는 것은 크레딧뿐이다', () => {

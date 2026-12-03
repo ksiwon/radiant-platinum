@@ -27,6 +27,14 @@ export class AssetCorrupt extends Error {
 }
 
 export interface VerifiedStore extends PackStore {
+  /**
+   * 이 설치본을 가리키는 도장 — 설치가 끝난 시각(`manifest.commit.at`). 다시 설치하면
+   * 바뀐다. 끝난 기록이 없는 매니페스트면 빈 문자열이다.
+   *
+   * 뒤에서 도는 전체 검사가 「이 설치본은 얼마 전에 온전했다」를 기억하는 열쇠다
+   * (`app/integrityWatch`)
+   */
+  readonly stamp: string
   /** 경로 → 어느 그룹의 것인가 */
   groupOf(path: string): string | null
   /** 지금까지 확인한 파일 수. 세션 안에서만 유효하다 */
@@ -90,6 +98,7 @@ export function verifiedPackStore(store: PackStore, manifest: InstallManifest): 
 
   return {
     kind: `verified:${store.kind}`,
+    stamp: manifest.commit?.at ?? '',
     read: readChecked,
     has: (path) => store.has(path),
 

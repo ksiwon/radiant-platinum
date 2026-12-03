@@ -5,11 +5,12 @@
 // 바뀔 수 있다 — 그래서 어느 쪽인지 시험이 구분해 둔다.
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BATTLE_PACE, battlePaceScale, gameLocale, LANGUAGES,
-  useOptionsStore,
+  useOptionsStore, VOLUME_MAX,
 } from './optionsStore'
+import { OPTIONS_KEY } from './storageNames'
 
 beforeEach(() => { useOptionsStore.getState().reset() })
 
@@ -116,6 +117,77 @@ describe('언어 — 우리가 연 자리', () => {
     expect(banks[0]?.[13]).toBe('본다')
     expect(banks[1]?.[13]).toBe('ON')
     expect(banks[2]?.[13]).toBe('みる')
+  })
+})
+
+describe('음량 — 우리가 연 자리', () => {
+  /** 저장된 설정 한 벌을 둔 채로 스토어를 새로 읽는다. 시험 환경(node)에는 `localStorage`가 없다 */
+  async function loadWith(saved: unknown) {
+    const store = new Map<string, string>()
+    if (saved !== undefined) store.set(OPTIONS_KEY, JSON.stringify(saved))
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v) },
+      removeItem: (k: string) => { store.delete(k) },
+    })
+    vi.resetModules()
+    const lazy = await import('../engine/audio/lazy')
+    const pushed: number[] = []
+    lazy.onMasterVolume((v) => { pushed.push(v) })
+    const m = await import('./optionsStore')
+    return { m, store, pushed }
+  }
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('기본은 7이다 — 그전의 고정 마스터 0.7과 같다', () => {
+    expect(useOptionsStore.getState().volume).toBe(7)
+    expect(VOLUME_MAX).toBe(10)
+  })
+
+  it('저장된 값이 정수 0~10이면 그대로 읽는다', async () => {
+    for (const v of [0, 3, 10]) {
+      const { m } = await loadWith({ volume: v })
+      expect(m.useOptionsStore.getState().volume).toBe(v)
+    }
+  })
+
+  it('이상한 저장값(문자 · 11 · -1 · 3.5 · null)은 7로 떨군다 — 다른 칸은 그대로다', async () => {
+    for (const v of ['5', 11, -1, 3.5, null, Number.NaN]) {
+      const { m } = await loadWith({ volume: v, battlePace: 2 })
+      const o = m.useOptionsStore.getState()
+      expect(o.volume, String(v)).toBe(7)
+      expect(o.battlePace).toBe(2)
+    }
+  })
+
+  it('음량 칸이 없는 옛 설정도 7을 받는다', async () => {
+    const { m } = await loadWith({ battleScene: 1, sound: 1 })
+    expect(m.useOptionsStore.getState().volume).toBe(7)
+    expect(m.useOptionsStore.getState().sound).toBe(1)
+  })
+
+  it('저장 항목에 음량이 든다', async () => {
+    const { m, store } = await loadWith(undefined)
+    m.useOptionsStore.getState().set('volume', 4)
+    const saved = JSON.parse(store.get(OPTIONS_KEY)!) as Record<string, unknown>
+    expect(saved.volume).toBe(4)
+  })
+
+  it('켤 때 · 바꿀 때 · 되돌릴 때 소리 쪽에 0~1로 민다', async () => {
+    const { m, pushed } = await loadWith({ volume: 3 })
+    // 스토어를 만든 직후 한 번 — 타이틀 곡이 무대보다 먼저 나므로 스토어가 민다
+    expect(pushed).toEqual([0.3])
+    m.useOptionsStore.getState().set('volume', 10)
+    expect(pushed.at(-1)).toBe(1)
+    m.useOptionsStore.getState().set('volume', 0)
+    expect(pushed.at(-1)).toBe(0)
+    m.useOptionsStore.getState().reset()
+    expect(pushed.at(-1)).toBe(0.7)
+    // 다른 칸을 바꾸면 안 민다
+    const n = pushed.length
+    m.useOptionsStore.getState().set('sound', 1)
+    expect(pushed).toHaveLength(n)
   })
 })
 

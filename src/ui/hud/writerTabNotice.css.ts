@@ -23,3 +23,17 @@ export const box = style({
 })
 
 export const title = style({ fontSize: TEXT.base, fontWeight: 700 })
+
+/** 옛 판 탭의 「새로고침」 줄 — 오래 한 판 경고의 단추 줄과 같은 모양이다 (`playNotice.css`) */
+export const actions = style({ display: 'flex', gap: GAP.base, justifyContent: 'flex-end' })
+
+export const button = style({
+  font: 'inherit',
+  fontWeight: 700,
+  color: 'inherit',
+  background: 'transparent',
+  border: 'none',
+  padding: `${GAP.small / 2}px ${GAP.small}px`,
+  cursor: 'pointer',
+  selectors: { '&:hover': { color: vars.pick.text } },
+})

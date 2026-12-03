@@ -1,6 +1,6 @@
 // 설정 줄의 차례와 묶음, 값 감기, 바꾼 줄 세기 — 순수 함수 (`options.md` §4.1 · §6).
 //
-// 줄은 열두 가지가 아니라 아홉이다. 묶음 셋이 차례를 쥔다: 배틀 → 화면과 소리 → 데이터. 위험한 「처음부터」는
+// 줄은 열두 가지가 아니라 열이다. 묶음 셋이 차례를 쥔다: 배틀 → 화면과 소리 → 데이터. 위험한 「처음부터」는
 // 맨 아래 묶음에 두고, 원작의 「닫는다」 줄(뱅크 42)이 맨 끝에 선다.
 import type { Language, Options } from '../../state/optionsStore'
 
@@ -12,7 +12,8 @@ type GroupId = 'battle' | 'display' | 'data'
 
 export const ROW_GROUPS: readonly { id: GroupId, keys: readonly RowKey[] }[] = [
   { id: 'battle', keys: ['battleScene', 'battleRule', 'battlePace'] },
-  { id: 'display', keys: ['view', 'language', 'sound'] },
+  // 음량은 소리 줄(스테레오 · 모노) 바로 뒤 — 소리를 다루는 줄 둘이 붙어 선다
+  { id: 'display', keys: ['view', 'language', 'sound', 'volume'] },
   { id: 'data', keys: ['verify', 'reset', 'close'] },
 ]
 
@@ -47,10 +48,21 @@ export function stepValue(at: number, delta: number, count: number): number | nu
   return (((at + delta) % count) + count) % count
 }
 
-/** 설정 여섯의 값만 뽑는다 — 열 때 찍어 두는 스냅숏 */
+/**
+ * 줄 하나의 값을 ←→로 옮긴 다음 자리. **음량만 끝에서 안 감긴다** — 10에서 →로
+ * 0이 되면 가장 큰 소리가 한 번에 꺼지고, 0에서 ←로 10이 되면 소리가 갑자기
+ * 터진다. 끝에 닿았으면 `null`(안 움직였다 — 소리도 안 낸다)
+ */
+export function stepRow(key: OptionKey, at: number, delta: number, count: number): number | null {
+  if (key !== 'volume') return stepValue(at, delta, count)
+  const next = Math.max(0, Math.min(count - 1, at + delta))
+  return next === at ? null : next
+}
+
+/** 설정 일곱의 값만 뽑는다 — 열 때 찍어 두는 스냅숏 */
 export function snapshotOf(o: Options): Options {
-  const { battleScene, battleRule, sound, view, battlePace, language } = o
-  return { battleScene, battleRule, sound, view, battlePace, language }
+  const { battleScene, battleRule, sound, view, battlePace, language, volume } = o
+  return { battleScene, battleRule, sound, view, battlePace, language, volume }
 }
 
 /** 열 때 스냅숏과 지금을 견줘 **바뀐 줄**을 줄 차례대로 돌려준다 */

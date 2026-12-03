@@ -15,6 +15,7 @@ import { RECOVERY_TIMEOUT_MS, useRendererStore } from '../state/rendererStore'
 import { SceneBoundary } from '../ui/screens/SceneBoundary'
 import { ChunkBoundary } from '../ui/screens/ChunkBoundary'
 import { markMap, markMenu, markScene } from './sceneMark'
+import { armRecoveryTimeout } from './recoveryTimer'
 import { isReadOnlyTab, subscribeWriter } from '../state/writerLock'
 
 const Stage = lazy(() => import('../scene/Stage').then((m) => ({ default: m.Stage })))
@@ -102,12 +103,14 @@ export function App() {
   // 새 렌더러가 서기는 했는데 씬이 영영 첫 프레임을 못 내는 판이 그렇다 —
   // 화면은 창 하나뿐이고 단추도 없다. 시간이 지나면 실패로 옮겨서 **마지막
   // 리포트로 돌아갈 길**을 준다. 여기서 상태를 굽지는 않는다
+  //
+  // ⚠️ **보이는 동안만 센다** (`recoveryTimer.ts` · REPAIR §184). 숨은 탭은 프레임을 안 돌려 첫 화면이 못 나가므로,
+  // 벽시계로만 세면 숨은 채 잃은 장치의 자동 복구가 늘 시간 초과로 끝난다
   useEffect(() => {
     if (rendererPhase !== 'recovering' && rendererPhase !== 'ready') return
-    const timer = setTimeout(() => {
+    return armRecoveryTimeout(document, RECOVERY_TIMEOUT_MS, () => {
       useRendererStore.getState().markRecoveryTimedOut()
-    }, RECOVERY_TIMEOUT_MS)
-    return () => { clearTimeout(timer) }
+    })
   }, [rendererPhase])
 
   useEffect(() => {

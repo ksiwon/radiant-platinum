@@ -30,7 +30,7 @@ import { checksum, encodePayload } from './save/codec'
 // DEPLOY.md §2). 읽고 쓰는 자리가 전부 async라 그때 받으면 된다
 import type { MigrateResult } from './save/migrate'
 import { LEGACY_REPORT_DB, REPORT_DB } from './storageNames'
-import { canWrite, NOT_WRITER_WHY } from './writerLock'
+import { canWrite, refusalWhy } from './writerLock'
 
 const dbStore = createStore(REPORT_DB, 'save')
 /** 슬롯 하나. 원작도 세이브가 한 벌이다 */
@@ -130,7 +130,7 @@ type WriteResult =
  * 말할 수 있다
  */
 export async function writeReportVerified(data: SaveData): Promise<WriteResult> {
-  if (!canWrite()) return { ok: false, why: NOT_WRITER_WHY }
+  if (!canWrite()) return { ok: false, why: refusalWhy() }
   const got = await writeSlotVerified(data, SLOT, TMP)
   if (got.ok) await set(SLOT_META, { savedAt: Date.now() }, dbStore).catch(() => undefined)
   return got
@@ -138,7 +138,7 @@ export async function writeReportVerified(data: SaveData): Promise<WriteResult> 
 
 /** 자동 저장 칸에 쓴다 — 리포트와 같은 검증을 거치고, 리포트 칸은 안 건드린다 */
 export async function writeAutosaveVerified(data: SaveData): Promise<WriteResult> {
-  if (!canWrite()) return { ok: false, why: NOT_WRITER_WHY }
+  if (!canWrite()) return { ok: false, why: refusalWhy() }
   const got = await writeSlotVerified(data, AUTO, AUTO_TMP)
   if (got.ok) await set(AUTO_META, { savedAt: Date.now() }, dbStore).catch(() => undefined)
   return got
@@ -161,6 +161,25 @@ export async function readSaveTimes(): Promise<{ report: number | null, auto: nu
     return typeof m?.savedAt === 'number' ? m.savedAt : 0
   }
   return { report: await at(SLOT, SLOT_META), auto: await at(AUTO, AUTO_META) }
+}
+
+/**
+ * 두 칸에 든 판이 **이 트레이너의 것이 아닌가** — 어느 칸이든 남의 판이 들어 있으면 true. 둘 다 비었으면 false.
+ *
+ * 판의 임자는 트레이너 번호 둘(`trainer.id` · `secretId`)로 가른다 — 새 게임마다 새로 뽑고 그 뒤로 안 바뀐다
+ * (`saveStore`의 `createNewSave`). 스키마를 안 거치고 그 두 칸만 본다: 이 버전이 못 읽는 판도 「있는 판」이고,
+ * 모양을 못 알아보면 남의 것으로 친다(덮지 않는 쪽).
+ *
+ * 리포트를 한 번도 안 쓴 새 모험이 자동 저장을 쓰기 전에 묻는다 (`saveStore`의 `autosave` · REPAIR §180)
+ */
+export async function slotsHoldAnotherAdventure(mine: { id: number, secretId: number }): Promise<boolean> {
+  const foreign = async (slot: string): Promise<boolean> => {
+    const data: unknown = await get(slot, dbStore)
+    if (data === undefined || data === null) return false
+    const t = (data as { trainer?: { id?: unknown, secretId?: unknown } }).trainer
+    return t?.id !== mine.id || t.secretId !== mine.secretId
+  }
+  return await foreign(SLOT) || await foreign(AUTO)
 }
 
 /** 자동 저장을 지운다 — 새 모험을 열 때 옛 판의 자동 저장이 「더 최근」으로 남지 않게 */
@@ -273,9 +292,9 @@ export async function clearReport(): Promise<void> {
   assertWriter()
   return del(SLOT, dbStore)
 }
-/** 쓰기 계열의 마지막 방어선 — 읽기 전용 탭이면 던진다 (부르는 쪽이 앞에서 먼저 거절하지만, 빠진 길이 저장소를 덮지 않게) */
+/** 쓰기 계열의 마지막 방어선 — 읽기 전용 탭(옛 판 탭 포함)이면 던진다 (부르는 쪽이 앞에서 먼저 거절하지만, 빠진 길이 저장소를 덮지 않게) */
 function assertWriter(): void {
-  if (!canWrite()) throw new Error(NOT_WRITER_WHY)
+  if (!canWrite()) throw new Error(refusalWhy())
 }
 
 function message(e: unknown): string {

@@ -65,3 +65,37 @@ export function timeBlend(hour: number): {
   if (next === now || toBoundary > BLEND_HOURS) return { from: now, to: now, k: 0 }
   return { from: now, to: next, k: 1 - toBoundary / BLEND_HOURS }
 }
+
+/**
+ * 섞는 구간을 몇 칸으로 자르나.
+ *
+ * ⚠️ **`timeBlend`의 `k`는 연속이다.** 시계가 ms로 흐르므로 경계 앞 30분 내내
+ * 프레임마다 값이 다르고, 그것을 그대로 하늘·빛에 넣으면 그 30분 동안 화면이
+ * 매 프레임 하늘을 다시 칠하고 광원을 다시 세운다. 32칸이면 한 칸이 56초쯤이고
+ * 색 한 채널이 한 칸에 몇 단계씩만 움직인다 — 걷는 중에 툭 바뀌는 것이 안 보인다
+ */
+export const BLEND_STEPS = 32
+
+/** `k`를 `steps` 칸으로 자른다. 0과 1은 그대로 남는다 */
+export function quantizeBlend(k: number, steps = BLEND_STEPS): number {
+  return Math.round(k * steps) / steps
+}
+
+/**
+ * 화면이 쓰는 섞기 — `timeBlend`를 `quantizeBlend`로 자르고, 섞을 것이 없는
+ * 양 끝은 한 시간대로 접는다.
+ *
+ * 접는 이유: 구간에 들어선 순간(`k` 0)과 경계를 넘기 직전(`k` 1)은 보이는 것이
+ * 앞뒤 시간대와 같은데 `from`·`to`만 달라서, 키로 견주면 바뀐 것으로 센다.
+ * 접어 두면 30분 창 하나에서 값이 바뀌는 횟수가 `BLEND_STEPS`를 안 넘는다.
+ * 인카운터는 이것을 안 본다 — 원작 표(`timeOfDayForHour`) 그대로다
+ */
+export function steppedBlend(hour: number): {
+  from: TimeOfDayId; to: TimeOfDayId; k: number
+} {
+  const { from, to, k } = timeBlend(hour)
+  const kq = quantizeBlend(k)
+  if (kq <= 0) return { from, to: from, k: 0 }
+  if (kq >= 1) return { from: to, to, k: 0 }
+  return { from, to, k: kq }
+}

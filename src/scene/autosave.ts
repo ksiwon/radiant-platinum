@@ -8,6 +8,11 @@
 // (`ui/menu/MenuLayer`가 같은 조건으로 메뉴를 막는다). 사파리 · 깨어진 세계도 리포트 메뉴가 없거나 판 상태가
 // 저장에 들어가서 뺀다. 걷는 도중(속력이 있을 때)도 미룬다.
 //
+// ⚠️ **저장에서 부었거나 새 게임 초기화가 끝난 판만 쓴다** (`state/saveStore`의 `unsavableWhy` · REPAIR §180). 한때 리포트
+// 없이 `/play`를 새로 열면 빈 판(이름 '' · 파티 [])으로 필드가 섰고, 탭을 한 번 숨기는 것만으로 그 빈 판이 하던 모험의
+// 자동 저장을 덮었다(첫 저장에는 간격 제한이 없다 — `lastSaved = 0`). 들머리(`app/PlayRoute`)가 그 길을 막지만, 칸에 쓰는
+// 쪽도 제 손으로 본다.
+//
 // ⚠️ **이 모듈은 필드에 들어선 뒤에만 받는다** (`app/App`의 동적 import). 엔진을 끌고 오므로 타이틀 첫 청크에
 // 얹히면 안 된다 (DEPLOY.md §2).
 import { create } from 'zustand'
@@ -20,7 +25,7 @@ import { useBattleStore } from '../state/battleStore'
 import { useEvolutionStore } from '../state/evolutionStore'
 import { useMenuStore } from '../state/menuStore'
 import { useRendererStore } from '../state/rendererStore'
-import { useSaveStore, type SaveData } from '../state/saveStore'
+import { unsavableWhy, useSaveStore, type SaveData } from '../state/saveStore'
 import { useSessionStore } from '../state/sessionStore'
 import { avatarState, worldState } from '../state/worldState'
 import { fieldTaskRunning } from './fieldTask'
@@ -54,7 +59,12 @@ export function whyNotSaveNow(): string | null {
   // 걷는지는 속력으로 본다
   const v = worldState.player.velocity
   if (Math.hypot(v.x, v.z) > 1e-3 || worldState.player.hop.active) return '걷는 중이다'
-  return null
+  // 순간은 됐다. 남은 물음은 **이 메모리 판이 쓸 만한 판인가**다 (`unsavableWhy` · REPAIR §180) — 저장소를 아직 안
+  // 찾아본 판 · 빈 판 · 새 게임 초기화가 안 끝난 판은 칸에 안 쓴다.
+  //
+  // ⚠️ **맨 뒤에 본다.** 어느 까닭이든 막는 것은 같고 갈리는 것은 돌려주는 글뿐인데, 위의 글을 글자 그대로 세는 시험이
+  // 있다(`engine/world/siwon.test`의 '스크립트가 돈다' — 스토어가 처음 그대로인 채로 돈다)
+  return unsavableWhy(useSaveStore.getState())
 }
 
 /** 리포트가 적는 자리 — `SaveScreen`과 같은 모양이다 */

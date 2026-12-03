@@ -157,10 +157,12 @@ import {
   characterKey,
   downFill,
   makeSkyTexture,
+  paintSky,
   type TimeLook,
 } from './fx/sky'
 import { assets, readJson } from '../data/providers/assetProvider'
-import { timeBlend } from '../engine/map/timeOfDay'
+import { steppedBlend } from '../engine/map/timeOfDay'
+import { retireTexture } from './retireTexture'
 
 /** 렌더 창 반경(청크). 2면 5×5청크 = 160×160타일 — far 200 안에 들어온다 */
 const VIEW_RADIUS = 2
@@ -213,9 +215,16 @@ const DISTORTION_FOG_FAR = 600
  * 16×16이므로 그림자가 텍스처보다 곱게 나온다 — 더 키워도 눈에 안 보인다
  */
 const SHADOW_MAP = 2048
-/** 지금 시각의 하늘·빛 한 벌. 시간대 경계에서 섞인다 */
-function currentLook(): TimeLook {
-  const { from, to, k } = timeBlend(worldState.time.gameHour)
+/**
+ * 지금 시각의 섞기 자리. 시간대 경계에서 섞이되 `BLEND_STEPS` 칸으로 잘려 있다 —
+ * 하늘·빛은 이 키가 바뀐 프레임에만 다시 정한다 (`map/timeOfDay`의 `steppedBlend`)
+ */
+type BlendKey = ReturnType<typeof steppedBlend>
+function currentBlend(): BlendKey {
+  return steppedBlend(worldState.time.gameHour)
+}
+/** 섞기 자리 하나의 하늘·빛 한 벌 */
+function lookOf({ from, to, k }: BlendKey): TimeLook {
   return blendLooks(TIME_LOOKS[from]!, TIME_LOOKS[to]!, k)
 }
 
@@ -921,8 +930,11 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
    * 10~16시 낮 · 17~19시 해질녘 · 20~23시 밤. 경계 앞 30분에 걸쳐 섞으므로
    * 걸어 다니는 중에 하늘이 툭 바뀌지 않는다.
    *
-   * 하늘 텍스처는 캔버스를 새로 그리는 것이라 매 프레임 만들 수 없다. 시간대가
-   * 실제로 바뀔 때만 다시 만든다 — 섞는 구간에서는 30분에 한 번꼴이다
+   * ⚠️ **섞는 값을 그대로 쓰면 30분 내내 매 프레임 바뀐다.** 게임 시각이 벽시계를
+   * 따라 ms로 흐르므로 `timeBlend`의 `k`가 프레임마다 다르다 — 그때마다 `setLook`이
+   * 이 컴포넌트 전체를 다시 그리고 하늘을 다시 칠했다. 그래서 `k`를 `BLEND_STEPS`
+   * 칸으로 자르고(`steppedBlend`) 그 키가 바뀐 프레임에만 `look`을 바꾼다 — 창
+   * 하나(30분)에 서른두 번쯤이다. 하늘 텍스처는 한 장을 들고 다시 칠한다
    */
   /**
    * 하늘이 보이는 맵인가. 원작이 `map_header.c`에 적어 둔 잣대 그대로다.
@@ -966,7 +978,12 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
   const weatherCode = liveWeather !== null && liveWeather.map === mapId ? liveWeather.code : entered
   const weather = fieldWeatherKind(weatherCode)
 
-  const [look, setLook] = useState<TimeLook>(() => currentLook())
+  const blendRef = useRef<BlendKey | null>(null)
+  const [look, setLook] = useState<TimeLook>(() => {
+    const b = currentBlend()
+    blendRef.current = b
+    return lookOf(b)
+  })
   /**
    * **빛**을 정하는 시간대. 안개·하늘색을 정하는 `look`과 다르다.
    *
@@ -980,9 +997,13 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
    */
   const lit = outdoors ? look : TIME_LOOKS[1]!
   useFrame(() => {
-    const next = currentLook()
-    // 색 하나만 비교하면 된다. 같은 시간대 안에서는 값이 그대로다
-    if (next.fog !== look.fog || next.sun !== look.sun) setLook(next)
+    // 색이 아니라 섞기 자리(시간대 둘 + 자른 `k`)로 견준다. 같은 칸 안에서는 그대로다
+    const next = currentBlend()
+    const prev = blendRef.current
+    if (prev === null || next.from !== prev.from || next.to !== prev.to || next.k !== prev.k) {
+      blendRef.current = next
+      setLook(lookOf(next))
+    }
     // 값 하나 견주기라 싸다. 바뀐 프레임에만 부른다
     if (overworldWeather.value !== weatherCode) setLiveWeather({ map: mapId, code: overworldWeather.value })
   })
@@ -993,9 +1014,24 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
    * 파랑 그라디언트가 떠서 먼 지형과 하늘 사이에 밝은 금이 선다 — 1인칭은 하늘이
    * 화면 절반이라 더 눈에 띈다 (`fx/sky`의 `skyStops`)
    */
-  const sky = useMemo(() => makeSkyTexture(look, atmosphere), [look, atmosphere])
-  // 시간대·날씨가 바뀔 때마다 새 캔버스 텍스처가 서므로 지난 것은 놓는다
-  useEffect(() => () => sky?.dispose(), [sky])
+  // 텍스처는 마운트 때 **한 장만** 만든다. 시간대·날씨가 바뀌면 같은 캔버스를 다시
+  // 칠하고 올려 보낸다 — 바뀔 때마다 새로 만들면 GPU 텍스처가 서고 버려진다
+  const [sky] = useState(() => makeSkyTexture(look, atmosphere))
+  const skyPainted = useRef<{ look: TimeLook, atmosphere: typeof atmosphere } | null>(
+    sky ? { look, atmosphere } : null,
+  )
+  useEffect(() => {
+    if (!sky) return
+    const was = skyPainted.current
+    if (was !== null && was.look === look && was.atmosphere === atmosphere) return
+    const ctx = (sky.image as HTMLCanvasElement).getContext('2d')
+    if (!ctx) return
+    paintSky(ctx, look, atmosphere)
+    sky.needsUpdate = true
+    skyPainted.current = { look, atmosphere }
+  }, [sky, look, atmosphere])
+  // 놓을 때는 씬이 손을 뗀 뒤에 버린다 (`retireTexture` — REPAIR §48)
+  useEffect(() => () => { if (sky) retireTexture(sky) }, [sky])
 
   // 안개와 배경색도 시간대를 탄다. `Stage`가 만들어 둔 것을 여기서 밀어 준다 —
   // 밤에 낮 안개가 남으면 먼 지형만 훤하다
@@ -1382,7 +1418,12 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
         rgb(34,30,21)까지 죽어서 단차가 검은 덩어리로 뭉친다(실측). 지면에서
         튀는 빛이라 생각하고 흙 계열로 밝게 잡는다
       */}
-      <hemisphereLight args={[lit.skyColor, lit.groundColor, lit.ambient]} />
+      {/*
+        ⚠️ `args`로 넘기면 안 된다 — R3F는 `args`가 바뀌면 광원을 **새로 만들고**, 광원이
+        바뀌면 모든 재질이 노드 키를 다시 딴다(`LightsNode`가 `light.id`를 키에 넣는다).
+        prop으로 넘기면 같은 객체에 값만 쓴다. 다른 광원은 처음부터 이 꼴이다
+      */}
+      <hemisphereLight color={lit.skyColor} groundColor={lit.groundColor} intensity={lit.ambient} />
       {/*
         태양. 그림자를 던지는 것은 이 하나뿐이다 — 나무가 땅에 그림자를 안
         떨어뜨리면 아무리 면을 나눠 칠해도 서 있는 것으로 안 보인다.

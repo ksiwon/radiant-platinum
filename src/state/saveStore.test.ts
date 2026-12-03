@@ -2,8 +2,11 @@
 // createJSONStorage로 회귀하면 이 테스트가 깨진다 — 그게 이 파일의 존재 이유다.
 import 'fake-indexeddb/auto'
 import { describe, it, expect } from 'vitest'
-import { get, set, createStore } from 'idb-keyval'
-import { DEX_BYTES, createNewSave, dexHas, dexSet, useSaveStore } from './saveStore'
+import { del, get, set, createStore } from 'idb-keyval'
+import {
+  DEX_BYTES, createNewSave, dexHas, dexSet, isBlankGame, startNewGame, unsavableWhy, useSaveStore,
+} from './saveStore'
+import { writeReportVerified } from './report'
 import { NO_EGG_LOCATION } from '../engine/pokemon/friendship'
 import type { PokemonInstance } from '../engine/pokemon/instance'
 import { noOrigin } from '../engine/pokemon/origin'
@@ -218,5 +221,83 @@ describe('스크립트가 주는 것', () => {
     reset([mon(387, 70)])
     useSaveStore.getState().addFriendship(0, 10)
     expect(useSaveStore.getState().party[0]?.friendship).toBe(80)
+  })
+})
+
+/**
+ * 빈 판과 쓸 만한 판 (REPAIR §180).
+ *
+ * 스토어가 처음 선 그대로인 판이 저장 칸에 닿으면 하던 모험이 빈 판으로 덮인다 — 리포트 없이 `/play`를 새로 연 문서가
+ * 그랬다. 무엇이 빈 판이고 무엇이 아닌지를 여기서 고정한다. 칸에 실제로 안 닿는지는 `autosaveSlot.test.ts`가 잰다
+ */
+describe('빈 판', () => {
+  const fresh = () => ({ ...createNewSave(), hydrated: false, loaded: false, pendingInit: false })
+
+  it('스토어가 처음 선 그대로는 빈 판이다', () => {
+    useSaveStore.setState(fresh())
+    expect(isBlankGame(useSaveStore.getState())).toBe(true)
+    expect(isBlankGame({ ...createNewSave(), loaded: false })).toBe(true)
+  })
+
+  it('리포트를 찾아봤는데 없었던 스토어 · 지운 직후의 스토어도 빈 판이다', async () => {
+    useSaveStore.setState(fresh())
+    const store = createStore('radiant-platinum', 'save')
+    await del('report', store)
+    expect(await useSaveStore.getState().loadReport()).toBe(false)
+    expect(useSaveStore.getState().hydrated).toBe(true)
+    expect(isBlankGame(useSaveStore.getState())).toBe(true)
+
+    expect(await useSaveStore.getState().resetSave({ backup: false })).toBe(true)
+    expect(isBlankGame(useSaveStore.getState())).toBe(true)
+  })
+
+  it('오프닝이 연 새 모험은 빈 판이 아니다 — 이름과 시작 시각이 찍힌다', () => {
+    useSaveStore.setState(fresh())
+    startNewGame({ name: '빛나', gender: 'girl', rivalName: '용식' })
+    expect(isBlankGame(useSaveStore.getState())).toBe(false)
+    // 이름을 비워 둔 판이어도 시작 시각이 있다
+    useSaveStore.setState(fresh())
+    startNewGame({ name: '', gender: 'boy', rivalName: '' })
+    expect(isBlankGame(useSaveStore.getState())).toBe(false)
+  })
+
+  it('저장에서 부은 판은 빈 판이 아니다 — 시작 시각이 없는 옛 리포트여도', async () => {
+    const old = createNewSave()
+    old.trainer.name = '옛판'
+    old.trainer.adventureStartedAt = null
+    expect((await writeReportVerified(old)).ok).toBe(true)
+    useSaveStore.setState(fresh())
+    expect(await useSaveStore.getState().loadReport()).toBe(true)
+    expect(isBlankGame(useSaveStore.getState())).toBe(false)
+    // `loaded` 하나로도 안 걸린다 — 이름을 안 지은 옛 리포트가 그렇다
+    expect(isBlankGame({ ...createNewSave(), loaded: true })).toBe(false)
+  })
+
+  it('넷 가운데 하나라도 처음 그대로가 아니면 빈 판이 아니다 — 개발 손잡이로 파티만 채운 판', () => {
+    const base = { ...createNewSave(), loaded: false }
+    // 파티는 마릿수만 본다 — 무엇이 들었는지는 이 판정이 알 일이 아니다
+    expect(isBlankGame({ ...base, party: [{}] })).toBe(false)
+    expect(isBlankGame({ ...base, trainer: { ...base.trainer, name: '빛나' } })).toBe(false)
+    expect(isBlankGame({ ...base, trainer: { ...base.trainer, adventureStartedAt: 1 } })).toBe(false)
+  })
+})
+
+describe('자동 저장 칸에 쓸 만한 판인가', () => {
+  const game = { ...createNewSave(), loaded: true, hydrated: true, pendingInit: false }
+
+  it('저장에서 부은 판 · 초기화가 끝난 새 모험은 쓴다', () => {
+    expect(unsavableWhy(game)).toBeNull()
+    const adventure = { ...game, loaded: false, trainer: { ...game.trainer, name: '빛나', adventureStartedAt: 1 } }
+    expect(unsavableWhy(adventure)).toBeNull()
+  })
+
+  it('⚠️ 저장소를 찾아보기 전 · 빈 판 · 새 게임 초기화 전은 안 쓴다', () => {
+    expect(unsavableWhy({ ...game, hydrated: false })).toBe('판을 아직 안 읽었다')
+    expect(unsavableWhy({ ...game, loaded: false })).toBe('빈 판이다')
+    expect(unsavableWhy({ ...game, pendingInit: true })).toBe('새 게임 초기화가 아직 안 끝났다')
+  })
+
+  it('찾아보기 전이 먼저다 — 그때의 스토어는 무엇이 부어질지 모른다', () => {
+    expect(unsavableWhy({ ...game, hydrated: false, loaded: false, pendingInit: true })).toBe('판을 아직 안 읽었다')
   })
 })

@@ -1,4 +1,4 @@
-// 설정 미리보기 — 아래 띠 오른쪽의 항목별 견본 아홉 (`options.md` §4.3).
+// 설정 미리보기 — 아래 띠 오른쪽의 항목별 견본 열 (`options.md` §4.3).
 //
 // **순수 그림이다.** 상태는 받기만 하고, 스프라이트 · 이름 · 롬 글은 기존 로더(`gameData`)로 부른다. 판을 깔지 않고
 // 창 얼굴 위에 바로 그린다. 값이 바뀌면 0.18s 크로스페이드(`previewBody`의 `key`)하고 창은 안 움직인다.
@@ -12,7 +12,7 @@ import {
   type DataLocale,
 } from '../../data/gameData'
 import { fillMenuText, loadUiText, OPTIONS_TEXT } from '../../data/uiText'
-import { BATTLE_PACE, LANGUAGES, type Language, type Options } from '../../state/optionsStore'
+import { BATTLE_PACE, LANGUAGES, VOLUME_MAX, type Language, type Options } from '../../state/optionsStore'
 import { pickLang, type RowKey } from './optionsRows'
 import * as own from './optionsScreen.css'
 
@@ -179,6 +179,28 @@ function SoundSample({ mono }: { mono: boolean }) {
   )
 }
 
+/** 음량: 막대 하나에 지금 값만큼 채운다. 0이면 소리가 안 난다고 한 줄 */
+function VolumeSample({ volume, language }: { volume: number, language: Language }) {
+  const our = <T,>(ko: T, en: T, ja: T): T => pickLang(language, ko, en, ja)
+  return (
+    <>
+      <div className={own.pace}>
+        <span className={own.paceOn}>{our('음량', 'VOLUME', 'おんりょう')}</span>
+        <span className={own.paceTrack}>
+          <span
+            className={own.paceFillOn}
+            style={{ display: 'block', width: `${String((volume / VOLUME_MAX) * 100)}%` }}
+          />
+        </span>
+        <span className={`${own.paceNum} ${own.paceOn}`}>{String(volume)}</span>
+      </div>
+      {volume === 0 && (
+        <div className={own.pnote}>{our('소리가 나지 않는다', 'Silent.', 'おとが　でない')}</div>
+      )}
+    </>
+  )
+}
+
 /** 에셋 확인: 도는 중이면 막대와 퍼센트, 끝났으면 결과 글, 안 눌렀으면 안내 */
 function VerifySample(
   { verify, pct, language }: { verify: PreviewProps['verify'], pct: number | null, language: Language },
@@ -253,6 +275,7 @@ export function OptionsPreview(p: PreviewProps) {
         {p.row === 'view' && <ViewSample view={p.options.view} language={p.language} />}
         {p.row === 'language' && <LanguageSample language={p.language} installed={p.installed} />}
         {p.row === 'sound' && <SoundSample mono={p.options.sound === 1} />}
+        {p.row === 'volume' && <VolumeSample volume={p.options.volume} language={p.language} />}
         {p.row === 'verify' && <VerifySample verify={p.verify} pct={p.verifyPct} language={p.language} />}
         {p.row === 'reset' && <ResetSample language={p.language} />}
         {p.row === 'close' && <CloseSample changes={p.changes} />}

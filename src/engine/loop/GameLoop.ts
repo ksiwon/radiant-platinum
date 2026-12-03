@@ -35,13 +35,21 @@ class GameLoop {
     frameStats.push(delta * 1000)
     const t0 = performance.now()
 
-    this.accumulator += d
-    while (this.accumulator >= FIXED_DT) {
-      for (const s of this.systems) s.fixedUpdate?.(FIXED_DT)
-      this.accumulator -= FIXED_DT
+    // ⚠️ 시스템 하나가 던지면 `accumulator`는 줄지 못한 채 프레임마다 쌓인다 — 예외가 풀리는
+    // 순간 밀린 수백 스텝이 한꺼번에 돈다. 던지면 밀린 몫을 버리고 그대로 다시 던진다
+    // (부르는 쪽이 로그를 남기고 계속 그릴지 멈출지 정한다 — `EngineDriver`)
+    try {
+      this.accumulator += d
+      while (this.accumulator >= FIXED_DT) {
+        for (const s of this.systems) s.fixedUpdate?.(FIXED_DT)
+        this.accumulator -= FIXED_DT
+      }
+      this.alpha = this.accumulator / FIXED_DT
+      for (const s of this.systems) s.update?.(d, this.alpha)
+    } catch (e) {
+      this.accumulator = 0
+      throw e
     }
-    this.alpha = this.accumulator / FIXED_DT
-    for (const s of this.systems) s.update?.(d, this.alpha)
 
     // 통계 (250ms 창)
     this.frames++

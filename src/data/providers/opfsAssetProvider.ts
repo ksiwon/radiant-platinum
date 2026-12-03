@@ -70,6 +70,13 @@ export function opfsAssetProvider(store: PackStore): OpfsAssetProvider {
       // ⚠️ 뷰의 `buffer`를 그대로 주면 안 된다. pack 저장소로 바뀌는 날 그
       // 버퍼는 **여러 파일이 함께 쓰는 큰 덩어리**이고, 받은 쪽이 통째로
       // 붙들거나 잘못된 범위를 읽는다. 자기 몫만 잘라 준다
+      //
+      // 다만 **안전한 경우에는 복사를 건너뛴다**: 뷰가 버퍼 전체이고, OPFS 저장소가 읽을 때마다
+      // 새 버퍼를 줄 때(`packStore`의 `read` — `file.arrayBuffer()`). 큰 GLB 하나에 같은 크기의 복사가
+      // 한 번 더 돌고 메모리가 잠깐 두 배가 되던 자리다. 메모리 저장소는 같은 배열을 다시 주므로
+      // 그대로 내주면 안 된다. `store.kind`는 `opfs` 또는 `verified:opfs`다 (`verifiedPackStore`)
+      const whole = view.byteOffset === 0 && view.byteLength === view.buffer.byteLength
+      if (whole && store.kind.endsWith('opfs')) return view.buffer as ArrayBuffer
       return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer
     },
 

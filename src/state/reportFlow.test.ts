@@ -7,12 +7,13 @@
 //   ③ 실패한 가져오기는 기존 리포트를 **한 바이트도** 안 바꾼다
 //   ④ 지우기 전에 백업을 먼저 시도한다
 //   ⑤ 그 백업을 **사람이 되찾는다** — 없음·정상·손상·예전 판·미래 판·취소·쓰기 실패
+//   ⑥ 내부 저장이 **실패해도 지금 판을 파일로 낸다** — 그 파일이 못 쓴 판의 하나뿐인 한 벌이다 (REPAIR §183)
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { get, set, del, createStore } from 'idb-keyval'
 import { createNewSave, SAVE_VERSION, useSaveStore, type SaveData } from './saveStore'
 import { readReportDetailed, writeAutosaveVerified } from './report'
-import { buildPortable, buildPortableRaw, serializePortable } from './save/portable'
+import { buildPortable, buildPortableRaw, parsePortable, serializePortable } from './save/portable'
 import { dexSet } from '../engine/pokemon/dex'
 
 const DB = createStore('radiant-platinum', 'save')
@@ -134,6 +135,99 @@ describe('리포트를 쓴다', () => {
   })
 })
 
+describe('리포트를 못 썼을 때', () => {
+  /** 받은 파일에 든 판 */
+  async function gameIn(file: Grab): Promise<SaveData> {
+    const parsed = parsePortable(await file.blob.text())
+    if (!parsed.ok) throw new Error(`봉투를 못 열었다 — ${parsed.fail.kind}`)
+    return parsed.data as SaveData
+  }
+
+  it('⚠️ 지금 판을 파일로 낸다 — 저장소에는 옛 리포트뿐이고 지금 판은 이 탭의 메모리에만 있다', async () => {
+    useSaveStore.setState({ ...saveWith('옛리포트', 1111) })
+    await useSaveStore.getState().report(where)
+    const before = await get<SaveData>('report', DB)
+    grabbed = []
+
+    // 몇 시간 더 한 판 — 그런데 스키마를 어겨 내부 저장이 거절된다 (REPAIR §154류)
+    useSaveStore.setState({ trainer: { ...useSaveStore.getState().trainer, name: '지금판' }, money: -1 })
+    const here = { ...where, x: 9.5 }
+    const got = await useSaveStore.getState().report(here)
+
+    expect(got.saved).toBe(false)
+    expect(got.why).toContain('money')
+    // 파일은 나갔다 — 그리고 그것은 저장소의 옛 리포트가 아니라 지금 판이다
+    expect(got.backup.started).toBe(true)
+    expect(grabbed).toHaveLength(1)
+    expect(grabbed[0]!.name).toBe(got.fileName)
+    const out = await gameIn(grabbed[0]!)
+    expect(out.trainer.name).toBe('지금판')
+    expect(out.money).toBe(-1)
+    expect(out.position).toEqual(here)
+    // 저장소는 한 바이트도 안 바뀌었고, 스토어는 「리포트를 쓴 판」이 되지 않았다
+    expect(await get<SaveData>('report', DB)).toEqual(before)
+    expect(await get('report.tmp', DB)).toBeUndefined()
+    expect(useSaveStore.getState().position).not.toEqual(here)
+  })
+
+  it('브라우저가 그 파일마저 막으면 막혔다고 돌려준다 — 화면이 「백업 파일 받기」를 남긴다', async () => {
+    useSaveStore.setState({ ...saveWith('지금판'), money: -1 })
+    blocked = true
+    const got = await useSaveStore.getState().report(where)
+    expect(got.saved).toBe(false)
+    expect(got.backup).toMatchObject({ started: false, why: 'blocked' })
+    expect(grabbed).toHaveLength(0)
+  })
+
+  it('성공한 리포트의 차례는 그대로다 — 내부 저장이 끝난 뒤 파일 하나', async () => {
+    useSaveStore.setState({ ...saveWith('나빛', 4200) })
+    const got = await useSaveStore.getState().report(where)
+    expect(got.saved).toBe(true)
+    expect(grabbed).toHaveLength(1)
+    expect((await gameIn(grabbed[0]!)).money).toBe(4200)
+  })
+
+  it('⚠️ `exportCurrent`는 저장소를 안 읽고 안 쓴다 — 메모리의 판과 지금 선 자리를 그대로 낸다', async () => {
+    useSaveStore.setState({ ...saveWith('옛리포트', 1111) })
+    await useSaveStore.getState().report(where)
+    await writeAutosaveVerified(saveWith('옛자동', 2222))
+    const snap = async () => Object.fromEntries(await Promise.all(
+      ['report', 'report.meta', 'report.auto', 'report.auto.meta', 'report.bak', 'report.tmp'].map(async (k) => [k, await get(k, DB)]),
+    )) as Record<string, unknown>
+    const before = await snap()
+    grabbed = []
+
+    useSaveStore.setState({ trainer: { ...useSaveStore.getState().trainer, name: '지금판' }, money: 7777 })
+    const here = { ...where, z: 12.5 }
+    const got = useSaveStore.getState().exportCurrent(here)
+
+    expect(got.kind).toBe('done')
+    if (got.kind !== 'done') return
+    expect(got.raw).toBe(false)
+    expect(got.outcome.started).toBe(true)
+    expect(grabbed).toHaveLength(1)
+    expect(grabbed[0]!.name).toBe(got.fileName)
+    const out = await gameIn(grabbed[0]!)
+    // 저장소의 리포트(1111) · 자동 저장(2222)이 아니다
+    expect(out.trainer.name).toBe('지금판')
+    expect(out.money).toBe(7777)
+    expect(out.position).toEqual(here)
+    expect(await snap()).toEqual(before)
+    // 스토어도 안 바뀐다 — 자리를 적지 않는다(리포트를 쓴 것이 아니다)
+    expect(useSaveStore.getState().position).not.toEqual(here)
+  })
+
+  it('`exportCurrent`도 막히면 막혔다고 돌려준다 — 다시 누를 수 있다', () => {
+    useSaveStore.setState({ ...saveWith('지금판') })
+    blocked = true
+    const got = useSaveStore.getState().exportCurrent(where)
+    expect(got.kind === 'done' && got.outcome.started).toBe(false)
+    blocked = false
+    const again = useSaveStore.getState().exportCurrent(where)
+    expect(again.kind === 'done' && again.outcome.started).toBe(true)
+  })
+})
+
 describe('백업 받기', () => {
   it('⚠️ 더 최근인 자동 저장도 지우기 전에 백업 슬롯과 파일로 남는다', async () => {
     useSaveStore.setState({ ...saveWith('옛리포트', 1111) })
@@ -190,6 +284,37 @@ describe('백업 받기', () => {
     await set('report', { version: 99, junk: true }, DB)
     await useSaveStore.getState().resetSave()
     expect(await get('report.bak', DB)).toEqual({ version: 99, junk: true })
+  })
+
+  it('⚠️ 이 버전이 못 읽는 자동 저장도 지우기 전에 원본으로 남는다 — 리포트가 없으면 백업 슬롯에도', async () => {
+    const stuck = { ...saveWith('미래자동', 9999), version: SAVE_VERSION + 5 }
+    await set('report.auto', stuck, DB)
+    await set('report.auto.meta', { savedAt: 2000 }, DB)
+    grabbed = []
+
+    await useSaveStore.getState().resetSave()
+
+    expect(await get('report.auto', DB)).toBeUndefined()
+    expect(await get('report.bak', DB)).toEqual(stuck)
+    expect(grabbed).toHaveLength(1)
+    expect(grabbed[0]!.name).toMatch(/^radiant-platinum_복구-자동_/)
+    expect((JSON.parse(await grabbed[0]!.blob.text()) as { saveVersion: number }).saveVersion).toBe(SAVE_VERSION + 5)
+  })
+
+  it('못 읽는 자동 저장과 읽히는 리포트가 같이 있으면 슬롯에는 리포트가, 파일로는 둘 다 남는다', async () => {
+    useSaveStore.setState({ ...saveWith('리포트', 1111) })
+    await useSaveStore.getState().report(where)
+    await set('report.auto', { ...saveWith('미래자동', 9999), version: SAVE_VERSION + 5 }, DB)
+    await set('report.meta', { savedAt: 1000 }, DB)
+    await set('report.auto.meta', { savedAt: 2000 }, DB)
+    grabbed = []
+
+    await useSaveStore.getState().resetSave()
+
+    // 「백업에서 되찾기」가 열 수 있는 한 벌이 슬롯에 남는다
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(1111)
+    expect(grabbed.map((g) => g.name.replace(/_\d{4}-.*$/, '')).sort())
+      .toEqual(['radiant-platinum_리포트', 'radiant-platinum_복구-자동'])
   })
 
   it('리포트가 없으면 받을 것도 없다', async () => {

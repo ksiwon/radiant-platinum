@@ -3,7 +3,7 @@
 // 항목도 값도 `options_menu` 뱅크(us#220)에서 그대로 온다. 우리가 이름을 새로 짓지 않는다.
 //
 // 줄은 **묶음 셋**으로 가른다 (`optionsRows`): 배틀(배틀 애니메이션 · 시합 룰 · 배틀 진행) → 화면과 소리(시점 · 언어 ·
-// 사운드) → 데이터(에셋 확인 · 처음부터 · 닫는다). 값은 판이 아니라 **같은 열에 선 글자**고(`ValueStrip`), 고른 줄은 줄
+// 사운드 · 음량) → 데이터(에셋 확인 · 처음부터 · 닫는다). 값은 판이 아니라 **같은 열에 선 글자**고(`ValueStrip`), 고른 줄은 줄
 // 밖의 금 띠 하나가 미끄러진다. 아래 띠는 롬 설명(`MessageDock`)이고 그 오른쪽에 항목별 미리보기가 선다.
 //
 // 값은 바꾸는 즉시 먹는다 (언어 · 시점은 화면에 바로 먹는다). 대신 **닫을 때 바꾼 것이 있으면 한 번 묻는다** —
@@ -12,7 +12,8 @@
 //
 // 아래 항목은 원작에 없다. **배틀 진행**은 원작이 느리다고 오래 비판받은 대목을 우리가 손댈 수 있게 연 자리고(원작
 // 길이는 `playback.ts`에 그대로 있다), 시점 전환은 3D로 옮기면서 생겼고, **언어**는 원작 롬이 언어마다 따로 찍혀
-// 나와서 있을 수 없던 항목이며, "처음부터"는 원작이 타이틀에서 위+SELECT+B로 하는 것을 여기로 옮긴 것이다.
+// 나와서 있을 수 없던 항목이며, "처음부터"는 원작이 타이틀에서 위+SELECT+B로 하는 것을 여기로 옮긴 것이다. **음량**은
+// 원작이 본체 손잡이에 맡긴 것을 브라우저 탭 안으로 옮긴 자리다.
 //
 // 원작 항목의 글은 뱅크가 언어를 따라간다. 하지만 **우리가 연 항목은 뱅크에 없어서** 그 글만 여기서 세 언어로 적어 둔다 —
 // 언어를 영어로 두고 이 화면을 열었을 때 절반만 한국어로 남으면 그것 자체가 고장으로 보인다.
@@ -20,7 +21,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadUiText, OPTIONS_TEXT } from '../../data/uiText'
 import { useMenuStore } from '../../state/menuStore'
 import {
-  availableLanguages, LANGUAGE_NAMES, LANGUAGES, useGameLocale, useOptionsStore,
+  availableLanguages, LANGUAGE_NAMES, LANGUAGES, useGameLocale, useOptionsStore, VOLUME_MAX,
   type BattlePace, type BattleRule, type BattleScene,
   type Language, type Options, type SoundMode, type ViewMode,
 } from '../../state/optionsStore'
@@ -35,7 +36,7 @@ import { YesNo } from '../common/YesNo'
 import { pointerMoved } from '../pointerMoved'
 import { OptionsPreview, type ChangeLine } from './OptionsPreview'
 import {
-  changedRows, groupTitle, isValueRow, pickLang, ROW_GROUPS, ROW_ORDER, snapshotOf, stepValue,
+  changedRows, groupTitle, isValueRow, pickLang, ROW_GROUPS, ROW_ORDER, snapshotOf, stepRow,
   type OptionKey, type RowKey,
 } from './optionsRows'
 import { menuIcon } from './menuIcon'
@@ -79,6 +80,9 @@ export function resetText(language: Language): { help: string; prompt: string } 
 
 /** 「에셋 확인」의 진행·결과 한 줄. `warn`이면 경고색으로 그린다 */
 interface VerifyNote { text: string; warn: boolean }
+
+/** 음량의 값 글 — 0 · 1 · … · 10. 숫자라 언어를 안 탄다 */
+const VOLUME_STEPS: string[] = Array.from({ length: VOLUME_MAX + 1 }, (_, i) => String(i))
 
 /** 그룹 이름을 늘어놓는 한도. 넘으면 몇 곳인지만 말한다 — 도움말 칸은 두 줄이다 */
 const LISTED_GROUPS = 3
@@ -232,6 +236,17 @@ export function OptionsScreen() {
       values: pick(OPTIONS_TEXT.sound), at: options.sound,
       help: at(OPTIONS_TEXT.help.sound),
     },
+    // 원작에 없다 — DS는 본체 손잡이가 음량을 맡았다. 끝에서 안 감긴다 (`stepRow`)
+    volume: {
+      key: 'volume', label: our('음량', 'VOLUME', 'おんりょう'),
+      values: VOLUME_STEPS, at: options.volume,
+      help: our(
+        '소리의 크기입니다. 0이면 소리가 나지 않습니다',
+        'Sound volume. 0 is silent.',
+        'おとの　おおきさです。0で　おとが　きえます',
+      ),
+      ours: true,
+    },
     battlePace: {
       key: 'battlePace', label: our('배틀 진행', 'BATTLE PACE', 'バトルの速さ'),
       values: our(
@@ -354,9 +369,10 @@ export function OptionsScreen() {
     return true
   }
 
-  /** ←→로 값을 감는다. 값이 하나뿐이거나 행동 줄이면 `false` */
+  /** ←→로 값을 감는다. 값이 하나뿐이거나 행동 줄이거나 음량이 끝에 닿았으면 `false` */
   const move = (delta: number): boolean => {
-    const next = stepValue(row.at, delta, row.values.length)
+    if (!isValueRow(row.key)) return false
+    const next = stepRow(row.key, row.at, delta, row.values.length)
     return next !== null && setValue(row, next)
   }
 
@@ -452,6 +468,15 @@ export function OptionsScreen() {
                 const r = byKey[key]
                 const on = i === cursor
                 const action = !isValueRow(key)
+                /**
+                 * ⚠️ **음량은 값 열한 칸을 다 늘어놓지 않는다.** 값 열은 칸 셋(480px)인데
+                 * 열한 칸이면 1760px라 줄 밖으로 넘친다 — 지금 값 하나만 보이고 ‹ › 가
+                 * 값을 옮긴다. ‹ › 는 눌러도 옮긴다(손가락으로 칸을 못 고르므로)
+                 */
+                const single = key === 'volume'
+                const nudge = (delta: number) => (): void => {
+                  if (single && on) move(delta)
+                }
                 return (
                   <div
                     key={key}
@@ -466,11 +491,21 @@ export function OptionsScreen() {
                       {r.label === '' ? <span className={own.placeholder} /> : r.label}
                       {r.ours && <span className={own.ours}>{our('추가', 'ADDED', '追加')}</span>}
                     </span>
-                    <span className={on && r.values.length > 1 ? `${own.chev} ${own.chevLive}` : own.chev}>
+                    <span
+                      className={on && r.values.length > 1 ? `${own.chev} ${own.chevLive}` : own.chev}
+                      {...(single ? { onClick: nudge(-1) } : {})}
+                    >
                       <span className={own.chevLeft} />
                     </span>
                     <span className={own.values}>
-                      {!action && r.values.length > 0 && (
+                      {!action && r.values.length > 0 && (single ? (
+                        <ValueStrip
+                          values={[r.values[r.at] ?? '']}
+                          at={0}
+                          label={r.label}
+                          onPick={() => { setCursor(i) }}
+                        />
+                      ) : (
                         // ⚠️ 값 key는 자리(k)다 — `ValueStrip`이 쥔다 (글로 묶으면 안 된다)
                         <ValueStrip
                           values={r.values}
@@ -478,9 +513,12 @@ export function OptionsScreen() {
                           label={r.label}
                           onPick={(k) => { setCursor(i); setValue(r, k) }}
                         />
-                      )}
+                      ))}
                     </span>
-                    <span className={on && r.values.length > 1 ? `${own.chev} ${own.chevLive}` : own.chev}>
+                    <span
+                      className={on && r.values.length > 1 ? `${own.chev} ${own.chevLive}` : own.chev}
+                      {...(single ? { onClick: nudge(1) } : {})}
+                    >
                       <span className={own.chevRight} />
                     </span>
                     <span className={own.stateCol}>

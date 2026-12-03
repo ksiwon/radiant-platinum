@@ -117,8 +117,15 @@ describe('줄의 묶음', () => {
   it('배틀 → 화면과 소리 → 데이터 차례고 「닫는다」가 맨 끝이다', () => {
     expect(rows.ROW_GROUPS.map((g) => g.id)).toEqual(['battle', 'display', 'data'])
     expect(rows.ROW_ORDER).toEqual([
-      'battleScene', 'battleRule', 'battlePace', 'view', 'language', 'sound', 'verify', 'reset', 'close',
+      'battleScene', 'battleRule', 'battlePace', 'view', 'language', 'sound', 'volume',
+      'verify', 'reset', 'close',
     ])
+  })
+
+  it('음량은 화면과 소리 묶음의 사운드 바로 뒤다', () => {
+    const display = rows.ROW_GROUPS.find((g) => g.id === 'display')!.keys
+    expect(display.indexOf('volume')).toBe(display.indexOf('sound') + 1)
+    expect(rows.isValueRow('volume')).toBe(true)
     expect(rows.ROW_ORDER.at(-1)).toBe('close')
   })
 
@@ -150,10 +157,24 @@ describe('값 감기', () => {
     expect(rows.stepValue(0, -1, 1)).toBeNull()
     expect(rows.stepValue(0, 1, 0)).toBeNull()
   })
+
+  it('음량은 끝에서 안 감긴다 — 10에서 →, 0에서 ←는 안 움직이고 소리도 안 낸다', () => {
+    // 10에서 0으로 감기면 가장 큰 소리가 한 번에 꺼지고, 0에서 10이면 소리가 터진다
+    expect(rows.stepRow('volume', 10, 1, 11)).toBeNull()
+    expect(rows.stepRow('volume', 0, -1, 11)).toBeNull()
+    expect(rows.stepRow('volume', 7, 1, 11)).toBe(8)
+    expect(rows.stepRow('volume', 7, -1, 11)).toBe(6)
+    expect(rows.stepRow('volume', 9, 1, 11)).toBe(10)
+    // 다른 줄은 원작대로 감긴다
+    expect(rows.stepRow('battlePace', 2, 1, 3)).toBe(0)
+    expect(rows.stepRow('sound', 0, -1, 2)).toBe(1)
+  })
 })
 
 describe('바꾼 줄 세기', () => {
-  const base = { battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, language: 0 } as const
+  const base = {
+    battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, language: 0, volume: 7,
+  } as const
 
   it('안 바꿨으면 비었다', () => {
     expect(rows.changedRows(base, { ...base })).toEqual([])
@@ -170,9 +191,15 @@ describe('바꾼 줄 세기', () => {
     expect(rows.changedRows(base, { ...there, view: 0 })).toEqual([])
   })
 
-  it('스냅숏은 설정 여섯만 뽑는다', () => {
+  it('스냅숏은 설정 일곱만 뽑는다', () => {
     const noisy = { ...base, set: () => undefined, reset: () => undefined }
     expect(Object.keys(rows.snapshotOf(noisy)).sort()).toEqual(Object.keys(base).sort())
+    expect(Object.keys(base)).toHaveLength(7)
+  })
+
+  it('음량을 바꾼 것도 바꾼 줄로 센다 — 「아니오」면 되돌아간다', () => {
+    expect(rows.changedRows(base, { ...base, volume: 3 })).toEqual(['volume'])
+    expect(rows.changedRows(base, { ...base, sound: 1, volume: 0 })).toEqual(['sound', 'volume'])
   })
 })
 

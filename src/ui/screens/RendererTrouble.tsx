@@ -12,6 +12,7 @@
 // 왔는가」뿐이고 왜인지는 모른다. 그래서 **가능한 원인 · 지금 관찰된 것 ·
 // 다음 행동**을 갈라 적는다 — 단정한 한 줄은 사람을 엉뚱한 데로 보낸다
 import { useState } from 'react'
+import { APP_ROOT } from '../../data/assetBase'
 import { RECOVERY_TIMEOUT_MS, useRendererStore } from '../../state/rendererStore'
 import * as css from './rendererTrouble.css'
 
@@ -258,13 +259,17 @@ export function RendererTrouble() {
           {/*
             마지막으로 **저장해 둔** 리포트로 돌아간다. 지금 상태를 굽지
             않으므로 잃는 것은 저장 뒤에 걸어온 만큼이고, 그것이 원작의
-            수동 저장이 뜻하는 바 그대로다. 다시 켜면 타이틀이 뜨고, 그
-            리포트는 「이어하기」에 있다
+            수동 저장이 뜻하는 바 그대로다. 타이틀이 뜨고, 그 리포트는
+            「이어하기」에 있다 — 더 최근인 자동 저장이 있으면 타이틀이 묻는다.
+
+            ⚠️ **`reload()`가 아니라 뿌리 주소를 연다** (REPAIR §182). 이 창은 필드 위에 뜨므로 지금 주소가 `/play`고,
+            그대로 다시 읽으면 타이틀이 아니라 또 `/play`가 열린다 — 위의 글과 단추 이름(init의 「타이틀로」)이
+            거짓이 된다. 크레딧 · 설정의 「처음부터」와 같은 길이다 (`CreditsScreen` · `OptionsScreen`)
           */}
           <button
             type="button"
             className={css.primary}
-            onClick={() => { globalThis.location.reload() }}
+            onClick={() => { globalThis.location.assign(APP_ROOT) }}
           >
             {view.leave}
           </button>

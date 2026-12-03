@@ -7,6 +7,7 @@
 // 브라우저는 사용자가 건드리기 전에는 소리를 못 낸다. 그래서 `resume()`을
 // 먼저 부르는 것이 아니라 **첫 입력 때 깨운다**.
 import { getAudioContext, onAudioUnlock } from './unlock'
+import { onMasterVolume } from './lazy'
 import { RingCounter, type Ring } from './ringing'
 import { assets, readJson } from '../../data/providers/assetProvider'
 import type { RenderReply, RenderRequest } from './renderWorker'
@@ -88,6 +89,14 @@ const RING_CAP_MS = 15_000
  */
 const CACHE = 3
 const SHORT_CACHE = 32
+/**
+ * 펴는 워커가 연달아 몇 번 죽으면 더는 안 만드나.
+ *
+ * 배포 직후 옛 탭이 부르는 워커 청크는 해시가 바뀌어 SPA 대체 HTML로 온다 — 그러면
+ * 몇 번을 다시 만들어도 같은 자리에서 죽는다. 세 번이면 일시적인 실패는 넘기고,
+ * 그 뒤로는 소리 없이 게임만 돈다
+ */
+const WORKER_RETRIES = 3
 
 interface SoundIndex {
   songs: ({ name: string | null; bank: number; volume: number } | null)[]
@@ -107,6 +116,10 @@ export class Music {
   private bus: GainNode | null = null
   private mono = false
   private worker: Worker | null = null
+  /** 워커가 답 하나 없이 연달아 죽은 횟수. 답이 하나 오면 0으로 돌아간다 */
+  private workerFails = 0
+  /** `WORKER_RETRIES`번 연달아 죽었다 — 이 문서에서는 더 안 편다 */
+  private workerDead = false
   private index: Promise<SoundIndex> | null = null
   private files = new Map<string, Promise<ArrayBuffer>>()
   private buffers = new Map<string, AudioBuffer & { loop?: [number, number] }>()
@@ -212,31 +225,70 @@ export class Music {
     return this.master
   }
 
+  /**
+   * ⚠️ **거절된 약속은 캐시에 남기지 않는다.** 남기면 한 번 못 읽은 색인·파일을
+   * 문서가 닫힐 때까지 다시 안 읽는다 — 잠깐 끊긴 읽기 하나로 그 곡이 영영 안 난다
+   */
   private getIndex(): Promise<SoundIndex> {
-    this.index ??= readJson(assets(), 'data/sound/index.json') as Promise<SoundIndex>
+    if (!this.index) {
+      const got = readJson(assets(), 'data/sound/index.json') as Promise<SoundIndex>
+      this.index = got
+      got.catch(() => { if (this.index === got) this.index = null })
+    }
     return this.index
   }
 
   private file(rel: string): Promise<ArrayBuffer> {
     let got = this.files.get(rel)
     if (!got) {
-      got = assets().bytes(`data/sound/${rel}`)
-      this.files.set(rel, got)
+      const reading = assets().bytes(`data/sound/${rel}`)
+      reading.catch(() => { if (this.files.get(rel) === reading) this.files.delete(rel) })
+      this.files.set(rel, reading)
+      got = reading
     }
     return got
   }
 
-  private getWorker(): Worker {
+  /**
+   * 펴는 워커. 연달아 죽어서 포기했으면 null이다.
+   *
+   * ⚠️ **워커가 죽으면 기다리던 약속을 전부 풀어 줘야 한다.** 답이 영영 안 오면
+   * BGM이 조용히 없고, `playEffect`가 잡은 `ringing`이 상한(15초)까지 남아
+   * `WaitSE`를 기다리는 스크립트가 소리 하나마다 15초씩 선다
+   */
+  private getWorker(): Worker | null {
+    if (this.workerDead) return null
     this.worker ??= (() => {
       const w = new Worker(new URL('./renderWorker.ts', import.meta.url), { type: 'module' })
       w.onmessage = (e: MessageEvent<RenderReply>) => {
+        // 답이 왔으면 워커는 살아 있다. 곡 하나를 못 편 것(`error`)은 워커 탓이 아니다
+        this.workerFails = 0
         const done = this.pending.get(e.data.id)
         this.pending.delete(e.data.id)
         done?.(e.data)
       }
+      w.onerror = (e: ErrorEvent) => {
+        // 콘솔에 「잡히지 않은 오류」로 한 번 더 찍히지 않게 — 여기서 처리한다
+        e.preventDefault()
+        this.dropWorker(w, e.message || 'render worker error')
+      }
+      w.onmessageerror = () => { this.dropWorker(w, 'render worker messageerror') }
       return w
     })()
     return this.worker
+  }
+
+  /** 죽은 워커를 버리고, 그 워커를 기다리던 렌더를 전부 「못 폈다」로 풀어 준다 */
+  private dropWorker(w: Worker, error: string): void {
+    // 이미 버린 워커가 늦게 보낸 오류다 — 새 워커를 기다리는 것을 건드리면 안 된다
+    if (this.worker !== w) return
+    this.worker = null
+    try { w.terminate() } catch { /* 이미 죽었다 */ }
+    this.workerFails += 1
+    if (this.workerFails >= WORKER_RETRIES) this.workerDead = true
+    const waiting = [...this.pending]
+    this.pending.clear()
+    for (const [id, done] of waiting) done(failedReply(id, error))
   }
 
   /**
@@ -253,6 +305,8 @@ export class Music {
     if (cached) return cached
     const ctx = this.ctx
     if (!ctx) return null
+    // 워커를 포기했으면 읽을 필요도 없다 — 소리 없이 게임은 돈다
+    if (this.workerDead) return null
 
     const index = await this.getIndex()
     const meta = index.songs[song]
@@ -269,13 +323,17 @@ export class Music {
       ...wars.map((w) => (w === null ? Promise.resolve(null) : this.file(`war/${String(w)}.bin`))),
     ])
 
+    const worker = this.getWorker()
+    if (!worker) return null
     const id = ++this.seq
     const reply = await new Promise<RenderReply>((resolve) => {
       this.pending.set(id, resolve)
+      // ⚠️ **캐시된 버퍼를 그대로 넘기고, 전송 목록은 달지 않는다.** `postMessage`는
+      // 전송 목록이 없으면 스스로 복제하므로 여기서 `slice(0)`로 한 번 더 베끼는 것은
+      // 같은 바이트(효과음 하나에 파형 묶음 수 MB)를 두 번 복사할 뿐이었다. 전송
+      // 목록을 달면 `files` 캐시의 버퍼가 떨어져 나가 다음 렌더가 빈 버퍼를 읽는다
       const req: RenderRequest = {
-        // 워커가 버퍼를 가져가 버리면 캐시가 비므로 복사해서 보낸다
-        id, seq: seq.slice(0), bnk: bnk.slice(0),
-        wars: war.map((w) => (w ? w.slice(0) : null)),
+        id, seq, bnk, wars: war,
         opts: {
           sampleRate: ctx.sampleRate,
           maxSeconds: extra?.maxSeconds ?? MAX_SECONDS,
@@ -283,7 +341,13 @@ export class Music {
           transpose: extra?.transpose,
         },
       }
-      this.getWorker().postMessage(req)
+      try {
+        worker.postMessage(req)
+      } catch (e) {
+        // 못 보냈으면 답이 올 리 없다 — 기다리지 않는다
+        this.pending.delete(id)
+        resolve(failedReply(id, e instanceof Error ? e.message : String(e)))
+      }
     })
     if (reply.error || reply.left.length === 0) return null
 
@@ -315,16 +379,27 @@ export class Music {
     }
   }
 
-  /** 곡을 튼다. 이미 그 곡이면 아무것도 안 한다 */
-  async play(song: number): Promise<void> {
+  /**
+   * 곡을 튼다. 이미 그 곡이면 아무것도 안 한다.
+   *
+   * 못 틀었으면 `false`다 — 파일을 못 읽었거나 워커가 죽었다. **던지지 않는다**:
+   * 부르는 쪽이 거의 다 `void`라 던지면 잡히지 않은 거절로 떠돈다. 부르는 쪽이
+   * 다시 틀지 말지를 이 값으로 정한다(`MusicDirector`). 아직 안 깨어나 적어만 둔
+   * 것, 펴는 사이 다른 곡으로 바뀌어 그만둔 것은 실패가 아니라 `true`다
+   */
+  async play(song: number): Promise<boolean> {
     this.want = song
-    if (!this.ctx || !this.bus) return
-    if (this.now?.song === song) return
+    if (!this.ctx || !this.bus) return true
+    if (this.now?.song === song) return true
 
-    const buf = await this.render(`bgm:${String(song)}`, song)
+    let buf: (AudioBuffer & { loop?: [number, number] }) | null = null
+    try {
+      buf = await this.render(`bgm:${String(song)}`, song)
+    } catch { /* 아래에서 실패로 센다 — 소리는 필수가 아니다 */ }
     // 펴는 동안 다른 곡을 요청받았으면 버린다
-    if (!buf || this.want !== song || !this.ctx || !this.bus) return
-    if (this.now?.song === song) return
+    if (this.want !== song || !this.ctx || !this.bus) return true
+    if (this.now?.song === song) return true
+    if (!buf) return false
 
     const ctx = this.ctx
     const gain = ctx.createGain()
@@ -343,6 +418,7 @@ export class Music {
 
     this.stopNow(FADE)
     this.now = { song, source, gain }
+    return true
   }
 
   /** 지금 곡을 서서히 끈다 */
@@ -434,7 +510,10 @@ export class Music {
     // 아직 안 깨어났으면 적어 뒀다가 깨울 때 한다 — 타이틀에서 미리 부를 수 있다
     if (!this.ctx) { for (const s of songs) this.warmQueue.add(s); return }
     for (const song of songs) {
-      await this.render(`se:${String(song)}`, song, { maxSeconds: SHORT_SECONDS })
+      // 미리 펴기는 못 해도 그만이다 — 낼 때 다시 읽는다. 던지면 `void`로 부른 쪽에서 떠돈다
+      try {
+        await this.render(`se:${String(song)}`, song, { maxSeconds: SHORT_SECONDS })
+      } catch { /* 위와 같다 */ }
     }
   }
 
@@ -470,7 +549,9 @@ export class Music {
     if (!this.ctx) return
     for (const s of species) {
       if (s < 1 || s > MAX_CRY_SPECIES) continue
-      await this.render(`cry:${String(s)}`, CRY_SEQ, { warOverride: s, maxSeconds: SHORT_SECONDS })
+      try {
+        await this.render(`cry:${String(s)}`, CRY_SEQ, { warOverride: s, maxSeconds: SHORT_SECONDS })
+      } catch { /* 미리 펴기는 못 해도 그만이다 (`prewarm`) */ }
     }
   }
 
@@ -620,6 +701,14 @@ function chatotBufferSamples(raw: Uint8Array): Float32Array {
   return out
 }
 
+/** 워커가 답을 못 한 렌더의 답 — 빈 소리다. `render`가 `error`를 보고 null로 돌린다 */
+function failedReply(id: number, error: string): RenderReply {
+  return {
+    id, left: new Float32Array(0), right: new Float32Array(0),
+    sampleRate: 0, loopStart: null, loopEnd: null, stolen: 0, error,
+  }
+}
+
 /** 울음소리가 쓰는 악보와 악기표. 시험이 본다 */
 export const CRY_SOURCE = { seq: CRY_SEQ, bank: CRY_BANK }
 
@@ -627,3 +716,5 @@ export const CRY_SOURCE = { seq: CRY_SEQ, bank: CRY_BANK }
 export const music = new Music()
 
 onAudioUnlock(() => { music.wake() })
+// 설정의 음량 (`state/optionsStore` → `audio/lazy`). 읽히기 전에 걸린 값도 여기서 받는다
+onMasterVolume((v) => { music.setVolume(v) })

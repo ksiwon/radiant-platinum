@@ -1,7 +1,8 @@
 // 쓰는 탭 (`state/writerLock` · 같은 저장소를 탭 둘이 동시에 쓰는 일)
 //
 // 재는 것: (a) 락을 못 잡은 탭은 쓰기를 거절하고 이유를 낸다 · (b) 잡은 탭은 평소처럼 쓴다 · (c) 락이 없는 환경은 평소처럼 쓴다 ·
-// (d) 쥔 탭이 닫히면 기다리던 탭이 이어받는다 · 락 요청이 실패해도 막히지 않는다 · 읽기는 안 막는다.
+// (d) 쥔 탭이 닫히면 기다리던 탭이 이어받는다 · 락 요청이 실패해도 막히지 않는다 · 읽기는 안 막는다 ·
+// (d′) 기다리는 동안 쥔 탭이 진행을 저장했으면 이어받지 않고 「옛 판」으로 남아 락을 놓는다 (REPAIR §185).
 // 탭은 「모듈을 새로 평가하고 `navigator.locks`를 같은 락 표의 창구로 바꾼 것」으로 흉낸다.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +25,13 @@ class LockTable {
       request: (_name, a, b) => {
         const opts = (typeof a === 'function' ? {} : a) as { ifAvailable?: boolean }
         const cb = (typeof a === 'function' ? a : b) as (lock: object | null) => unknown
-        const run = (): Promise<unknown> => { this.held = true; return Promise.resolve(cb({})) }
+        // 콜백이 돌려준 약속이 끝나면 브라우저가 락을 푼다 — 끝나지 않는 약속(`holdForever`)이면 탭이 닫힐 때까지 쥔다
+        const run = (): Promise<unknown> => {
+          this.held = true
+          const done = Promise.resolve(cb({}))
+          void done.then(() => { this.release() }, () => { this.release() })
+          return done
+        }
         if (!this.held) return run()
         if (opts.ifAvailable === true) return Promise.resolve(cb(null))
         return new Promise((resolve) => { this.waiters.push(() => { resolve(run()) }) })
@@ -44,6 +51,13 @@ async function openTab(locks: unknown) {
   return { lock, report, store }
 }
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+/** 조건이 설 때까지 기다린다 — 이어받기 전의 물음은 저장소를 읽으므로 한 박자로는 안 끝난다 */
+async function until(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 400 && !cond(); i++) await pause(5)
+  if (!cond()) throw new Error('기다린 조건이 안 섰다')
+}
+const HERE = { map: 415, matrix: 129, x: 1, z: 1, facing: 0, y: null, avatar: 0 }
 
 beforeEach(async () => { await clear(DB) })
 afterEach(() => { vi.unstubAllGlobals() })
@@ -175,5 +189,145 @@ describe('쓰는 탭', () => {
     again.startWriterLock()
     await settle()
     expect(again.isReadOnlyTab()).toBe(false)
+  })
+
+  describe('(d′) 이어받기 전에 이 탭의 판이 옛것인지 묻는다', () => {
+    /** 첫 탭이 리포트 '옛판'을 쓰고, 둘째 탭이 읽기 전용으로 그것을 부어 둔 상태 */
+    async function twoTabs() {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      await first.report.writeReportVerified(saveOf(first, '옛판'))
+
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      expect(second.lock.isReadOnlyTab()).toBe(true)
+      expect(await second.store.useSaveStore.getState().loadReport()).toBe(true)
+      await pause(5)
+      return { table, first, second }
+    }
+
+    it('⚠️ 기다리는 동안 다른 탭이 썼으면 이어받지 않는다 — 옛 판으로 남고 저장소는 한 바이트도 안 바뀐다', async () => {
+      const { table, first, second } = await twoTabs()
+      // 첫 탭이 더 나아가 리포트와 자동 저장을 쓰고 닫힌다
+      await first.report.writeReportVerified(saveOf(first, '새판'))
+      await first.report.writeAutosaveVerified(saveOf(first, '새자동'))
+      const before = await second.report.readSaveTimes()
+      const seen: string[] = []
+      second.lock.subscribeWriter(() => { seen.push(second.lock.isStaleTab() ? 'stale' : second.lock.canWrite() ? 'writer' : 'reader') })
+      table.release()
+      await until(() => second.lock.isStaleTab())
+
+      // 한 번도 쓰는 탭이 되지 않았다 — 묻는 사이에 자동 저장이 통과할 틈이 없다
+      expect(seen).toEqual(['stale'])
+      expect(second.lock.canWrite()).toBe(false)
+      expect(second.lock.isReadOnlyTab()).toBe(true)
+      const why = second.lock.STALE_TAB_WHY
+      expect(second.lock.refusalWhy()).toBe(why)
+
+      const st = second.store.useSaveStore.getState()
+      expect(await second.report.writeReportVerified(saveOf(second, '덮기'))).toEqual({ ok: false, why })
+      expect(await second.report.writeAutosaveVerified(saveOf(second, '덮기자동'))).toEqual({ ok: false, why })
+      expect(await st.report(HERE)).toMatchObject({ saved: false, why })
+      expect(await st.autosave(HERE)).toEqual({ saved: false, why })
+      expect(await st.resetSave()).toBe(false)
+      expect(await st.restoreBackup(saveOf(second, '되찾기'))).toEqual({ ok: false, why })
+      await expect(second.report.clearAutosave()).rejects.toThrow(why)
+
+      expect((await get<{ trainer: { name: string } }>('report', DB))?.trainer.name).toBe('새판')
+      expect((await get<{ trainer: { name: string } }>('report.auto', DB))?.trainer.name).toBe('새자동')
+      expect(await second.report.readSaveTimes()).toEqual(before)
+      expect(await get('report.tmp', DB)).toBeUndefined()
+      expect(await get('report.auto.tmp', DB)).toBeUndefined()
+    })
+
+    it('옛 판 탭은 락을 놓는다 — 새로 여는 탭(이 탭의 새로고침)이 쓰는 탭이 된다', async () => {
+      const { table, first, second } = await twoTabs()
+      await first.report.writeAutosaveVerified(saveOf(first, '새자동'))
+      table.release()
+      await until(() => second.lock.isStaleTab())
+
+      const third = await openTab(table.manager())
+      third.lock.startWriterLock()
+      await settle()
+      expect(third.lock.isReadOnlyTab()).toBe(false)
+      expect((await third.report.writeReportVerified(saveOf(third, '새탭'))).ok).toBe(true)
+      // 옛 판 탭은 그 뒤에도 그대로다 — 저절로 쓰는 탭이 되지 않는다
+      expect(second.lock.isStaleTab()).toBe(true)
+    })
+
+    it('기다리는 동안 아무도 안 썼으면 지금처럼 이어받는다 — 부어 둔 판이 저장소와 같은 갈래다', async () => {
+      const { table, second } = await twoTabs()
+      table.release()
+      await until(() => !second.lock.isReadOnlyTab())
+      expect(second.lock.isStaleTab()).toBe(false)
+      expect((await second.store.useSaveStore.getState().autosave(HERE)).saved).toBe(true)
+      expect((await get<{ trainer: { name: string } }>('report.auto', DB))?.trainer.name).toBe('옛판')
+    })
+
+    it('⚠️ 판을 붓기 **전에** 다른 탭이 쓴 것은 옛 판으로 안 친다 — 탭을 새로 열면 먼저 있던 탭이 숨으며 자동 저장한다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      await pause(5)
+      // 둘째 탭이 읽기 전용이 된 **뒤**, 판을 붓기 **전**의 쓰기
+      await first.report.writeAutosaveVerified(saveOf(first, '숨으며쓴것'))
+      await pause(5)
+      expect(await second.store.useSaveStore.getState().loadReport('auto')).toBe(true)
+
+      table.release()
+      await until(() => !second.lock.isReadOnlyTab())
+      expect(second.lock.isStaleTab()).toBe(false)
+    })
+
+    it('부어 둔 판이 없으면(타이틀) 묻지 않고 이어받는다 — 누를 때마다 새로 읽는다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      await pause(5)
+      await first.report.writeReportVerified(saveOf(first, '새판'))
+      table.release()
+      await until(() => !second.lock.isReadOnlyTab())
+      expect(second.lock.isStaleTab()).toBe(false)
+    })
+
+    it('물음이 던지면 이어받는다 — 저장소를 못 읽는다고 정상 사용을 막지 않는다', async () => {
+      const { table, first, second } = await twoTabs()
+      await first.report.writeReportVerified(saveOf(first, '새판'))
+      second.lock.setStaleProbe(() => Promise.reject(new Error('IDB가 죽었다')))
+      table.release()
+      await until(() => !second.lock.isReadOnlyTab())
+      expect(second.lock.isStaleTab()).toBe(false)
+      expect(second.lock.canWrite()).toBe(true)
+    })
+
+    it('물음은 읽기 전용이 된 시각을 받는다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      const before = Date.now()
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      const got: number[] = []
+      second.lock.setStaleProbe((since) => { got.push(since); return Promise.resolve(true) })
+      table.release()
+      await until(() => second.lock.isStaleTab())
+      expect(got).toHaveLength(1)
+      expect(got[0]).toBeGreaterThanOrEqual(before)
+      expect(got[0]).toBeLessThanOrEqual(Date.now())
+      void first
+    })
   })
 })

@@ -237,6 +237,14 @@ export const backup = style({
 export const backupBad = style({ color: vars.state.bad, fontWeight: 700 })
 
 /**
+ * 못 썼을 때의 백업 줄 — 두 줄(파일 · 까닭)이고 글이 길다. 같은 높이의 오른쪽에 「백업 파일 받기 / 닫기」가 서므로
+ * 그 밑으로 안 들어가게 폭을 묶어 줄을 접는다. 값은 정한 것이다(화면으로 재지 않았다)
+ */
+export const backupFailed = style({
+  maxWidth: `min(520px, calc(100% - ${String(GAP.wide * 2)}px - 220px))`,
+})
+
+/**
  * 조작 안내 — 어두운 덮개 위라 **작은 창 한 장** 안의 키캡이다 (§0 L6). 단계마다 자리가 같다 —
  * 덩어리 높이를 따라 오르내리지 않는다
  */

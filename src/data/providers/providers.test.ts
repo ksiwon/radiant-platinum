@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { AssetMissing, readJson, assets, setAssetProvider } from './assetProvider'
 import { httpAssetProvider, httpUrlFor } from './httpAssetProvider'
 import { opfsAssetProvider } from './opfsAssetProvider'
-import { memoryPackStore } from './packStore'
+import { memoryPackStore, type PackStore } from './packStore'
 import { dataUrl, modelUrl } from '../assetBase'
 
 const FILES: Record<string, string> = {
@@ -209,6 +209,43 @@ describe('OpfsAssetProvider — Blob URL 수명', () => {
   it('없는 것은 AssetMissing이다 — 무엇이 없는지가 오류에 들어간다', async () => {
     await expect(make().bytes('data/없다.json')).rejects.toBeInstanceOf(AssetMissing)
     await expect(make().bytes('data/없다.json')).rejects.toThrow('data/없다.json')
+  })
+})
+
+describe('OpfsAssetProvider.bytes — 읽은 버퍼를 한 번 더 복사하지 않는다', () => {
+  /** `kind`와 돌려줄 뷰만 정하는 가짜 저장소 */
+  const storeOf = (kind: string, view: Uint8Array): PackStore => ({
+    kind,
+    read: () => Promise.resolve(view),
+    has: () => Promise.resolve(true),
+  })
+
+  it('메모리 저장소는 같은 배열을 다시 주므로 복사본을 준다 — 고쳐도 원본이 안 바뀐다', async () => {
+    const original = new Uint8Array([1, 2, 3])
+    const p = opfsAssetProvider(memoryPackStore({ 'data/a.bin': original }))
+    const got = await p.bytes('data/a.bin')
+    expect(got).not.toBe(original.buffer)
+    new Uint8Array(got)[0] = 99
+    expect([...original]).toEqual([1, 2, 3])
+  })
+
+  it.each(['opfs', 'verified:opfs'])('%s가 전체 버퍼 뷰를 주면 같은 버퍼가 그대로 나온다', async (kind) => {
+    const view = new Uint8Array([1, 2, 3])
+    const got = await opfsAssetProvider(storeOf(kind, view)).bytes('data/a.bin')
+    expect(got).toBe(view.buffer)
+  })
+
+  it('부분 뷰면 자기 몫만 잘라 복사한다', async () => {
+    const big = new Uint8Array([9, 1, 2, 3, 9])
+    const got = await opfsAssetProvider(storeOf('opfs', big.subarray(1, 4))).bytes('data/a.bin')
+    expect(got).not.toBe(big.buffer)
+    expect([...new Uint8Array(got)]).toEqual([1, 2, 3])
+  })
+
+  it('메모리 위의 검증 저장소(verified:memory)도 복사본이다', async () => {
+    const view = new Uint8Array([1, 2, 3])
+    const got = await opfsAssetProvider(storeOf('verified:memory', view)).bytes('data/a.bin')
+    expect(got).not.toBe(view.buffer)
   })
 })
 
