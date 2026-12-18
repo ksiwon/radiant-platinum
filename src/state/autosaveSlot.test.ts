@@ -5,9 +5,11 @@
 // 새 모험이 지울 때 못 읽는 자동 저장도 원본으로 남긴다 (REPAIR §181)
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clear, createStore, get, keys, set } from 'idb-keyval'
-import { createNewSave, startNewGame, useSaveStore, type SaveData } from './saveStore'
-import { readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, writeReportVerified } from './report'
+import { clear, createStore, del, get, keys, set } from 'idb-keyval'
+import { createNewSave, SAVE_VERSION, startNewGame, useSaveStore, type SaveData } from './saveStore'
+import {
+  backupReport, readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, writeLosesProgress, writeReportVerified,
+} from './report'
 
 const DB = createStore('radiant-platinum', 'save')
 const where = { map: 415, matrix: 129, x: 4.5, z: 6.5, facing: 0, y: null, avatar: 0 as const }
@@ -158,5 +160,63 @@ describe('쓸 만한 판만 자동 저장 칸에 닿는다', () => {
     // 이 버전이 못 읽는 판도 「있는 판」이다
     await set('report', { version: 9999, junk: true }, DB)
     expect(await slotsHoldAnotherAdventure(mine.trainer)).toBe(true)
+  })
+})
+
+describe('진행을 잃는 덮기는 백업 슬롯에 먼저 옮긴다 (REPAIR §180 권고 · pangea P4)', () => {
+  const mine = { id: 7, secretId: 9, playtimeMs: 5_000 }
+
+  it('`writeLosesProgress` — 빈 칸 · 같은 모험에서 늘어난 판은 잃지 않고, 남의 모험 · 더 오래 한 판 · 못 알아보는 모양은 잃는다', () => {
+    expect(writeLosesProgress(undefined, mine)).toBe(false)
+    expect(writeLosesProgress({ trainer: { id: 7, secretId: 9, playtimeMs: 4_000 } }, mine)).toBe(false)
+    expect(writeLosesProgress({ trainer: { id: 7, secretId: 9, playtimeMs: 5_000 } }, mine)).toBe(false)
+    expect(writeLosesProgress({ trainer: { id: 7, secretId: 9, playtimeMs: 6_000 } }, mine)).toBe(true)
+    expect(writeLosesProgress({ trainer: { id: 8, secretId: 9, playtimeMs: 0 } }, mine)).toBe(true)
+    expect(writeLosesProgress({ junk: true }, mine)).toBe(true)
+  })
+
+  it('`/intro`로 연 새 판이 하던 모험의 리포트를 덮으면 그 리포트가 백업 슬롯에 남는다', async () => {
+    const old = saveWith('하던모험', 4242)
+    old.trainer.playtimeMs = 3_600_000
+    await writeReportVerified(old)
+    newAdventure('새판')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    expect((await get<SaveData>('report', DB))?.trainer.name).toBe('새판')
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(4242)
+  })
+
+  it('같은 모험의 평소 리포트는 백업 슬롯을 안 건드린다 — 새 모험 직전에 남긴 한 벌을 지킨다', async () => {
+    await set('report.bak', saveWith('지난모험', 77), DB)
+    newAdventure('지금')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    useSaveStore.setState((s) => ({ trainer: { ...s.trainer, playtimeMs: s.trainer.playtimeMs + 60_000 } }))
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(77)
+  })
+
+  it('리포트에서 이어 간 판의 첫 자동 저장이 더 오래 한 자동 저장을 덮으면 그것이 백업 슬롯에 남는다', async () => {
+    newAdventure('나')
+    const now = useSaveStore.getState()
+    const longer = saveWith('나', 9999)
+    longer.trainer = { ...now.trainer, playtimeMs: now.trainer.playtimeMs + 3_600_000 }
+    await writeAutosaveVerified(longer)
+    useSaveStore.setState({ loaded: true })
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(9999)
+    // 그 뒤의 자동 저장은 플레이 시간이 늘기만 해서 백업 슬롯을 다시 안 덮는다
+    await set('report.bak', saveWith('그대로', 1), DB)
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(1)
+  })
+
+  it('⚠️ 이 버전이 못 읽는 판으로 읽히는 백업을 덮지 않는다 — 못 읽는 판은 파일로만 나간다', async () => {
+    await set('report.bak', saveWith('읽히는백업', 55), DB)
+    await set('report', { version: 99_999, junk: true }, DB)
+    expect(await backupReport(SAVE_VERSION)).toBe(false)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(55)
+    // 백업이 비었으면 못 읽는 판이라도 지금처럼 옮긴다
+    await del('report.bak', DB)
+    expect(await backupReport(SAVE_VERSION)).toBe(true)
+    expect(await get('report.bak', DB)).toEqual({ version: 99_999, junk: true })
   })
 })

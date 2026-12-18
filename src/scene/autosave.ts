@@ -83,7 +83,7 @@ function reportPosition(): SaveData['position'] {
 }
 
 /** 한 번 쓴다. 스크립트가 세운 플래그를 먼저 스토어로 끌어온다(`SaveScreen`의 `write`와 같다) */
-async function autosaveNow(): Promise<{ saved: boolean, why?: string }> {
+async function autosaveNow(): Promise<{ saved: boolean, why?: string, failed?: true }> {
   const why = whyNotSaveNow()
   if (why !== null) return { saved: false, why }
   const save = useSaveStore.getState()
@@ -91,8 +91,25 @@ async function autosaveNow(): Promise<{ saved: boolean, why?: string }> {
   return save.autosave(reportPosition())
 }
 
+/**
+ * 자동 저장이 **써 보다 실패한 것**이 연달아 이만큼이면 한 번 알린다 (카탈로그 A6 — 조용한 저장 실패 금지).
+ *
+ * 거절(읽기 전용 탭 · 빈 판 · 남의 모험 — `failed`가 없다)은 안 센다: 그것은 막으려고 막은 것이고 탭 띠 · 타이틀이 따로 말한다.
+ * 저장 공간이 찼거나(설치본과 한도를 나눠 쓴다) 저장소가 깨지면 자동 저장은 콘솔에만 남고, 사람은 자동 저장이 지켜 준다고 믿은 채
+ * 탭을 닫는다. 한 번은 우연일 수 있어 둘째에 알린다(정한 값이다)
+ */
+const FAIL_STREAK = 2
+
+/** 자동 저장 한 번의 결과를 세어 다음 연속 실패 수와 지금 알릴지를 낸다 — 성공하면 0으로 돌아간다 */
+export function countAutosaveFailure(streak: number, got: { saved: boolean, failed?: true }): { streak: number, warn: boolean } {
+  if (got.saved) return { streak: 0, warn: false }
+  if (got.failed !== true) return { streak, warn: false }
+  const next = streak + 1
+  return { streak: next, warn: next === FAIL_STREAK }
+}
+
 /** 오래 한 판 경고 — 화면 구석에 한 줄 (`ui/hud/PlayNotice`) */
-type NoticeKind = 'recovered' | 'slow'
+type NoticeKind = 'recovered' | 'slow' | 'saveFailed'
 interface NoticeState {
   kind: NoticeKind | null
   /** 마지막 자동 저장 시각. 경고 글에 「몇 분 전」을 적는다 */
@@ -127,6 +144,15 @@ export function installAutosave(): () => void {
   let waiting: ReturnType<typeof setInterval> | null = null
   let slowStreak = 0
   let warnedSlow = false
+  let failStreak = 0
+  /** 자동 저장 결과를 받는다 — 성공 시각을 적고, 써 보다 실패한 것이 이어지면 한 번 알린다 */
+  const settle = (got: { saved: boolean, why?: string, failed?: true }): void => {
+    if (got.saved) usePlayNotice.setState({ savedAt: Date.now() })
+    else console.warn('[autosave] 자동 저장을 못 썼다', got.why)
+    const counted = countAutosaveFailure(failStreak, got)
+    failStreak = counted.streak
+    if (counted.warn) usePlayNotice.getState().show('saveFailed')
+  }
 
   const trySoon = (): void => {
     if (waiting !== null) return
@@ -137,10 +163,7 @@ export function installAutosave(): () => void {
         if (waiting !== null) clearInterval(waiting)
         waiting = null
         lastSaved = Date.now()
-        void autosaveNow().then((got) => {
-          if (got.saved) usePlayNotice.setState({ savedAt: Date.now() })
-          else console.warn('[autosave] 자동 저장을 못 썼다', got.why)
-        })
+        void autosaveNow().then(settle)
         return
       }
       if (Date.now() > until) {
@@ -166,9 +189,7 @@ export function installAutosave(): () => void {
     if (Date.now() - lastSaved < HIDDEN_GAP_MS) return
     if (whyNotSaveNow() !== null) return
     lastSaved = Date.now()
-    void autosaveNow().then((got) => {
-      if (got.saved) usePlayNotice.setState({ savedAt: Date.now() })
-    })
+    void autosaveNow().then(settle)
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden)
   const offRenderer = useRendererStore.subscribe((s, prev) => {

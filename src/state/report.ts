@@ -246,12 +246,8 @@ export async function writeReport(data: SaveData): Promise<void> {
  * 데이터베이스 안에도 한 벌 남긴다 — 사이트 데이터를 통째로 지우면 이것도
  * 같이 사라지므로 **대신**이 아니라 **덤**이다
  */
-export async function backupReport(): Promise<boolean> {
-  assertWriter()
-  const data: unknown = await get(SLOT, dbStore)
-  if (data === undefined || data === null) return false
-  await set(BACKUP, data, dbStore)
-  return true
+export function backupReport(expectVersion: number): Promise<boolean> {
+  return copyToBackup(SLOT, expectVersion)
 }
 
 /**
@@ -261,12 +257,57 @@ export async function backupReport(): Promise<boolean> {
  * 쪽이라 슬롯에는 그쪽을 남긴다 (`saveStore`의 `backupBeforeOverwrite`). 같은 원자성 — 값
  * 그대로 한 번의 `set`이다
  */
-export async function backupAutosave(): Promise<boolean> {
+export function backupAutosave(expectVersion: number): Promise<boolean> {
+  return copyToBackup(AUTO, expectVersion)
+}
+
+/**
+ * 칸 하나를 백업 슬롯으로 옮긴다 — 값 그대로 한 번의 `set`이다.
+ *
+ * ⚠️ **이 버전이 못 읽는 값으로 읽히는 백업을 덮지 않는다** (pangea P4와 같은 규칙). 백업 슬롯은 한 칸이라, 못 읽는 판
+ * (미래 버전 · 깨진 판)이 들어가면 「백업에서 되찾기」가 열 수 있던 한 벌이 사라진다. 못 읽는 판은 부르는 쪽이 원본 그대로
+ * 파일로 낸다(`saveStore`의 `backupBeforeOverwrite`). 백업이 비었거나 그것도 못 읽는 판이면 지금처럼 옮긴다
+ */
+async function copyToBackup(slot: string, expectVersion: number): Promise<boolean> {
   assertWriter()
-  const data: unknown = await get(AUTO, dbStore)
+  const data: unknown = await get(slot, dbStore)
   if (data === undefined || data === null) return false
+  const { migrateSave } = await import('./save/migrate')
+  if (migrateSave(data, expectVersion).kind !== 'ok') {
+    const kept: unknown = await get(BACKUP, dbStore)
+    if (kept !== undefined && kept !== null && migrateSave(kept, expectVersion).kind === 'ok') return false
+  }
   await set(BACKUP, data, dbStore)
   return true
+}
+
+/** 칸에 든 판 가운데 덮을지 가르는 데 쓰는 것 — 스키마를 안 거치고 읽는다 */
+interface SlotOwner { id: number, secretId: number, playtimeMs: number }
+
+/**
+ * 이 판으로 칸을 덮으면 **진행을 잃는가** — 남의 모험이거나, 같은 모험인데 칸의 플레이 시간이 더 길다.
+ *
+ * 리포트한 자리에서 다시 이어 간 판이 더 최근인 자동 저장을 덮는 길(§181에서 사람이 고른 갈래), `/intro`를 주소로 열어 시작한
+ * 새 판이 하던 모험의 리포트를 덮는 길(§180 남은 것)이 여기 걸린다. 모양을 못 알아보면 잃는 것으로 친다 — 백업 쪽이 안전하다.
+ * 빈 칸은 잃을 것이 없다
+ */
+export function writeLosesProgress(held: unknown, mine: SlotOwner): boolean {
+  if (held === undefined || held === null) return false
+  const t = (held as { trainer?: { id?: unknown, secretId?: unknown, playtimeMs?: unknown } }).trainer
+  if (t?.id !== mine.id || t.secretId !== mine.secretId) return true
+  return typeof t.playtimeMs !== 'number' || t.playtimeMs > mine.playtimeMs
+}
+
+/**
+ * 덮기 전에 진행을 잃는 쓰기면 그 칸을 백업 슬롯에 먼저 옮긴다 (REPAIR §180 권고 — 「플레이 시간이 줄어드는 쓰기는 백업 뒤에만」).
+ * 평소 쓰기(같은 모험 · 플레이 시간이 늘었다)는 백업 슬롯을 안 건드린다 — 새 모험 · 가져오기 직전에 남긴 한 벌을 지킨다.
+ * 옮겼으면 true
+ */
+export async function backupBeforeLosing(which: 'report' | 'auto', mine: SlotOwner, expectVersion: number): Promise<boolean> {
+  const slot = which === 'report' ? SLOT : AUTO
+  const held: unknown = await get(slot, dbStore)
+  if (!writeLosesProgress(held, mine)) return false
+  return copyToBackup(slot, expectVersion)
 }
 
 /**

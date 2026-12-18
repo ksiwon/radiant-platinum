@@ -8,8 +8,8 @@
 import { addPlaytimeCapped } from '../engine/world/playTime'
 import { create } from 'zustand'
 import {
-  backupAutosave, backupReport, clearAutosave, clearReport, readAutosaveDetailed, readBackupDetailed, readReport, readReportDetailed,
-  readSaveTimes, slotsHoldAnotherAdventure,
+  backupAutosave, backupBeforeLosing, backupReport, clearAutosave, clearReport, readAutosaveDetailed, readBackupDetailed, readReport,
+  readReportDetailed, readSaveTimes, slotsHoldAnotherAdventure,
   writeAutosaveVerified, writeReportVerified,
 } from './report'
 import { canWrite, refusalWhy, setStaleProbe } from './writerLock'
@@ -643,7 +643,7 @@ interface SaveStore extends SaveData {
   /**
    * 자동 저장 칸에 한 벌 쓴다 (`state/report`의 `AUTO` · `scene/autosave`). 리포트 칸도 파일도 안 건드린다
    */
-  autosave: (position: SaveData['position']) => Promise<{ saved: boolean, why?: string }>
+  autosave: (position: SaveData['position']) => Promise<{ saved: boolean, why?: string, failed?: true }>
   /** 리포트(기본)나 자동 저장을 스토어로 붓는다 */
   loadReport: (from?: 'report' | 'auto') => Promise<boolean>
   /**
@@ -1101,6 +1101,10 @@ export const useSaveStore = create<SaveStore>()(
         const at = new Date()
         const fileName = saveFileName(data.trainer.name, at)
 
+        // ⚠️ **진행을 잃는 덮기면 칸을 백업 슬롯에 먼저 옮긴다** (`state/report`의 `backupBeforeLosing`). `/intro`를 주소로 열어
+        // 시작한 새 판이 하던 모험의 리포트를 덮는 길이다 — 리포트 화면이 「덮어써도 괜찮습니까」를 묻지만(`ui/menu/SaveScreen`),
+        // 답한 뒤에도 「백업에서 되찾기」로 돌아갈 한 벌을 남긴다. 옮기다 실패해도 쓰기는 막지 않는다
+        if (canWrite()) await backupBeforeLosing('report', data.trainer, SAVE_VERSION).catch(() => false)
         const written = await writeReportVerified(data)
         if (!written.ok) {
           // ⚠️ **못 썼어도 지금 판을 파일로 낸다** (REPAIR §183). 여기서 그냥 돌아가면 몇 시간 한 판을 밖으로 꺼낼 길이
@@ -1135,8 +1139,12 @@ export const useSaveStore = create<SaveStore>()(
         if (!now.loaded && await slotsHoldAnotherAdventure(now.trainer)) {
           return { saved: false, why: '지우지 않은 다른 모험의 저장이 칸에 남아 있다' }
         }
+        // ⚠️ **더 오래 한 자동 저장을 덮기 전에는 백업 슬롯에 먼저 옮긴다** — 타이틀에서 「리포트에서 이어하기」를 고른 판의 첫
+        // 자동 저장이 더 최근인 자동 저장을 덮는 길이다(REPAIR §181). 평소 자동 저장은 플레이 시간이 늘기만 해서 안 걸린다
+        await backupBeforeLosing('auto', data.trainer, SAVE_VERSION).catch(() => false)
         const written = await writeAutosaveVerified(data)
-        return written.ok ? { saved: true } : { saved: false, why: written.why }
+        // `failed` — 거절(읽기 전용 탭 · 쓸 수 없는 판 · 남의 모험)이 아니라 **써 보다 실패했다**. `scene/autosave`가 이것만 센다
+        return written.ok ? { saved: true } : { saved: false, why: written.why, failed: true }
       },
 
       loadReport: async (from = 'report') => {
@@ -1325,7 +1333,7 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false): Promise<D
   // 백업 슬롯은 한 칸이다 — 더 최근인 쪽이 들어가고, 덜 최근인 리포트는 파일로만 남는다.
   // 못 읽는 자동 저장은 리포트가 아예 없을 때만 슬롯에 든다: 「백업에서 되찾기」가 열 수 있는 것은 읽히는 한 벌이다
   const autoToSlot = auto.kind === 'ok' || (auto.kind === 'unreadable' && got.kind === 'none')
-  if (toSlot) await (autoToSlot ? backupAutosave() : backupReport()).catch(() => false)
+  if (toSlot) await (autoToSlot ? backupAutosave(SAVE_VERSION) : backupReport(SAVE_VERSION)).catch(() => false)
   const at = new Date()
   const outcomes: DownloadOutcome[] = []
   if (got.kind === 'ok') {

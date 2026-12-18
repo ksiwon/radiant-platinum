@@ -26,6 +26,7 @@ import * as pop from '../common/choiceMenu.css'
 import * as own from './saveScreen.css'
 import { menuUiText } from './menuUiText'
 import { NOT_WRITER_WHY, STALE_TAB_WHY } from '../../state/writerLock'
+import { readSaveTimes } from '../../state/report'
 
 type Phase = 'ask' | 'overwrite' | 'writing' | 'done' | 'failed'
 
@@ -63,6 +64,23 @@ export function saveKeys(phase: Phase, backup: Backup): SaveKeys {
   // 페이지가 모르고(`state/save/download`), 이 파일은 지금 판의 하나뿐인 한 벌이다. 한 번 더 받을 길을 닫지 않는다
   if (phase === 'failed') return 'retry'
   return 'close'
+}
+
+/**
+ * 「작성할까요?」에 예라고 답한 뒤 어디로 가는가.
+ *
+ * ⚠️ **불러온 판이 아니어도 칸에 리포트가 있으면 「덮어써도 괜찮습니까?」를 거친다** (REPAIR §180 남은 것). 리포트를 불러온
+ * 판은 열 때부터 덮어쓰기 물음이다(`loaded`). 그런데 `/intro`를 주소로 열어 시작한 새 판은 「시작」의 확인과 지우기를 안 거쳐서,
+ * 칸에 하던 모험의 리포트가 그대로 있는데도 `loaded`가 거짓이라 묻지 않고 덮었다. 칸이 찼는지는 저장소를 읽어야 알므로 열 때
+ * 읽기 시작하고, 답할 때 그 결과로 가른다
+ */
+export function afterAsk(slotTaken: boolean): 'overwrite' | 'write' {
+  return slotTaken ? 'overwrite' : 'write'
+}
+
+/** 칸에 리포트가 있는가 — 못 읽으면 있는 것으로 친다(묻는 쪽이 안전하다) */
+function reportSlotTaken(): Promise<boolean> {
+  return readSaveTimes().then((t) => t.report !== null, () => true)
 }
 
 /**
@@ -253,6 +271,15 @@ export function SaveScreen() {
   const [yes, setYes] = useState(true)
   /** 쓰기를 **시작할 때** 리포트를 불러온 판이었나 — 쓰는 중 글(15 · 21번)을 고른다. 쓰고 나면 `loaded`가 참이 되므로 그때 값을 쥔다 */
   const [loadedAtStart, setLoadedAtStart] = useState(() => useSaveStore.getState().loaded)
+  /** 불러온 판이 아닐 때 칸에 리포트가 있는가 — 열 때 읽기 시작한다(`afterAsk`). 불러온 판이면 읽을 까닭이 없다 */
+  const [slotTaken] = useState<Promise<boolean> | null>(
+    () => (useSaveStore.getState().loaded ? null : reportSlotTaken()),
+  )
+  /** 칸을 읽는 답을 기다리는 중 — 그 사이 연타가 쓰기를 두 번 부르지 않게 */
+  const asking = useRef(false)
+  /** 화면이 닫혔는가 — 답을 기다리는 사이 X로 물러났으면 늦게 온 답이 쓰기를 시작하면 안 된다 */
+  const closed = useRef(false)
+  useEffect(() => { closed.current = false; return () => { closed.current = true } }, [])
   const back = useMenuStore((s) => s.back)
   const closeAll = useMenuStore((s) => s.closeAll)
   const save = useSaveStore()
@@ -317,6 +344,23 @@ export function SaveScreen() {
   }
 
   /**
+   * 예라고 답했다. 「덮어써도 괜찮습니까?」에서는 곧바로 쓰고, 「작성할까요?」에서는 칸이 찼으면 덮어쓰기를 한 번 더 묻는다.
+   * 남의 모험을 덮는 물음이라 커서는 「아니오」에서 시작한다 — 결정 키 연타가 두 물음을 다 넘지 않게
+   */
+  const answerYes = (): void => {
+    if (phase !== 'ask' || slotTaken === null) { write(); return }
+    if (asking.current) return
+    asking.current = true
+    void slotTaken.then((taken) => {
+      asking.current = false
+      if (closed.current) return
+      if (afterAsk(taken) === 'write') { write(); return }
+      setYes(false)
+      setPhase('overwrite')
+    })
+  }
+
+  /**
    * 다운로드가 막혔을 때. 사용자 클릭 안에서 다시 부르면 통과하는 일이 많다.
    *
    * ⚠️ **못 썼을 때는 저장소가 아니라 지금 판을 낸다** (`exportCurrent`). 저장소에 있는 것은 옛 리포트라, 그것을 주면
@@ -337,7 +381,7 @@ export function SaveScreen() {
   }
 
   const keys = saveKeys(phase, backup)
-  useMenuKeys(saveMenuKeys(keys, yes, { setYes, write, back, retryBackup, closeAll }))
+  useMenuKeys(saveMenuKeys(keys, yes, { setYes, write: answerYes, back, retryBackup, closeAll }))
 
   // 다 쓴 순간에 소리 한 번 — `SEQ_SE_DP_SAVE`. 소리 뭉치는 첫 화면 밖이라 그때 연다 (`engine/audio/lazy`)
   const seen = useRef<Phase | null>(null)
@@ -387,7 +431,7 @@ export function SaveScreen() {
             labels={[entries[YES_NO.yes] ?? menuUiText(locale).yes, entries[YES_NO.no] ?? menuUiText(locale).no]}
             yes={yes}
             onHover={setYes}
-            onPick={(first) => { if (first) write(); else back() }}
+            onPick={(first) => { if (first) answerYes(); else back() }}
           />
         )}
         {/* 마우스로도 누른다. 클릭도 사용자 동작이라 다운로드가 통과한다 */}

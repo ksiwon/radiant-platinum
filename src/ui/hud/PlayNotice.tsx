@@ -14,6 +14,14 @@ import * as css from './playNotice.css'
 const SAID = {
   recovered: '그래픽 장치가 한 번 끊겼다가 다시 연결됐습니다.',
   slow: '화면이 계속 느려지고 있습니다.',
+  saveFailed: '자동 저장을 쓰지 못하고 있습니다.',
+} as const
+
+/** 할 일 — 자동 저장이 막힌 판은 새로고침이 아니라 리포트 · 파일이 할 일이다 (리포트도 못 쓰면 그 화면이 지금 판을 파일로 내준다) */
+const TODO = {
+  recovered: '리포트를 쓰고 페이지를 새로고침하면 다시 가벼워집니다.',
+  slow: '리포트를 쓰고 페이지를 새로고침하면 다시 가벼워집니다.',
+  saveFailed: '리포트를 써 두세요. 리포트도 못 쓰면 그 화면에서 지금 판을 백업 파일로 받을 수 있습니다.',
 } as const
 
 export default function PlayNotice() {
@@ -36,7 +44,7 @@ export default function PlayNotice() {
     <div className={css.box} role="status" aria-label="오래 한 판 안내">
       <span className={css.title}>{SAID[kind]}</span>
       <span>
-        리포트를 쓰고 페이지를 새로고침하면 다시 가벼워집니다.
+        {TODO[kind]}
         {ago !== null && ` (자동 저장: ${ago === 0 ? '방금' : `${String(ago)}분 전`})`}
       </span>
       <span className={css.actions}>

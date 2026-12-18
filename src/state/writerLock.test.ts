@@ -116,7 +116,7 @@ describe('쓰는 탭', () => {
     expect(await st.resetSave()).toBe(false)
     expect(await st.restoreBackup(saveOf(second, '되찾기'))).toEqual({ ok: false, why })
     await expect(second.report.clearReport()).rejects.toThrow(why)
-    await expect(second.report.backupReport()).rejects.toThrow(why)
+    await expect(second.report.backupReport(second.store.SAVE_VERSION)).rejects.toThrow(why)
 
     const kept = await get<{ trainer: { name: string } }>('report', DB)
     expect(kept?.trainer.name).toBe('먼저')

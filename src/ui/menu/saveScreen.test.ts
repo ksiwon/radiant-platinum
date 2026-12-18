@@ -19,7 +19,7 @@ import { NOT_WRITER_WHY, STALE_TAB_WHY } from '../../state/writerLock'
 import { MENU_UI_TEXT } from './menuUiText'
 
 const {
-  backupLine, failedBackupLine, failedLine, failedWhyKind, failedWhyLine,
+  afterAsk, backupLine, failedBackupLine, failedLine, failedWhyKind, failedWhyLine,
   saveHint, saveKeys, saveMenuKeys, savedChime, writingLine,
 } = await import('./SaveScreen')
 const { SaveInfo } = await import('./SaveInfo')
@@ -309,5 +309,21 @@ describe('요약 장의 dd 수 (하네스가 마지막 dl의 dd를 센다)', () 
     } finally {
       initial.trainer.name = was
     }
+  })
+})
+
+describe('불러온 판이 아니어도 칸에 리포트가 있으면 덮어쓰기를 묻는다 (REPAIR §180 남은 것)', () => {
+  it('칸이 찼으면 「덮어써도 괜찮습니까?」로, 비었으면 곧바로 쓴다', () => {
+    expect(afterAsk(true)).toBe('overwrite')
+    expect(afterAsk(false)).toBe('write')
+  })
+
+  it('화면이 「작성할까요?」의 예를 `answerYes`로 받는다 — 맨 `write`로 바로 가지 않는다', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('./SaveScreen.tsx', import.meta.url), 'utf8')
+    expect(src).toMatch(/write: answerYes/)
+    expect(src).toMatch(/if \(first\) answerYes\(\); else back\(\)/)
+    // 덮어쓰기 물음의 글은 롬 14번이다
+    expect(src).toMatch(/phase === 'overwrite' \? common\[SAVE_TEXT\.overwrite\]/)
   })
 })

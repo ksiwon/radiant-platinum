@@ -13,7 +13,7 @@ import { writeAutosaveVerified, writeReportVerified } from '../state/report'
 import { useRendererStore } from '../state/rendererStore'
 import { createNewSave, startNewGame, useSaveStore, type SaveData } from '../state/saveStore'
 import { useSessionStore } from '../state/sessionStore'
-import { installAutosave, whyNotSaveNow } from './autosave'
+import { countAutosaveFailure, installAutosave, whyNotSaveNow } from './autosave'
 
 const DB = createStore('radiant-platinum', 'save')
 
@@ -126,5 +126,22 @@ describe('탭이 숨는다', () => {
     expect(auto?.money).toBe(4321)
     // 리포트 칸은 안 건드린다
     expect((await get<SaveData>('report', DB))?.money).toBe(100)
+  })
+})
+
+describe('자동 저장이 써 보다 실패하면 알린다 (카탈로그 A6)', () => {
+  it('써 보다 실패한 것만 세고, 둘째에 한 번 알리고, 성공하면 0으로 돌아간다', () => {
+    const failed = { saved: false, failed: true as const }
+    let s = countAutosaveFailure(0, failed)
+    expect(s).toEqual({ streak: 1, warn: false })
+    s = countAutosaveFailure(s.streak, failed)
+    expect(s).toEqual({ streak: 2, warn: true })
+    // 셋째부터는 또 알리지 않는다 — 한 번이면 된다
+    expect(countAutosaveFailure(s.streak, failed)).toEqual({ streak: 3, warn: false })
+    expect(countAutosaveFailure(s.streak, { saved: true })).toEqual({ streak: 0, warn: false })
+  })
+
+  it('거절(읽기 전용 탭 · 빈 판 · 남의 모험)은 세지 않는다 — 막으려고 막은 것이다', () => {
+    expect(countAutosaveFailure(1, { saved: false })).toEqual({ streak: 1, warn: false })
   })
 })
