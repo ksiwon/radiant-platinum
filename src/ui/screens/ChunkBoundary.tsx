@@ -24,6 +24,7 @@
 // 컴포넌트 자체는 첫 화면 예산 때문에 지연 로드다 — 그 청크를 못 받으면 이 창이
 // 대신 뜬다)
 import { Component, useEffect, useId, useState, type ErrorInfo, type ReactNode } from 'react'
+import { APP_ROOT } from '../../data/assetBase'
 import { useSessionStore } from '../../state/sessionStore'
 import { dayTheme } from '../theme/day.css'
 import * as css from './rendererTrouble.css'
@@ -95,6 +96,17 @@ export function chunkTroubleSaid(chunk: boolean, online: boolean, inField: boole
   }
 }
 
+/**
+ * 「다시 불러오기」가 어디로 가는가.
+ *
+ * - 청크 실패 — **지금 주소를 다시 연다.** 새 판의 `index.html`과 청크 이름을 받으면 같은 화면이 열린다
+ * - 맨 바깥 경계가 받은 다른 렌더 오류 — **처음 화면으로 간다** (REPAIR §182와 같은 길). 지금 주소를 다시 열면 같은 화면이
+ *   같은 오류로 또 멈출 수 있고, 창도 「처음 화면부터 다시 엽니다」라고 적는다 — `/play`에서 `reload()`는 처음 화면이 아니다
+ */
+export function troubleExit(chunk: boolean): 'reload' | 'root' {
+  return chunk ? 'reload' : 'root'
+}
+
 /** 지금 브라우저가 연결돼 있다고 말하는가. 모르면 참으로 둔다 */
 function onlineNow(): boolean {
   return typeof navigator === 'undefined' || navigator.onLine !== false
@@ -125,7 +137,8 @@ export function ChunkTrouble({ error, where }: TroubleProps) {
     }
   }, [])
 
-  const said = chunkTroubleSaid(isChunkLoadError(error), online, inField)
+  const chunk = isChunkLoadError(error)
+  const said = chunkTroubleSaid(chunk, online, inField)
   const message = error instanceof Error ? error.message : String(error)
 
   return (
@@ -151,7 +164,10 @@ export function ChunkTrouble({ error, where }: TroubleProps) {
             <button
               type="button"
               className={css.primary}
-              onClick={() => { globalThis.location.reload() }}
+              onClick={() => {
+                if (troubleExit(chunk) === 'reload') globalThis.location.reload()
+                else globalThis.location.assign(APP_ROOT)
+              }}
             >
               다시 불러오기
             </button>

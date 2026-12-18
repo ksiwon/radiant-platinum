@@ -28,7 +28,8 @@ class GameLoop {
 
   tick(delta: number) {
     if (this.paused) return
-    const d = Math.min(delta, MAX_DELTA)
+    // 음수 · NaN은 0으로 (카탈로그 B6) — NaN이 한 번 `accumulator`에 들면 그 뒤로 고정 스텝이 영영 안 돈다
+    const d = Math.max(0, Math.min(delta, MAX_DELTA)) || 0
     // ⚠️ **자르기 **전**의 값을 센다.** `MAX_DELTA`는 탭에서 돌아왔을 때 세계가
     // 한꺼번에 앞으로 튀지 않게 막는 것이지, 「그만큼밖에 안 멎었다」는 뜻이
     // 아니다 — 자른 값을 세면 3.3초짜리 멈춤이 250ms로 적힌다 (`frameStats`)

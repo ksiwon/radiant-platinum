@@ -97,6 +97,15 @@ const EDGE_FLOOR = 0.5
 const EDGE_FOG_FADE = 0.5
 /** 안개가 없을 때의 안개 시작 — 윤곽을 안 걷는다 */
 const NO_FOG = 1e6
+
+/**
+ * 블룸에 들어가는 밝기의 위 끝 (pokekart PK-02와 같은 방어선).
+ *
+ * 씬 패스는 half float이라 더하는 연출이 겹치면 65504를 넘어 Inf가 되고, 블룸의 흐림이 그 한 점을 화면 전체로 번지게 한다
+ * (Inf·0 → NaN — 그 프레임이 통째로 검거나 희다). 블룸 **입력만** 자르고 화면에 나가는 색은 안 건드린다. 평소 값(0~몇)에서는
+ * 아무 일도 안 한다. ⚠️ 우리 쪽에서 그 증상을 잰 적은 없다 — 방어선이다
+ */
+const BLOOM_INPUT_MAX = 64
 /**
  * 이웃을 몇 화소 옆에서 보는가.
  *
@@ -295,7 +304,7 @@ function withOutline(renderer: WebGPURenderer, scene: Scene, camera: Camera): Bu
     // 밀려 나간 자리는 검다 — 원작이 창 밖을 그렇게 둔다
     // 창기둥 영상의 잔상(`fx/afterimage`)이 켜져 있으면 섞은 화면을 읽는다. 꺼져 있으면 그대로다
     const shaded = trail(color, uv as never).mul(float(1).sub(edge)).mul(warp.inside)
-    const glow = bloom(shaded, 0.28, 0.4, 0.92)
+    const glow = bloom(shaded.min(float(BLOOM_INPUT_MAX)), 0.28, 0.4, 0.92)
     post.outputNode = shaded.add(glow)
     return {
       step: 'outline',
@@ -319,7 +328,7 @@ function bloomOnly(renderer: WebGPURenderer, scene: Scene, camera: Camera): Buil
     const wobble = poisonWobble(warp.uv)
     const scenePass = pass(scene, camera)
     const color = trail(scenePass.getTextureNode('output'), wobble.uv as never).mul(warp.inside)
-    const glow = bloom(color, 0.3, 0.4, 0.9)
+    const glow = bloom(color.min(float(BLOOM_INPUT_MAX)), 0.3, 0.4, 0.9)
     post.outputNode = color.add(glow)
     return {
       step: 'bloom',

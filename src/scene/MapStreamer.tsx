@@ -823,14 +823,17 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
   useEffect(() => installSafari(), [])
 
   useEffect(() => {
+    // ⚠️ 말을 바꾼 직후 옛 말의 답이 늦게 오면 새 말의 이름을 덮는다 — 이 effect가 물러난 뒤의 답은 버린다
+    let alive = true
     loadGenericNames(locale)
-      .then(setGeneric)
+      .then((got) => { if (alive) setGeneric(got) })
       .catch(() => {
         /* 이름이 비면 대사에 빈칸이 난다 */
       })
     loadDialogueBank(locale, COUNTERPART_NAMES_BANK)
-      .then(setCounterpartNames)
+      .then((got) => { if (alive) setCounterpartNames(got) })
       .catch(() => { /* 이름이 비면 대사에 빈칸이 난다 */ })
+    return () => { alive = false }
   }, [locale])
 
   // 플래그·변수를 붓는다. 새 판이면 원작의 초기화 스크립트를 **돌려서** 세운다 —

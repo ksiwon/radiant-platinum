@@ -22,7 +22,8 @@ export function onAudioUnlock(fn: () => void): void {
 export function installAudioUnlock() {
   const resume = () => {
     const c = getAudioContext()
-    if (c.state !== 'running') void c.resume()
+    // 거부(닫힌 문맥 등)가 잡히지 않은 거절로 떠돌지 않게 받는다 — 소리는 필수가 아니다
+    if (c.state !== 'running') c.resume().catch(() => undefined)
     already = true
     for (const fn of woken.splice(0)) fn()
   }
@@ -42,9 +43,9 @@ export function installAudioUnlock() {
   document.addEventListener('visibilitychange', () => {
     if (!ctx || !already) return
     if (document.hidden) {
-      if (ctx.state === 'running') void ctx.suspend()
+      if (ctx.state === 'running') ctx.suspend().catch(() => undefined)
     } else if (ctx.state !== 'running') {
-      void ctx.resume()
+      ctx.resume().catch(() => undefined)
     }
   })
 }

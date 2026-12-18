@@ -61,7 +61,10 @@ export function ControlHint() {
         className={open ? css.chipOpen : css.chip}
         aria-expanded={open}
         aria-keyshortcuts={LEGEND_TOGGLE.map(keyLabel).join(' ')}
-        onClick={() => { setOpen((v) => !v) }}
+        // ⚠️ **마우스로 누른 뒤 포커스를 놓는다** (카탈로그 B2). 남아 있으면 필드에서 대사를 넘기는 Enter가 이 단추도 눌러 —
+        // Enter는 `GAME_KEYS`가 아니라 기본 동작이 안 막힌다 — 말을 걸 때마다 조작 안내가 열렸다 닫혔다 한다. 키보드로 누른 것
+        // (`detail === 0`)은 그대로 둔다
+        onClick={(e) => { if (e.detail > 0) e.currentTarget.blur(); setOpen((v) => !v) }}
       >
         {chipLabel(locale)}
       </button>

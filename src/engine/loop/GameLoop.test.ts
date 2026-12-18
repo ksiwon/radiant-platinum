@@ -45,4 +45,12 @@ describe('GameLoop.tick', () => {
     expect(seen.fixed).toBe(3)
     expect(seen.update).toBe(1)
   })
+
+  it('NaN · 음수 시간은 0으로 친다 — 한 번 들어와도 그 뒤 스텝이 그대로 돈다 (카탈로그 B6)', () => {
+    gameLoop.tick(Number.NaN)
+    gameLoop.tick(-5)
+    seen.fixed = 0
+    gameLoop.tick(2 / 60 + 0.0001)
+    expect(seen.fixed).toBe(2)
+  })
 })

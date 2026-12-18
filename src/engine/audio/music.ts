@@ -159,7 +159,7 @@ export class Music {
    * 불려도 곡 번호는 기억해 뒀다가 깨어날 때 튼다
    */
   wake(): void {
-    if (this.ctx) { void this.ctx.resume(); return }
+    if (this.ctx) { this.ctx.resume().catch(() => undefined); return }
     this.ctx = getAudioContext()
     this.master = this.ctx.createGain()
     this.master.gain.value = this.volume

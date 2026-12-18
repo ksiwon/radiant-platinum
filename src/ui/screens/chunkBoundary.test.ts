@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '../../state/sessionStore'
 import {
-  ChunkBoundary, ChunkTrouble, chunkTroubleSaid, isChunkLoadError,
+  ChunkBoundary, ChunkTrouble, chunkTroubleSaid, isChunkLoadError, troubleExit,
 } from './ChunkBoundary'
 
 // 테마는 이름 하나만 있으면 된다. 진짜 모듈은 글꼴 선언(`globalFontFace`)을 끌고
@@ -57,6 +57,12 @@ describe('창에 적는 말', () => {
     }
     // 맨 바깥 경계가 받은 다른 오류도 같다
     expect(chunkTroubleSaid(false, true, true).body.join(' ')).toContain(lost)
+  })
+
+  it('「다시 불러오기」 — 청크 실패는 지금 주소를, 다른 렌더 오류는 처음 화면을 연다 (창의 「처음 화면부터」와 맞다)', () => {
+    expect(troubleExit(true)).toBe('reload')
+    expect(troubleExit(false)).toBe('root')
+    expect(chunkTroubleSaid(false, true, false).body.join(' ')).toContain('처음 화면부터')
   })
 
   it('청크 실패가 아닌 것을 새 버전 탓으로 적지 않는다', () => {
