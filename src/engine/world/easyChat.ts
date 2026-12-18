@@ -20,6 +20,7 @@ import {
   EASY_CHAT_TOUGH_WORD_COUNT, EASY_CHAT_WORD_COUNT, EASY_CHAT_WORD_NONE,
   type EasyChatBankKey, type EasyChatGroup,
 } from './easyChatTable'
+import type { EasyChatUnlocks } from './easyChatState'
 
 export {
   EASY_CHAT_BANKS, EASY_CHAT_GROUPS, EASY_CHAT_TOUGH_WORD_COUNT,
@@ -57,17 +58,9 @@ export function wordId(bank: EasyChatBankKey, entry: number): number {
   return at.base + entry
 }
 
-/** 무엇을 열어 뒀는가 (`UnlockedEasyChatWords`) */
-export interface EasyChatUnlocks {
-  /** 다른 나라 말 인사. 비트 하나가 인사 하나다 */
-  greetings: number
-  /** 어려운 낱말 서른둘 */
-  tough: number
-}
-
-export function newEasyChatUnlocks(): EasyChatUnlocks {
-  return { greetings: 0, tough: 0 }
-}
+// 무엇을 열어 뒀는가와 그 빈 것은 `easyChatState`에 산다 — 세이브 스토어가 빈 것 하나 때문에 이 파일과 낱말 표를 첫 화면에
+// 끌어오던 자리다 (REPAIR §199). 부르는 쪽이 안 바뀌게 다시 내보낸다
+export { newEasyChatUnlocks, type EasyChatUnlocks } from './easyChatState'
 
 interface EasyChatContext {
   /** 도감에서 본 적이 있는가 */

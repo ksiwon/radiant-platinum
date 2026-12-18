@@ -10,7 +10,8 @@
 // 27번 칸에 한 마리만 있을 수 있고, 그 앞을 당기지 않는다. 목록으로 두면 화면에서
 // 자리를 옮길 수가 없다 — 원작에서 박스는 옮겨 놓는 곳이지 담아 두는 곳이 아니다.
 import type { PokemonInstance } from './instance'
-import { mailTypeOfItem } from '../world/mail'
+// `mail`이 아니라 `mailState`다 — 상자가 세이브 스토어와 같이 첫 화면에 서서 낱말 표가 딸려 온다 (REPAIR §199)
+import { mailTypeOfItem } from '../world/mailState'
 import { landShayminForDeposit } from './form'
 
 /** 편지지인가 (`Item_IsMail`) */

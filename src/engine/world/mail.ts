@@ -16,19 +16,14 @@
 // ⚠️ **우편함은 스무 칸이고 꽉 차면 못 뗀다.** 원작이 그 자리에서 「우편함이
 // 가득 찼습니다」로 막는다 (`Mail_GetEmptyMailSlot`이 −1을 준다).
 import { EASY_CHAT_WORD_NONE } from './easyChatTable'
+// ⚠️ 빈 편지 · 빈 우편함과 그 모양은 `mailState`에 산다 — 세이브 스토어가 빈 우편함 하나 때문에 이 파일과 낱말 표를 첫 화면에
+// 끌어오던 자리다 (REPAIR §199 · `app/initialChunk.test.ts`). 부르는 쪽이 안 바뀌게 여기서 다시 내보낸다
+import { MAIL_ITEM_FIRST, MAIL_LINES, MAIL_TYPE_COUNT, MAIL_WORDS_PER_LINE, newMail, type Mail, type MailIcon } from './mailState'
+export {
+  MAIL_ITEM_FIRST, MAIL_LINES, MAIL_TYPE_COUNT, MAIL_TYPE_NONE, MAIL_WORDS_PER_LINE, MAILBOX_SIZE, mailTypeOfItem, newMail, newMailbox,
+  type Mail,
+} from './mailState'
 
-/** 편지지 도구 번호의 첫 칸 (`ITEM_GRASS_MAIL`) */
-export const MAIL_ITEM_FIRST = 137
-/** 편지지 열두 장 (`NUM_MAIL_TYPES`) */
-export const MAIL_TYPE_COUNT = 12
-/** 아무 편지도 아님 (`MAIL_TYPE_NONE`) */
-export const MAIL_TYPE_NONE = 0xffff
-/** 우편함 (`MAILBOX_SIZE`) */
-export const MAILBOX_SIZE = 20
-/** 한 편지의 줄 수 (`MAIL_MAX_SENTENCES`) */
-export const MAIL_LINES = 3
-/** 한 줄의 낱말 수 (`MAX_EASY_CHAT_SENTENCE_WORD_SLOTS`) */
-export const MAIL_WORDS_PER_LINE = 2
 /** 편지에 새기는 아이콘 (`MAIL_MAX_ICONS`) */
 export const MAIL_ICONS = 3
 
@@ -45,12 +40,6 @@ export const MAIL_ITEM_CONSTANTS: readonly string[] = [
   'ITEM_SPACE_MAIL', 'ITEM_AIR_MAIL', 'ITEM_MOSAIC_MAIL', 'ITEM_BRICK_MAIL',
 ]
 
-/** 도구 번호 → 편지지 번호. 편지지가 아니면 `null` */
-export function mailTypeOfItem(item: number): number | null {
-  const at = item - MAIL_ITEM_FIRST
-  return at >= 0 && at < MAIL_TYPE_COUNT ? at : null
-}
-
 /** 도구 이름표 → 편지지 번호. 편지지가 아니면 `null` */
 export function mailTypeOfConstant(constant: string): number | null {
   const at = MAIL_ITEM_CONSTANTS.indexOf(constant)
@@ -62,42 +51,6 @@ export function mailItemOfType(type: number): number {
   return MAIL_ITEM_FIRST + type
 }
 
-/** 편지에 새겨지는 아이콘 하나 — 그때 파티에 있던 마리다 */
-interface MailIcon {
-  species: number
-  form: number
-  isEgg: boolean
-}
-
-export interface Mail {
-  /** 편지지 번호 0~11. `MAIL_TYPE_NONE`이면 빈 칸이다 */
-  type: number
-  trainerId: number
-  trainerName: string
-  /** 0 남자 · 1 여자 */
-  trainerGender: number
-  icons: MailIcon[]
-  /** 줄 셋 × 낱말 둘. 안 쓴 칸은 `EASY_CHAT_WORD_NONE` */
-  lines: number[][]
-}
-
-/** 빈 편지 (`Mail_Reset`) */
-export function newMail(): Mail {
-  return {
-    type: MAIL_TYPE_NONE,
-    trainerId: 0,
-    trainerName: '',
-    trainerGender: 0,
-    icons: [],
-    lines: Array.from({ length: MAIL_LINES }, () =>
-      Array.from({ length: MAIL_WORDS_PER_LINE }, () => EASY_CHAT_WORD_NONE)),
-  }
-}
-
-/** 빈 우편함 (`Mailbox_Init`) */
-export function newMailbox(): Mail[] {
-  return Array.from({ length: MAILBOX_SIZE }, () => newMail())
-}
 
 /**
  * 이 칸에 편지가 들어 있는가 (`Mail_IsValid`).

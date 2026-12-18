@@ -46,8 +46,9 @@ import { newSafari, TRAM_START, type SafariState } from '../engine/world/safari'
 import { newFashionCase, type FashionCase } from '../engine/world/fashionCase'
 import { newSealCase } from '../engine/world/sealCase'
 import { newCapsules, type BallSeal } from '../engine/world/ballCapsule'
-import { newMailbox, type Mail } from '../engine/world/mail'
-import { newEasyChatUnlocks, type EasyChatUnlocks } from '../engine/world/easyChat'
+// ⚠️ `mail` · `easyChat`이 아니라 `mailState` · `easyChatState`다 — 같은 이유 (낱말 표 `easyChatTable`이 딸려 온다 · REPAIR §199)
+import { newMailbox, type Mail } from '../engine/world/mailState'
+import { newEasyChatUnlocks, type EasyChatUnlocks } from '../engine/world/easyChatState'
 // ⚠️ `records`가 아니라 `recordsState`다 — 같은 이유 (`factory` · `factoryTables`가 딸려 온다)
 import { newFactoryRecords, type FactoryRecords } from '../engine/frontier/recordsState'
 import { newGameRecords } from '../engine/world/gameRecords'

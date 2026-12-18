@@ -133,4 +133,18 @@ describe('초기 청크', () => {
     expect(seen).toContain(resolve('src/engine/pokemon/daycareState.ts'))
     expect(seen).toContain(resolve('src/engine/frontier/recordsState.ts'))
   })
+
+  /**
+   * ⚠️ **낱말 고르기의 낱말 표와 우편 규칙도 첫 화면 밖이다** (REPAIR §199 — §197과 같은 자리).
+   *
+   * 세이브 스토어가 빈 우편함(`newMailbox`)과 빈 낱말 열기(`newEasyChatUnlocks`)를 읽으려고 `mail` · `easyChat`을 정적으로
+   * 잡아서, 자동 생성 낱말 표(`easyChatTable` — 무리 · 뱅크 표)가 통째로 첫 화면에 실렸다. 예산까지 1.3kB 남은 자리였다
+   */
+  it('낱말 표 · 우편 규칙 · 낱말 고르기는 첫 화면 그래프에 없다', () => {
+    for (const at of ['src/engine/world/easyChatTable.ts', 'src/engine/world/easyChat.ts', 'src/engine/world/mail.ts']) {
+      expect(seen, at).not.toContain(resolve(at))
+    }
+    expect(seen).toContain(resolve('src/engine/world/mailState.ts'))
+    expect(seen).toContain(resolve('src/engine/world/easyChatState.ts'))
+  })
 })
