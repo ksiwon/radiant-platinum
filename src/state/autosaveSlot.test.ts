@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clear, createStore, del, get, keys, set } from 'idb-keyval'
 import { createNewSave, SAVE_VERSION, startNewGame, useSaveStore, type SaveData } from './saveStore'
 import {
-  backupReport, readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, writeLosesProgress, writeReportVerified,
+  backupReport, readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, backupOutranks, writeLosesProgress, writeReportVerified,
 } from './report'
 
 const DB = createStore('radiant-platinum', 'save')
@@ -207,6 +207,58 @@ describe('진행을 잃는 덮기는 백업 슬롯에 먼저 옮긴다 (REPAIR �
     await set('report.bak', saveWith('그대로', 1), DB)
     expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
     expect((await get<SaveData>('report.bak', DB))?.money).toBe(1)
+  })
+
+  it('`backupOutranks` — 같은 모험은 긴 쪽, 다른 모험은 덮으려는 칸이 지금 모험이면 백업을 지킨다', () => {
+    const a = (playtimeMs: number) => ({ trainer: { id: 1, secretId: 1, playtimeMs } })
+    const me = (playtimeMs: number) => ({ trainer: { ...mine, playtimeMs } })
+    expect(backupOutranks(a(10), a(5), mine)).toBe(true)
+    expect(backupOutranks(a(5), a(5), mine)).toBe(true)
+    expect(backupOutranks(a(5), a(10), mine)).toBe(false)
+    expect(backupOutranks(a(10), me(9_000), mine)).toBe(true)
+    expect(backupOutranks(me(9_000), a(10), mine)).toBe(false)
+    expect(backupOutranks(undefined, a(10), mine)).toBe(false)
+    expect(backupOutranks({ junk: true }, a(10), mine)).toBe(false)
+  })
+
+  it('지난 모험이 든 백업을 리포트에서 이어 간 판의 첫 자동 저장이 지우지 않는다 (Fable 검토 A)', async () => {
+    await set('report.bak', saveWith('지난모험', 77), DB)
+    newAdventure('나')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    const now = useSaveStore.getState()
+    const idle = saveWith('나', 9999)
+    idle.trainer = { ...now.trainer, playtimeMs: now.trainer.playtimeMs + 30_000 }
+    await writeAutosaveVerified(idle)
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(77)
+  })
+
+  it('`/intro` 새 판이 옮겨 둔 하던 모험의 리포트를 자동 저장 칸의 더 짧은 같은 모험이 후퇴시키지 않는다 (Fable 검토 B)', async () => {
+    const oldReport = saveWith('하던모험', 4242)
+    oldReport.trainer.playtimeMs = 3_600_000
+    await writeReportVerified(oldReport)
+    const oldAuto = saveWith('하던모험', 1111)
+    oldAuto.trainer = { ...oldReport.trainer, playtimeMs: 3_000_000 }
+    await writeAutosaveVerified(oldAuto)
+    newAdventure('새판')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(4242)
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(4242)
+  })
+
+  it('B에서 자동 저장 칸이 리포트보다 더 오래 한 판이면 백업이 그쪽으로 바뀐다', async () => {
+    const oldReport = saveWith('하던모험', 4242)
+    oldReport.trainer.playtimeMs = 3_600_000
+    await writeReportVerified(oldReport)
+    const oldAuto = saveWith('하던모험', 5555)
+    oldAuto.trainer = { ...oldReport.trainer, playtimeMs: 4_000_000 }
+    await writeAutosaveVerified(oldAuto)
+    newAdventure('새판')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(4242)
+    expect((await useSaveStore.getState().autosave(where)).saved).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(5555)
   })
 
   it('⚠️ 이 버전이 못 읽는 판으로 읽히는 백업을 덮지 않는다 — 못 읽는 판은 파일로만 나간다', async () => {

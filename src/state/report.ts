@@ -298,6 +298,31 @@ export function writeLosesProgress(held: unknown, mine: SlotOwner): boolean {
   return typeof t.playtimeMs !== 'number' || t.playtimeMs > mine.playtimeMs
 }
 
+function ownerOf(save: unknown): SlotOwner | null {
+  const t = (save as { trainer?: { id?: unknown, secretId?: unknown, playtimeMs?: unknown } } | null | undefined)?.trainer
+  return typeof t?.id === 'number' && typeof t.secretId === 'number' && typeof t.playtimeMs === 'number'
+    ? { id: t.id, secretId: t.secretId, playtimeMs: t.playtimeMs }
+    : null
+}
+
+/**
+ * 백업 슬롯에 이미 든 한 벌이 **덮으려는 칸보다 지킬 값이 큰가** — 크면 옮기지 않는다 (Fable 검토 · REPAIR §199 ②).
+ *
+ * - 같은 모험이면 플레이 시간이 같거나 긴 쪽이 이긴다 — `/intro` 새 판 리포트가 하던 모험의 리포트를 옮겨 둔 뒤, 자동 저장 칸의
+ *   더 짧은 같은 모험이 그것을 후퇴시키지 않는다(가져오기 뒤 첫 자동 저장도 같은 꼴).
+ * - 다른 모험이면, 덮으려는 칸이 **지금 하는 모험**일 때 백업(다른 모험 통째)을 지킨다 — 리포트에서 이어 간 판의 첫 자동 저장이
+ *   새 모험을 시작할 때 남긴 지난 모험을 지우지 않는다. 잃는 것은 지금 모험의 리포트 뒤 몇 분이다.
+ * - 어느 쪽이든 모양을 못 알아보면 지키지 않는다(옮긴다) — `copyToBackup`의 못 읽는 판 규칙이 따로 막는다
+ */
+export function backupOutranks(kept: unknown, held: unknown, mine: SlotOwner): boolean {
+  const k = ownerOf(kept)
+  const h = ownerOf(held)
+  if (k === null || h === null) return false
+  const same = (a: SlotOwner, b: SlotOwner): boolean => a.id === b.id && a.secretId === b.secretId
+  if (same(k, h)) return k.playtimeMs >= h.playtimeMs
+  return same(h, mine)
+}
+
 /**
  * 덮기 전에 진행을 잃는 쓰기면 그 칸을 백업 슬롯에 먼저 옮긴다 (REPAIR §180 권고 — 「플레이 시간이 줄어드는 쓰기는 백업 뒤에만」).
  * 평소 쓰기(같은 모험 · 플레이 시간이 늘었다)는 백업 슬롯을 안 건드린다 — 새 모험 · 가져오기 직전에 남긴 한 벌을 지킨다.
@@ -307,6 +332,7 @@ export async function backupBeforeLosing(which: 'report' | 'auto', mine: SlotOwn
   const slot = which === 'report' ? SLOT : AUTO
   const held: unknown = await get(slot, dbStore)
   if (!writeLosesProgress(held, mine)) return false
+  if (backupOutranks(await get(BACKUP, dbStore), held, mine)) return false
   return copyToBackup(slot, expectVersion)
 }
 

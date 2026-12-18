@@ -33,7 +33,7 @@ class GameLoop {
     // ⚠️ **자르기 **전**의 값을 센다.** `MAX_DELTA`는 탭에서 돌아왔을 때 세계가
     // 한꺼번에 앞으로 튀지 않게 막는 것이지, 「그만큼밖에 안 멎었다」는 뜻이
     // 아니다 — 자른 값을 세면 3.3초짜리 멈춤이 250ms로 적힌다 (`frameStats`)
-    frameStats.push(delta * 1000)
+    if (Number.isFinite(delta)) frameStats.push(delta * 1000)
     const t0 = performance.now()
 
     // ⚠️ 시스템 하나가 던지면 `accumulator`는 줄지 못한 채 프레임마다 쌓인다 — 예외가 풀리는
