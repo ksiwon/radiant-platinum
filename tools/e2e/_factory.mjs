@@ -13,6 +13,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const OUT = resolve(ROOT, 'shots/factory')
@@ -162,9 +163,7 @@ async function fight() {
 
 async function continueFromTitle() {
   await page.goto(vite.url, { waitUntil: 'load', timeout: 180_000 })
-  const cont = page.getByRole('button', { name: '이어하기', exact: true })
-  await cont.waitFor({ timeout: 180_000 })
-  await cont.click()
+  await pressContinue(page, { timeout: 180_000 })
   await page.waitForFunction(() => location.pathname.endsWith('/play'), null, { timeout: 180_000 })
   await page.mouse.move(2, 2)
   await settle()

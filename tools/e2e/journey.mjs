@@ -39,6 +39,7 @@ import { WATCH_INIT, looksDrawn, missingShots, shootCanvas } from './canvasShot.
 import { cellStats, judgeTerrain } from './terrainJudge.mjs'
 import { framesNow, settleView, stageState, waitTerrain } from './stageProbe.mjs'
 import { waitFor } from './waits.mjs'
+import { answerContinueAsk, pressContinue } from './titleContinue.mjs'
 import { DEFAULT_STUCK_MINUTES, startStuckWatch } from './stuckWatch.mjs'
 import { SPY } from './perfSpy.mjs'
 import { LOAD_SPY, startLoadSpy } from './loadSpy.mjs'
@@ -2069,9 +2070,7 @@ try {
              * ⚠️ **타이틀에서 「이어하기」로 다시 든다** — 원작은 전당 뒤 리포트를 쓰고 자리를 떡잎마을 침실로 적는다
              * (`clear_game.c` · `SetPlayerStartLocation`). 들어선 자리와 클리어 깃발로 그것을 잰다 (예전 `_league` 그대로)
              */
-            const cont = page.getByRole('button', { name: '이어하기', exact: true })
-            await cont.waitFor({ timeout: 120_000 })
-            await cont.click()
+            await pressContinue(page)
             await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
             await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live'
               && document.documentElement.dataset.restoring === undefined, null, { timeout: 180_000 })
@@ -3290,6 +3289,8 @@ try {
     scriptSpy.message = (id, t) => { log.push(`msg ${String(id)}:${String(t).slice(0, 60)}`) }
   }).catch(() => {})
   await cont.click()
+  // 자동 저장이 리포트보다 최근이면 타이틀이 묻는다 — 리포트한 자리를 재므로 리포트를 고른다 (`titleContinue.mjs`)
+  await answerContinueAsk(page)
   await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
   await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live',
     null, { timeout: 120_000 })

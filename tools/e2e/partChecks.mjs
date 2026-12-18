@@ -19,6 +19,7 @@
 import { shootCanvas, WATCH_INIT } from './canvasShot.mjs'
 import { cellStats, judgeTerrain } from './terrainJudge.mjs'
 import { framesNow, settleView, waitTerrain } from './stageProbe.mjs'
+import { pressContinue } from './titleContinue.mjs'
 
 /** 파트 표의 `checks` 열쇠 — 이 순서로 결과 줄이 나온다 */
 export const CHECK_KEYS = ['terrain', 'console', 'canvas', 'resume', 'report']
@@ -363,9 +364,7 @@ export async function resumeCheck(page, url) {
   let stood = false
   try {
     await page.goto(url, { waitUntil: 'load' })
-    const cont = page.getByRole('button', { name: '이어하기', exact: true })
-    await cont.waitFor({ timeout: 120_000 })
-    await cont.click()
+    await pressContinue(page)
     await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
     await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live', null, { timeout: 120_000 })
     stood = await page.waitForFunction(

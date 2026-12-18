@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const args = process.argv.slice(2)
@@ -82,7 +83,7 @@ try {
   await page.getByRole('button', { name: '이어하기', exact: true }).waitFor({ timeout: 300_000 })
   await page.waitForTimeout(2000)
   log('타이틀', { ...(await state()), marks: await marks() })
-  await page.getByRole('button', { name: '이어하기', exact: true }).click()
+  await pressContinue(page)
   await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 60_000 })
   await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live' && document.documentElement.dataset.restoring === undefined, null, { timeout: 180_000 })
   for (const t of [1000, 4000]) {

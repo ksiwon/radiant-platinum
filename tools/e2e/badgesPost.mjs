@@ -12,6 +12,7 @@ import { MAP as LEAGUE_MAP, eliteFour, victoryRoad } from './badgesLeague.mjs'
 import { snowpointSlide, sprayBest, teachTo } from './badges67.mjs'
 import { gridOf, matrixOf, npcsOf, warpsOf, waterAt } from './route.mjs'
 import { solvePush } from './pushSolve.mjs'
+import { pressContinue } from './titleContinue.mjs'
 
 /** 맵 번호 (`generated/map_headers.txt` 줄 − 1) */
 export const MAP = {
@@ -1006,9 +1007,7 @@ export async function eliteRematch(api, ctx, page) {
   note('사천왕 · 난천', `${JSON.stringify(out.league).slice(0, 400)} · 상대 ${JSON.stringify(foes)}`)
   if (r?.ok !== true) return done()
   // 타이틀에서 이어하기 — 칸 16 다리 m과 같은 길
-  const cont = page.getByRole('button', { name: '이어하기', exact: true })
-  await cont.waitFor({ timeout: 120_000 })
-  await cont.click()
+  await pressContinue(page)
   await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
   await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live'
     && document.documentElement.dataset.restoring === undefined && document.documentElement.dataset.map !== undefined, null, { timeout: 180_000 })

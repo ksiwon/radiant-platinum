@@ -76,14 +76,14 @@ export async function knock(url, { timeout = 20_000, tries = 3 } = {}) {
  * 다시 묶는다 (실측 5분). 하네스 둘을 동시에 돌릴 때만 이름을 갈라 준다
  */
 export async function startVite(port, cache = 'node_modules/.vite-harness', host = 'localhost') {
-  // `host`를 주면 그 주소에만 붙는다 — e2e ㉙가 dist 서버와 같은 출처(127.0.0.1:5199)의 설치본을 이어 쓴다
+  // `host`를 주면 그 주소에만 붙는다 — e2e ㉙가 dist 서버와 같은 출처(`e2e/serve.mjs`의 `E2E_PORT`)의 설치본을 이어 쓴다
   const hostArgs = host === 'localhost' ? [] : ['--host', host]
   const child = spawn(
     process.execPath,
     [resolve(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort', ...hostArgs],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, VITE_CACHE_DIR: cache } })
   // ⚠️ 출력에서 주소를 긁지 않는다 — vite가 포트에 굵게 표시하는 색 코드를 끼워
-  // 넣어서 `localhost:5199`가 통째로 안 잡힌다. 포트는 우리가 정했으니 **열렸는지만**
+  // 넣어서 `localhost:<포트>`가 통째로 안 잡힌다. 포트는 우리가 정했으니 **열렸는지만**
   // 두드려 본다
   let log = ''
   child.stdout.on('data', (b) => { log += b })

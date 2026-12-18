@@ -38,6 +38,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 import { driveStory, playOpening } from './drive.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -275,9 +276,7 @@ try {
     // 으로 여기서 120초를 기다리다 터졌다(그때 화면 `url: /play` · 맵 47).
     // 사람이 앱을 다시 켜는 길은 **뿌리 주소**다 (`journey.mjs`의 ⑭와 같다)
     await page.goto(vite.url, { waitUntil: 'load', timeout: 180_000 })
-    const resume = page.getByRole('button', { name: '이어하기' })
-    await resume.waitFor({ timeout: 120_000 })
-    await resume.click()
+    await pressContinue(page)
     await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
     // ⚠️ **시간이 아니라 상태를 기다린다** (`state/restoreStore`)
     await page.waitForFunction(

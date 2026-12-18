@@ -3,6 +3,7 @@ import { chromium } from 'playwright'
 const ROOT = process.argv[2]; const SAVE = process.argv[3]
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 process.chdir(ROOT)
 const vite = await startVite(await freePort(), 'node_modules/.vite-journey-p6')
 const browser = await chromium.launch({ args: [...gpuArgs('gl'), '--mute-audio'] })
@@ -38,7 +39,7 @@ try {
   if (process.argv.includes('--again')) {
     // 리포트를 쓰는 것은 게임 메뉴다 — 여기서는 가져온 리포트가 이미 슬롯에 있다
     await page.goto(vite.url, { waitUntil: 'load' })
-    await page.getByRole('button', { name: '이어하기', exact: true }).click({ timeout: 120_000 })
+    await pressContinue(page)
     await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
     await page.evaluate(async () => {
       const { scriptSpy } = await import('/src/engine/script/spy.ts')

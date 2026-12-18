@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 import { driveStory } from './drive.mjs'
 import { probePartStart, sealProbePart } from './partProbe.mjs'
 import { collectConsole, resumeCheck, takeCut, watchCanvas } from './partChecks.mjs'
@@ -251,9 +252,7 @@ try {
          * ⚠️ **타이틀에서 「이어하기」로 다시 든다** — 원작은 전당 뒤 리포트를 쓰고 자리를 떡잎마을 침실로 적는다
          * (`clear_game.c` · `SetPlayerStartLocation`). 들어선 자리와 깃발 2404로 그것을 잰다
          */
-        const cont = page.getByRole('button', { name: '이어하기', exact: true })
-        await cont.waitFor({ timeout: 120_000 })
-        await cont.click()
+        await pressContinue(page)
         await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
         await page.waitForFunction(() => document.documentElement.dataset.renderer === 'live'
           && document.documentElement.dataset.restoring === undefined, null, { timeout: 180_000 })

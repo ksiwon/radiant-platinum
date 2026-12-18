@@ -25,6 +25,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
+import { pressContinue } from './titleContinue.mjs'
 import { playOpening } from './drive.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -217,9 +218,7 @@ try {
 
   // 되켠다 — 사람이 하는 것과 같다
   await page.goto(vite.url, { waitUntil: 'load', timeout: 180_000 })
-  const cont = page.getByRole('button', { name: '이어하기', exact: true })
-  await cont.waitFor({ timeout: 120_000 })
-  await cont.click()
+  await pressContinue(page)
   await page.waitForFunction(() => location.pathname === '/play', null, { timeout: 120_000 })
 
   // ③~⑤ 되읽기 → 월드 로딩 → 첫 안정 프레임. **자취로** 뜬다
