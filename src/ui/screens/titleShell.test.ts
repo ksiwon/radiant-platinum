@@ -414,3 +414,17 @@ describe('타이틀은 부은 것을 확인한 뒤에만 필드로 간다', () =
     expect([...titleSource.matchAll(/\.catch\(storageDead\)/g)].length).toBeGreaterThanOrEqual(7)
   })
 })
+
+describe('덮기 전 리포트 받기가 막히면 타이틀에 남아 다시 읽는다 (REPAIR §199 ②)', () => {
+  it.each([['bringIn'], ['bringBack']])('%s', (name) => {
+    const at = titleSource.indexOf(`const ${name} = (): void => {`)
+    expect(at).toBeGreaterThan(-1)
+    const body = titleSource.slice(at, titleSource.indexOf('.catch(storageDead)', at))
+    const blocked = body.indexOf('if (blockedBackup(done.backedUp)) {')
+    expect(blocked).toBeGreaterThan(-1)
+    const branch = body.slice(blocked, body.indexOf('return', blocked))
+    // 방금 쓴 리포트로 이어하기 · 자동 저장 묻기 · 백업 미리보기를 다시 읽는다
+    expect(branch).toContain('setReread((n) => n + 1)')
+    expect(blocked).toBeLessThan(body.indexOf("navigate('/play')"))
+  })
+})
