@@ -5,7 +5,7 @@
 // (d′) 기다리는 동안 쥔 탭이 진행을 저장했으면 이어받지 않고 「옛 판」으로 남아 락을 놓는다 (REPAIR §185).
 // 탭은 「모듈을 새로 평가하고 `navigator.locks`를 같은 락 표의 창구로 바꾼 것」으로 흉낸다.
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clear, createStore, get } from 'idb-keyval'
 
 const DB = createStore('radiant-platinum', 'save')
@@ -59,6 +59,11 @@ async function until(cond: () => boolean): Promise<void> {
 }
 const HERE = { map: 415, matrix: 129, x: 1, z: 1, facing: 0, y: null, avatar: 0 }
 
+// 첫 탭이 모듈 그래프를 처음 변환하는 값을 시험 하나((c))가 떠안지 않게 미리 데운다 — 변환은 `resetModules` 뒤에도 남고 평가만 새로 한다.
+// 기준선에서도 CPU 부하가 걸리면 (c)가 5초를 넘겼다. 데우기 자체는 넉넉한 시간을 따로 받는다
+beforeAll(async () => {
+  await Promise.all([import('./writerLock'), import('./report'), import('./saveStore')])
+}, 60_000)
 beforeEach(async () => { await clear(DB) })
 afterEach(() => { vi.unstubAllGlobals() })
 
