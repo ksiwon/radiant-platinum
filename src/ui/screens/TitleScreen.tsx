@@ -57,6 +57,15 @@ import { ChunkBoundary } from './ChunkBoundary'
 import { PopAbove } from './PopAbove'
 import * as css from './titleScreen.css'
 import { pointerMoved } from '../pointerMoved'
+import type { DownloadOutcome } from '../../state/save/download'
+
+/**
+ * 덮기 전 리포트 받기를 브라우저가 막았는가. 받을 리포트가 없던 것(`no-dom`)은 막힌 게 아니다.
+ * 브라우저가 소리 없이 버리는 다운로드는 `started`로도 못 잡는다
+ */
+function blockedBackup(o: DownloadOutcome): boolean {
+  return !o.started && o.why === 'blocked'
+}
 
 /** 게임 청크를 미리 받아둔다 — 클릭 시점의 대기를 없앤다 (PLAN §10.4) */
 function prefetchGameChunk() {
@@ -486,6 +495,12 @@ function TitleMenu() {
     setPending(null)
     void useSaveStore.getState().commitImport(target).then((done) => {
       if (!done.ok) { setNotice(`불러오지 못했습니다 — ${done.why}\n지금 리포트는 그대로입니다`); return }
+      // 덮기 전 리포트를 파일로 못 받았으면 바로 넘어가지 않고 알린다 — 백업에 같은 모험의 더 긴 판이 있으면
+      // 그 리포트는 파일로만 나가므로, 막혔다는 것을 모르면 잃은 줄도 모른다 (REPAIR §199 ②)
+      if (blockedBackup(done.backedUp)) {
+        setNotice('불러왔습니다. 다만 브라우저가 다운로드를 막아 덮기 전 리포트를 파일로 받지 못했습니다\n「이어하기」로 시작하세요')
+        return
+      }
       void navigate('/play')
     }).catch(storageDead)
   }
@@ -515,6 +530,11 @@ function TitleMenu() {
     void useSaveStore.getState().restoreBackup(target).then((done) => {
       if (!done.ok) {
         setNotice(`되찾지 못했습니다 — ${done.why}\n지금 리포트와 백업 둘 다 그대로입니다`)
+        return
+      }
+      // 되찾기는 백업 칸을 안 건드리므로, 파일로 못 받은 지금 리포트는 어디에도 안 남는다 — 알리고 멈춘다
+      if (blockedBackup(done.backedUp)) {
+        setNotice('백업으로 되돌렸습니다. 다만 브라우저가 다운로드를 막아 되돌리기 전 리포트를 파일로 받지 못했습니다\n「이어하기」로 시작하세요')
         return
       }
       void navigate('/play')
