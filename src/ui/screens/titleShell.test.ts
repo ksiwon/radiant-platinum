@@ -427,4 +427,22 @@ describe('덮기 전 리포트 받기가 막히면 타이틀에 남아 다시 �
     expect(branch).toContain('setReread((n) => n + 1)')
     expect(blocked).toBeLessThan(body.indexOf("navigate('/play')"))
   })
+
+  it('가져오기는 덮기 전 리포트가 백업에 옮겨졌을 때만 「백업에서 되찾기」를 가리킨다', () => {
+    const bodyOf = (name: string): string => {
+      const at = titleSource.indexOf(`const ${name} = (): void => {`)
+      return titleSource.slice(at, titleSource.indexOf('.catch(storageDead)', at))
+    }
+    const bringIn = bodyOf('bringIn')
+    const blocked = bringIn.slice(bringIn.indexOf('if (blockedBackup(done.backedUp)) {'))
+    const notice = blocked.slice(0, blocked.indexOf('moved.current = true'))
+    // 갈 곳 한 줄은 `slotted`가 참일 때만 붙는다 — 안 옮겼으면 그 칸에 이 리포트가 없다
+    expect(notice).toMatch(/done\.slotted \? '[^']*「백업에서 되찾기」에서 파일로 받을 수 있습니다\\n' : ''/)
+    expect(notice.match(/백업에서 되찾기/g)).toHaveLength(1)
+    // 알림은 세 줄을 넘기지 않는다
+    const lines = notice.match(/\\n/g) ?? []
+    expect(lines.length).toBeLessThanOrEqual(2)
+    // 되찾기는 백업 칸을 안 건드리므로(`restoreBackup`) 그 길을 가리키지 않는다
+    expect(bodyOf('bringBack')).not.toContain('백업에서 되찾기')
+  })
 })

@@ -417,6 +417,32 @@ describe('파일에서 불러오기', () => {
     expect((await get<SaveData>('report.bak', DB))?.money).toBe(2222)
   })
 
+  it('받기가 막혀도 덮기 전 리포트를 백업에 옮겼는지 알려 준다 — 더 긴 같은 모험을 지킨 때는 안 옮겼다고 한다 (REPAIR §199 ②)', async () => {
+    const mine = saveWith('원래것', 1111)
+    mine.trainer.playtimeMs = 1_000
+    useSaveStore.setState({ ...mine })
+    await useSaveStore.getState().report(where)
+    blocked = true
+
+    // 백업이 비었다 — 리포트가 백업에 옮겨진다
+    const first = await useSaveStore.getState().previewImport(fileOf(saveWith('새것', 2222)))
+    if (!first.ok) throw new Error('preview')
+    const moved = await useSaveStore.getState().commitImport(first)
+    expect(moved).toMatchObject({ ok: true, backedUp: { started: false, why: 'blocked' }, slotted: true })
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(1111)
+
+    // 백업에 지금 리포트와 같은 모험의 더 긴 판이 있다 — 리포트는 안 옮겨진다
+    const now = (await get<SaveData>('report', DB))!
+    const longer = saveWith('새것', 9999)
+    longer.trainer = { ...now.trainer, playtimeMs: now.trainer.playtimeMs + 3_600_000 }
+    await set('report.bak', longer, DB)
+    const second = await useSaveStore.getState().previewImport(fileOf(saveWith('또새것', 4444)))
+    if (!second.ok) throw new Error('preview')
+    const kept = await useSaveStore.getState().commitImport(second)
+    expect(kept).toMatchObject({ ok: true, backedUp: { started: false, why: 'blocked' }, slotted: false })
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(9999)
+  })
+
   it('⚠️ 실패한 가져오기는 기존 리포트를 안 건드린다', async () => {
     useSaveStore.setState({ ...saveWith('원래것', 1111) })
     await useSaveStore.getState().report(where)

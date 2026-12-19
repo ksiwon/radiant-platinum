@@ -725,7 +725,15 @@ export type ImportPreview =
     }
 
 type ImportOutcome =
-  | { ok: true; backedUp: DownloadOutcome }
+  | {
+      ok: true
+      backedUp: DownloadOutcome
+      /**
+       * 덮기 전 리포트를 백업 슬롯에 옮겼는가 — 「백업에서 되찾기」에서 파일로 받을 수 있다.
+       * 백업에 같은 모험의 같거나 더 긴 한 벌이 있으면 안 옮긴다(`backupReportUnlessKept`) — 그때 리포트는 파일로만 나간다
+       */
+      slotted: boolean
+    }
   | { ok: false; why: string }
 
 /**
@@ -1225,7 +1233,7 @@ export const useSaveStore = create<SaveStore>()(
         // 실패해도 들이는 것을 막지는 않는다 — 막으면 다운로드가 차단된 브라우저에서
         // 영영 못 들인다
         // 백업에 같은 모험의 더 긴 한 벌이 있으면 그것을 지킨다 — 지금 리포트는 파일로 나간다 (REPAIR §199 ②)
-        const backedUp = await backupBeforeOverwrite(true, false, true)
+        const { file: backedUp, slotted } = await backupBeforeOverwrite(true, false, true)
 
         const written = await writeReportVerified(preview.save)
         // 실패하면 기존 리포트는 **한 바이트도 안 바뀐 채로** 남는다
@@ -1233,7 +1241,7 @@ export const useSaveStore = create<SaveStore>()(
 
         set({ ...preview.save, hydrated: true, loaded: true, pendingInit: false })
         markPoured()
-        return { ok: true, backedUp }
+        return { ok: true, backedUp, slotted }
       },
 
       previewBackup: async () => {
@@ -1249,7 +1257,7 @@ export const useSaveStore = create<SaveStore>()(
         if (!canWrite()) return { ok: false, why: refusalWhy() }
         // ⚠️ **파일로만 지킨다.** 백업 슬롯에도 한 벌 옮기는 평소 길로 가면
         // 지금 되찾으려는 그 한 벌이 **현재 리포트로 덮인다**
-        const backedUp = await backupBeforeOverwrite(false)
+        const { file: backedUp } = await backupBeforeOverwrite(false)
 
         // 검증하는 쓰기 하나만 쓴다 — 임시 슬롯에 쓰고 되읽어 체크섬까지 맞춘
         // 뒤에야 현재 슬롯이 바뀐다. 여기서 실패하면 현재 슬롯도 백업 슬롯도
@@ -1321,8 +1329,13 @@ function downloadSnapshot(data: SaveData, at: Date, fileName: string): DownloadO
  * 되찾는 길에서는 그 복사가 **되찾으려는 바로 그 한 벌을 덮는다** — 현재
  * 리포트를 백업 슬롯에 쓰는 것이 이 함수가 하는 일이기 때문이다.
  * 그 길에서는 파일 한 벌만 남기고, 백업 슬롯은 손대지 않는다 (`restoreBackup`)
+ *
+ * 돌려주는 것 둘 — `file`은 파일 받기(하나라도 못 받았으면 못 받은 쪽), `slotted`는 이번에 백업 슬롯에 한 벌 옮겼는가.
+ * 받기가 막혔을 때 덮기 전 판이 백업 슬롯에 남았는지를 화면이 말할 수 있게 한다 (`commitImport`)
  */
-async function backupBeforeOverwrite(toSlot = true, withAuto = false, keepLongerBackup = false): Promise<DownloadOutcome> {
+async function backupBeforeOverwrite(
+  toSlot = true, withAuto = false, keepLongerBackup = false,
+): Promise<{ file: DownloadOutcome; slotted: boolean }> {
   const got = await readReportDetailed(SAVE_VERSION)
   // ⚠️ **더 최근인 자동 저장도 같이 지킨다** (`withAuto` — 새 모험이 자동 저장을 지우는 길에서만 켠다).
   // 가져오기·되찾기는 자동 저장 칸을 안 건드리므로 거기서는 지킬 것이 없다
@@ -1330,12 +1343,13 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false, keepLonger
   // ⚠️ **이 버전이 못 읽는 자동 저장도 지킨다** (REPAIR §181). 못 읽는 리포트는 원본 그대로 파일로 나가는데 자동 저장은
   // 읽힐 때만 지켜서, 못 읽는 자동 저장은 새 모험이 한 벌도 안 남기고 지웠다(코드로 따진 것이다). 같은 잣대로 맞춘다
   const auto: Awaited<ReturnType<typeof readAutosaveDetailed>> = withAuto ? await newerAutosaveDetailed() : { kind: 'none' }
-  if (got.kind === 'none' && auto.kind === 'none') return { started: false, why: 'no-dom' }
+  if (got.kind === 'none' && auto.kind === 'none') return { file: { started: false, why: 'no-dom' }, slotted: false }
   // 백업 슬롯은 한 칸이다 — 더 최근인 쪽이 들어가고, 덜 최근인 리포트는 파일로만 남는다.
   // 못 읽는 자동 저장은 리포트가 아예 없을 때만 슬롯에 든다: 「백업에서 되찾기」가 열 수 있는 것은 읽히는 한 벌이다
   const autoToSlot = auto.kind === 'ok' || (auto.kind === 'unreadable' && got.kind === 'none')
   const reportToSlot = keepLongerBackup ? backupReportUnlessKept : backupReport
-  if (toSlot) await (autoToSlot ? backupAutosave(SAVE_VERSION) : reportToSlot(SAVE_VERSION)).catch(() => false)
+  const slotted = toSlot
+    && await (autoToSlot ? backupAutosave(SAVE_VERSION) : reportToSlot(SAVE_VERSION)).catch(() => false)
   const at = new Date()
   const outcomes: DownloadOutcome[] = []
   if (got.kind === 'ok') {
@@ -1351,7 +1365,7 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false, keepLonger
     outcomes.push(downloadPortable(buildPortableRaw(auto.raw, found, at), saveFileName('복구-자동', at)))
   }
   // 하나라도 못 받았으면 못 받은 쪽을 알린다
-  return outcomes.find((o) => !o.started) ?? { started: true }
+  return { file: outcomes.find((o) => !o.started) ?? { started: true }, slotted }
 }
 
 /**
