@@ -311,16 +311,38 @@ function ownerOf(save: unknown): SlotOwner | null {
  * - 같은 모험이면 플레이 시간이 같거나 긴 쪽이 이긴다 — `/intro` 새 판 리포트가 하던 모험의 리포트를 옮겨 둔 뒤, 자동 저장 칸의
  *   더 짧은 같은 모험이 그것을 후퇴시키지 않는다(가져오기 뒤 첫 자동 저장도 같은 꼴).
  * - 다른 모험이면, 덮으려는 칸이 **지금 하는 모험**일 때 백업(다른 모험 통째)을 지킨다 — 리포트에서 이어 간 판의 첫 자동 저장이
- *   새 모험을 시작할 때 남긴 지난 모험을 지우지 않는다. 잃는 것은 지금 모험의 리포트 뒤 몇 분이다.
+ *   새 모험을 시작할 때 남긴 지난 모험을 지우지 않는다. 그 덮기는 사람이 타이틀에서 「리포트에서 이어하기」를 골라 더 최근인 자동
+ *   저장을 버리기로 한 것이라, 버려지는 몇 분보다 지난 모험 쪽을 지킨다.
  * - 어느 쪽이든 모양을 못 알아보면 지키지 않는다(옮긴다) — `copyToBackup`의 못 읽는 판 규칙이 따로 막는다
  */
 export function backupOutranks(kept: unknown, held: unknown, mine: SlotOwner): boolean {
   const k = ownerOf(kept)
   const h = ownerOf(held)
   if (k === null || h === null) return false
-  const same = (a: SlotOwner, b: SlotOwner): boolean => a.id === b.id && a.secretId === b.secretId
-  if (same(k, h)) return k.playtimeMs >= h.playtimeMs
-  return same(h, mine)
+  if (sameAdventure(k, h)) return k.playtimeMs >= h.playtimeMs
+  return sameAdventure(h, mine)
+}
+
+function sameAdventure(a: SlotOwner, b: SlotOwner): boolean {
+  return a.id === b.id && a.secretId === b.secretId
+}
+
+/**
+ * 백업에 든 한 벌이 덮으려는 칸과 **같은 모험이고 플레이 시간이 같거나 길면** true — `backupOutranks`의 같은 모험 갈래만이다.
+ * 가져오기(`commitImport`)가 리포트를 백업 슬롯에 옮길 때 쓴다: 더 나은 기존 백업을 낡은 리포트가 밀어내지 않는다(리포트는 파일로 따로 나간다).
+ * 다른 모험 갈래는 가져오기에 안 쓴다 — 가져오기는 사람이 고른 파일로 덮는 길이라 지금 리포트를 슬롯에 남기는 쪽이 지금까지의 약속이다
+ */
+export function backupKeepsSameLonger(kept: unknown, held: unknown): boolean {
+  const k = ownerOf(kept)
+  const h = ownerOf(held)
+  return k !== null && h !== null && sameAdventure(k, h) && k.playtimeMs >= h.playtimeMs
+}
+
+/** `backupReport`와 같되, 백업에 같은 모험의 같거나 더 긴 한 벌이 있으면 옮기지 않는다 (`backupKeepsSameLonger`) */
+export async function backupReportUnlessKept(expectVersion: number): Promise<boolean> {
+  assertWriter()
+  if (backupKeepsSameLonger(await get(BACKUP, dbStore), await get(SLOT, dbStore))) return false
+  return copyToBackup(SLOT, expectVersion)
 }
 
 /**

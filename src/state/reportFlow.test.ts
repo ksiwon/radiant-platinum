@@ -385,6 +385,38 @@ describe('파일에서 불러오기', () => {
     expect((await get<SaveData>('report.bak', DB))?.money).toBe(1111)
   })
 
+  it('가져오기는 백업에 든 같은 모험의 더 긴 한 벌을 낡은 리포트로 밀어내지 않는다 (REPAIR §199 ②)', async () => {
+    const mine = saveWith('원래것', 1111)
+    mine.trainer.playtimeMs = 1_000
+    useSaveStore.setState({ ...mine })
+    await useSaveStore.getState().report(where)
+    const reported = (await get<SaveData>('report', DB))!
+    const longer = saveWith('원래것', 9999)
+    longer.trainer = { ...reported.trainer, playtimeMs: reported.trainer.playtimeMs + 3_600_000 }
+    await set('report.bak', longer, DB)
+    grabbed = []
+
+    const incoming = saveWith('새것', 2222)
+    incoming.trainer.playtimeMs = 5_000
+    const preview = await useSaveStore.getState().previewImport(fileOf(incoming))
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) return
+    expect((await useSaveStore.getState().commitImport(preview)).ok).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(9999)
+    // 리포트는 파일로 나갔다
+    expect(grabbed).toHaveLength(1)
+
+    // 백업이 같은 모험의 더 짧은 판이면 지금처럼 리포트로 바뀐다
+    const now = (await get<SaveData>('report', DB))!
+    const shorter = saveWith('새것', 3333)
+    shorter.trainer = { ...now.trainer, playtimeMs: 0 }
+    await set('report.bak', shorter, DB)
+    const again = await useSaveStore.getState().previewImport(fileOf(saveWith('또새것', 4444)))
+    if (!again.ok) throw new Error('preview')
+    expect((await useSaveStore.getState().commitImport(again)).ok).toBe(true)
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(2222)
+  })
+
   it('⚠️ 실패한 가져오기는 기존 리포트를 안 건드린다', async () => {
     useSaveStore.setState({ ...saveWith('원래것', 1111) })
     await useSaveStore.getState().report(where)

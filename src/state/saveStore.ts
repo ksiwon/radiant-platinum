@@ -8,7 +8,7 @@
 import { addPlaytimeCapped } from '../engine/world/playTime'
 import { create } from 'zustand'
 import {
-  backupAutosave, backupBeforeLosing, backupReport, clearAutosave, clearReport, readAutosaveDetailed, readBackupDetailed, readReport,
+  backupAutosave, backupBeforeLosing, backupReport, backupReportUnlessKept, clearAutosave, clearReport, readAutosaveDetailed, readBackupDetailed, readReport,
   readReportDetailed, readSaveTimes, slotsHoldAnotherAdventure,
   writeAutosaveVerified, writeReportVerified,
 } from './report'
@@ -1224,7 +1224,8 @@ export const useSaveStore = create<SaveStore>()(
         // ⚠️ **덮기 전에 지금 것을 먼저 받는다** (IMPORT.md §11-8). 여기서
         // 실패해도 들이는 것을 막지는 않는다 — 막으면 다운로드가 차단된 브라우저에서
         // 영영 못 들인다
-        const backedUp = await backupBeforeOverwrite()
+        // 백업에 같은 모험의 더 긴 한 벌이 있으면 그것을 지킨다 — 지금 리포트는 파일로 나간다 (REPAIR §199 ②)
+        const backedUp = await backupBeforeOverwrite(true, false, true)
 
         const written = await writeReportVerified(preview.save)
         // 실패하면 기존 리포트는 **한 바이트도 안 바뀐 채로** 남는다
@@ -1321,7 +1322,7 @@ function downloadSnapshot(data: SaveData, at: Date, fileName: string): DownloadO
  * 리포트를 백업 슬롯에 쓰는 것이 이 함수가 하는 일이기 때문이다.
  * 그 길에서는 파일 한 벌만 남기고, 백업 슬롯은 손대지 않는다 (`restoreBackup`)
  */
-async function backupBeforeOverwrite(toSlot = true, withAuto = false): Promise<DownloadOutcome> {
+async function backupBeforeOverwrite(toSlot = true, withAuto = false, keepLongerBackup = false): Promise<DownloadOutcome> {
   const got = await readReportDetailed(SAVE_VERSION)
   // ⚠️ **더 최근인 자동 저장도 같이 지킨다** (`withAuto` — 새 모험이 자동 저장을 지우는 길에서만 켠다).
   // 가져오기·되찾기는 자동 저장 칸을 안 건드리므로 거기서는 지킬 것이 없다
@@ -1333,7 +1334,8 @@ async function backupBeforeOverwrite(toSlot = true, withAuto = false): Promise<D
   // 백업 슬롯은 한 칸이다 — 더 최근인 쪽이 들어가고, 덜 최근인 리포트는 파일로만 남는다.
   // 못 읽는 자동 저장은 리포트가 아예 없을 때만 슬롯에 든다: 「백업에서 되찾기」가 열 수 있는 것은 읽히는 한 벌이다
   const autoToSlot = auto.kind === 'ok' || (auto.kind === 'unreadable' && got.kind === 'none')
-  if (toSlot) await (autoToSlot ? backupAutosave(SAVE_VERSION) : backupReport(SAVE_VERSION)).catch(() => false)
+  const reportToSlot = keepLongerBackup ? backupReportUnlessKept : backupReport
+  if (toSlot) await (autoToSlot ? backupAutosave(SAVE_VERSION) : reportToSlot(SAVE_VERSION)).catch(() => false)
   const at = new Date()
   const outcomes: DownloadOutcome[] = []
   if (got.kind === 'ok') {
