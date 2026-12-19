@@ -1332,6 +1332,7 @@ function downloadSnapshot(data: SaveData, at: Date, fileName: string): DownloadO
  *
  * 돌려주는 것 둘 — `file`은 파일 받기(하나라도 못 받았으면 못 받은 쪽), `slotted`는 이번에 백업 슬롯에 한 벌 옮겼는가.
  * 받기가 막혔을 때 덮기 전 판이 백업 슬롯에 남았는지를 화면이 말할 수 있게 한다 (`commitImport`)
+ * ⚠️ `slotted`는 「슬롯에 무엇이든 옮겼다」이다 — `withAuto`(`resetSave`)에서는 리포트가 아니라 더 최근인 자동 저장이 옮겨졌을 수 있다(그 길은 지금 이 값을 안 읽는다)
  */
 async function backupBeforeOverwrite(
   toSlot = true, withAuto = false, keepLongerBackup = false,
