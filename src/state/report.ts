@@ -265,8 +265,10 @@ export function backupAutosave(expectVersion: number): Promise<boolean> {
  * 칸 하나를 백업 슬롯으로 옮긴다 — 값 그대로 한 번의 `set`이다.
  *
  * ⚠️ **이 버전이 못 읽는 값으로 읽히는 백업을 덮지 않는다** (pangea P4와 같은 규칙). 백업 슬롯은 한 칸이라, 못 읽는 판
- * (미래 버전 · 깨진 판)이 들어가면 「백업에서 되찾기」가 열 수 있던 한 벌이 사라진다. 못 읽는 판은 부르는 쪽이 원본 그대로
- * 파일로 낸다(`saveStore`의 `backupBeforeOverwrite`). 백업이 비었거나 그것도 못 읽는 판이면 지금처럼 옮긴다
+ * (미래 버전 · 깨진 판)이 들어가면 「백업에서 되찾기」가 열 수 있던 한 벌이 사라진다. 지우기 · 가져오기 길은 못 읽는 판을
+ * 원본 그대로 파일로 따로 낸다(`saveStore`의 `backupBeforeOverwrite`). ⚠️ **리포트 · 자동 저장 길(`backupBeforeLosing`)은 파일을
+ * 안 낸다** — 거기서 여기가 거절하면 그 못 읽는 판은 덮여 남지 않는다(REPAIR §199 ② 남는 것). 백업이 비었거나 그것도 못 읽는
+ * 판이면 지금처럼 옮긴다
  */
 async function copyToBackup(slot: string, expectVersion: number): Promise<boolean> {
   assertWriter()

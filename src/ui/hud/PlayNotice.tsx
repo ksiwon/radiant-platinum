@@ -1,4 +1,4 @@
-// 오래 한 판 경고 — 「리포트를 쓰고 새로고침하세요」 (`scene/autosave`)
+// 필드 구석 안내 — 느려짐 · 그래픽 장치 재연결은 「리포트를 쓰고 새로고침하세요」, 자동 저장 실패는 「리포트를 써 두세요」 (`scene/autosave`)
 //
 // ⚠️ **장치는 여전히 끊길 수 있다.** 맵을 오가며 쌓이던 GPU 메모리는 놓게 됐지만(REPAIR §149) 브라우저 · 드라이버가 장치를 잃는 길은
 // 남는다. 탭이 죽기 전에 사람에게 알린다.
@@ -15,6 +15,13 @@ const SAID = {
   recovered: '그래픽 장치가 한 번 끊겼다가 다시 연결됐습니다.',
   slow: '화면이 계속 느려지고 있습니다.',
   saveFailed: '자동 저장을 쓰지 못하고 있습니다.',
+} as const
+
+/** 읽어 주는 이름 — 안내마다 다르다. 「오래 한 판」 하나로 두면 자동 저장 실패 · 장치 재연결도 그 이름으로 읽힌다 */
+const LABEL = {
+  recovered: '그래픽 장치 안내',
+  slow: '느려짐 안내',
+  saveFailed: '자동 저장 실패 안내',
 } as const
 
 /** 할 일 — 자동 저장이 막힌 판은 새로고침이 아니라 리포트 · 파일이 할 일이다 (리포트도 못 쓰면 그 화면이 지금 판을 파일로 내준다) */
@@ -41,7 +48,7 @@ export default function PlayNotice() {
   if (kind === null) return null
   const ago = savedAt === null ? null : Math.max(0, Math.round((Date.now() - savedAt) / 60_000))
   return (
-    <div className={css.box} role="status" aria-label="오래 한 판 안내">
+    <div className={css.box} role="status" aria-label={LABEL[kind]}>
       <span className={css.title}>{SAID[kind]}</span>
       <span>
         {TODO[kind]}

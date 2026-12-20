@@ -82,13 +82,23 @@ function reportPosition(): SaveData['position'] {
   }
 }
 
-/** 한 번 쓴다. 스크립트가 세운 플래그를 먼저 스토어로 끌어온다(`SaveScreen`의 `write`와 같다) */
+/**
+ * 한 번 쓴다. 스크립트가 세운 플래그를 먼저 스토어로 끌어온다(`SaveScreen`의 `write`와 같다).
+ *
+ * ⚠️ **던지지 않는다 — 던진 것은 「써 보다 실패했다」(`failed`)로 돌려준다.** 저장소 `get` · 동적 import(`state/save/schema` ·
+ * `migrate`)가 던지면 부르는 쪽(`void autosaveNow().then(settle)`)에 거절이 그대로 떠돌아, 잡히지 않은 거절이 되고 연속 실패도
+ * 안 세어 「자동 저장을 쓰지 못하고 있습니다」가 영영 안 떴다(카탈로그 A6). 거절 처리를 부르는 자리마다 달지 않고 여기서 한 번 받는다
+ */
 async function autosaveNow(): Promise<{ saved: boolean, why?: string, failed?: true }> {
-  const why = whyNotSaveNow()
-  if (why !== null) return { saved: false, why }
-  const save = useSaveStore.getState()
-  save.commitScriptState(fieldScripts.vars.saved, fieldScripts.vars.flags)
-  return save.autosave(reportPosition())
+  try {
+    const why = whyNotSaveNow()
+    if (why !== null) return { saved: false, why }
+    const save = useSaveStore.getState()
+    save.commitScriptState(fieldScripts.vars.saved, fieldScripts.vars.flags)
+    return await save.autosave(reportPosition())
+  } catch (e) {
+    return { saved: false, why: `자동 저장이 던졌다 — ${e instanceof Error ? e.message : String(e)}`, failed: true }
+  }
 }
 
 /**
@@ -108,7 +118,7 @@ export function countAutosaveFailure(streak: number, got: { saved: boolean, fail
   return { streak: next, warn: next === FAIL_STREAK }
 }
 
-/** 오래 한 판 경고 — 화면 구석에 한 줄 (`ui/hud/PlayNotice`) */
+/** 필드 구석 안내 — 장치 재연결 · 느려짐 · 자동 저장 실패 (`ui/hud/PlayNotice`) */
 type NoticeKind = 'recovered' | 'slow' | 'saveFailed'
 interface NoticeState {
   kind: NoticeKind | null

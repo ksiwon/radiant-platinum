@@ -5,15 +5,16 @@
 // 잰다 — 필드가 선 채(단계 `overworld` · 3D `live`)로 탭이 숨는 계기를 실제로 쏜다.
 //
 // 재는 것: ① 순간은 됐는데 판이 안 된 때의 까닭 ② 탭이 숨어도 저장소가 한 바이트도 안 바뀐다 ③ 판을 부은 뒤에는 같은 계기가 쓴다
+// ④ 쓰기가 던져도 잡히지 않은 거절이 안 되고 「써 보다 실패했다」로 세어 알린다
 import 'fake-indexeddb/auto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clear, createStore, get, keys } from 'idb-keyval'
 import { world } from '../engine/map/world'
 import { writeAutosaveVerified, writeReportVerified } from '../state/report'
 import { useRendererStore } from '../state/rendererStore'
 import { createNewSave, startNewGame, useSaveStore, type SaveData } from '../state/saveStore'
 import { useSessionStore } from '../state/sessionStore'
-import { countAutosaveFailure, installAutosave, whyNotSaveNow } from './autosave'
+import { countAutosaveFailure, installAutosave, usePlayNotice, whyNotSaveNow } from './autosave'
 
 const DB = createStore('radiant-platinum', 'save')
 
@@ -143,5 +144,34 @@ describe('자동 저장이 써 보다 실패하면 알린다 (카탈로그 A6)',
 
   it('거절(읽기 전용 탭 · 빈 판 · 남의 모험)은 세지 않는다 — 막으려고 막은 것이다', () => {
     expect(countAutosaveFailure(1, { saved: false })).toEqual({ streak: 1, warn: false })
+  })
+
+  it('⚠️ 쓰기가 던져도(저장소 get · 동적 import) 잡히지 않은 거절이 안 되고, 실패로 세어 둘째에 알린다', async () => {
+    await writeReportVerified(saveWith('리포트', 100))
+    expect(await useSaveStore.getState().loadReport()).toBe(true)
+    const real = useSaveStore.getState().autosave
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const now = vi.spyOn(Date, 'now')
+    try {
+      useSaveStore.setState({ autosave: () => Promise.reject(new Error('저장소가 깨졌다')) })
+      usePlayNotice.setState({ kind: null })
+      const base = 1_000_000_000_000
+      now.mockReturnValue(base)
+      doc.hide()
+      await settle()
+      expect(usePlayNotice.getState().kind).toBeNull()
+      expect(warn).toHaveBeenCalledWith('[autosave] 자동 저장을 못 썼다', '자동 저장이 던졌다 — 저장소가 깨졌다')
+      // 탭을 떠나는 저장끼리의 간격(15초)을 넘겨 한 번 더 — 둘째 실패에 알린다
+      doc.show()
+      now.mockReturnValue(base + 20_000)
+      doc.hide()
+      await settle()
+      expect(usePlayNotice.getState().kind).toBe('saveFailed')
+    } finally {
+      now.mockRestore()
+      warn.mockRestore()
+      useSaveStore.setState({ autosave: real })
+      usePlayNotice.setState({ kind: null })
+    }
   })
 })

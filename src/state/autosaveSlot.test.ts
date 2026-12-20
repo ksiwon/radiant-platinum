@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { clear, createStore, del, get, keys, set } from 'idb-keyval'
 import { createNewSave, SAVE_VERSION, startNewGame, useSaveStore, type SaveData } from './saveStore'
 import {
-  backupReport, readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, backupOutranks, writeLosesProgress, writeReportVerified,
+  backupReport, readSaveTimes, slotsHoldAnotherAdventure, writeAutosaveVerified, backupKeepsSameLonger, backupOutranks, writeLosesProgress,
+  writeReportVerified,
 } from './report'
 
 const DB = createStore('radiant-platinum', 'save')
@@ -221,6 +222,18 @@ describe('진행을 잃는 덮기는 백업 슬롯에 먼저 옮긴다 (REPAIR �
     expect(backupOutranks({ junk: true }, a(10), mine)).toBe(false)
   })
 
+  it('`backupKeepsSameLonger` — 같은 모험의 같거나 긴 백업만 지킨다 (가져오기 길) · 다른 모험 · 못 알아보는 모양은 안 지킨다', () => {
+    const a = (playtimeMs: number) => ({ trainer: { id: 1, secretId: 1, playtimeMs } })
+    const b = (playtimeMs: number) => ({ trainer: { id: 2, secretId: 1, playtimeMs } })
+    expect(backupKeepsSameLonger(a(10), a(5))).toBe(true)
+    expect(backupKeepsSameLonger(a(5), a(5))).toBe(true)
+    expect(backupKeepsSameLonger(a(5), a(10))).toBe(false)
+    // `backupOutranks`와 달리 다른 모험 갈래가 없다 — 가져오기는 지금 리포트를 슬롯에 남기는 쪽이 약속이다
+    expect(backupKeepsSameLonger(b(10), a(5))).toBe(false)
+    expect(backupKeepsSameLonger(undefined, a(5))).toBe(false)
+    expect(backupKeepsSameLonger(a(10), { junk: true })).toBe(false)
+  })
+
   it('지난 모험이 든 백업을 리포트에서 이어 간 판의 첫 자동 저장이 지우지 않는다 (Fable 검토 A)', async () => {
     await set('report.bak', saveWith('지난모험', 77), DB)
     newAdventure('나')
@@ -270,5 +283,14 @@ describe('진행을 잃는 덮기는 백업 슬롯에 먼저 옮긴다 (REPAIR �
     await del('report.bak', DB)
     expect(await backupReport(SAVE_VERSION)).toBe(true)
     expect(await get('report.bak', DB)).toEqual({ version: 99_999, junk: true })
+  })
+
+  it('⚠️ 리포트가 못 읽는 칸을 덮어도 읽히는 백업을 지킨다 — 그 못 읽는 판은 이 길에서 안 남는다 (REPAIR §199 ② 남는 것)', async () => {
+    await set('report.bak', saveWith('읽히는백업', 55), DB)
+    await set('report', { version: 99_999, junk: true }, DB)
+    newAdventure('새판')
+    expect((await useSaveStore.getState().report(where)).saved).toBe(true)
+    expect((await get<SaveData>('report', DB))?.trainer.name).toBe('새판')
+    expect((await get<SaveData>('report.bak', DB))?.money).toBe(55)
   })
 })
