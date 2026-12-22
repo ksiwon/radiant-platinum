@@ -4,7 +4,7 @@
 //     node tools/reels/capture.mjs room --still          움직이기 전 한 장만 (자리 맞추기)
 //     node tools/reels/capture.mjs --list                장면 목록
 //
-// 장면마다 `.audit/reels/take/<id>/`에 JPEG 프레임과 `frames.json`(프레임마다 시각)을 쓴다. 묶는 일은 `assemble.mjs`가 한다.
+// 장면마다 `../games-post/radiant-platinum/work/take/<id>/`에 JPEG 프레임과 `frames.json`(프레임마다 시각)을 쓴다. 묶는 일은 `assemble.mjs`가 한다.
 //
 // ⚠️ **스크린샷을 이어 붙이지 않는다.** `page.screenshot()`은 한 장에 수십 ms라 30fps가 안 나온다. CDP `Page.startScreencast`는
 // 브라우저가 그린 프레임을 그 시각과 함께 밀어 준다 — 시각이 있으니 묶을 때 고르게 다시 뽑을 수 있다.
@@ -22,7 +22,7 @@ const ROOT = resolve(import.meta.dirname, '../..')
 const args = process.argv.slice(2)
 /** 본편은 가로 16:9(원본과 같다), 쇼츠 · 릴스는 세로 9:16 — `--aspect=9:16` */
 const ASPECT = (args.find((a) => a.startsWith('--aspect=')) ?? '--aspect=16:9').slice(9)
-const OUT = resolve(ROOT, '.audit/reels/take', ASPECT.replace(':', 'x'))
+const OUT = resolve(ROOT, '../games-post/radiant-platinum/work/take', ASPECT.replace(':', 'x'))
 const VIEW = ASPECT === '9:16' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }
 const ids = args.filter((a) => !a.startsWith('--'))
 const still = args.includes('--still')

@@ -1,14 +1,14 @@
 // 찍어 둔 장면과 글 카드를 트레일러 한 편으로 묶는다 (docs/orders/REELS_20261003.md)
 //
-//     node tools/reels/assemble.mjs                    .audit/reels/out/radiant-reveal.mp4       (가로 1920×1080)
-//     node tools/reels/assemble.mjs --aspect=9:16      .audit/reels/out/radiant-reveal-short.mp4 (세로 1080×1920)
+//     node tools/reels/assemble.mjs                    ../games-post/radiant-platinum/work/out/radiant-reveal.mp4       (가로 1920×1080)
+//     node tools/reels/assemble.mjs --aspect=9:16      ../games-post/radiant-platinum/work/out/radiant-reveal-short.mp4 (세로 1080×1920)
 //     node tools/reels/assemble.mjs --cards-only       글 카드만 다시 그린다
 //     node tools/reels/assemble.mjs --remix            소리만 다시 섞는다 (지난번 영상 · 큐 시각을 그대로 쓴다)
 //
 // ① 장면마다 CDP 프레임(시각이 제각각)을 30fps로 고르게 다시 뽑는다 — 프레임마다 머문 시간을 ffconcat에 적고 `fps=30`이 고른다.
 // ② 글 카드는 HTML을 크로미움으로 프레임마다 그려 PNG로 받는다(`cards.mjs`) — ffmpeg `drawtext`보다 글꼴 · 빛 번짐이 곱다.
 // ③ 차례대로 `xfade`로 잇는다. 조각 길이는 「큐 길이 + 다음과 겹치는 길이」라 큐 시트의 시각이 그대로 맞는다.
-// ④ 곡(`SCORE`)을 큐 시각에 맞춰 깔고 마지막에 합친다. 곡은 BDSP 원곡을 풀어 둔 wav다(`.audit/reels/music/`, 깃에 없다).
+// ④ 곡(`SCORE`)을 큐 시각에 맞춰 깔고 마지막에 합친다. 곡은 BDSP 원곡을 풀어 둔 wav다(`../games-post/radiant-platinum/work/music/`, 깃에 없다).
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -20,11 +20,11 @@ const args = process.argv.slice(2)
 const ASPECT = (args.find((a) => a.startsWith('--aspect=')) ?? '--aspect=16:9').slice(9)
 const SHORT = ASPECT === '9:16'
 const [W, H] = SHORT ? [1080, 1920] : [1920, 1080]
-const TAKE = resolve(ROOT, '.audit/reels/take', ASPECT.replace(':', 'x'))
+const TAKE = resolve(ROOT, '../games-post/radiant-platinum/work/take', ASPECT.replace(':', 'x'))
 /** `--edit=v133`이면 v1.3.3 새 컷을 넣은 쇼츠(`SHORTS_V133`) — 작업 폴더 · 결과 이름이 따로다 */
 const EDIT_NAME = args.find((a) => a.startsWith('--edit='))?.slice(7) ?? ''
-const WORK = resolve(ROOT, '.audit/reels/work', ASPECT.replace(':', 'x') + (EDIT_NAME ? `-${EDIT_NAME}` : ''))
-const OUT = resolve(ROOT, '.audit/reels/out')
+const WORK = resolve(ROOT, '../games-post/radiant-platinum/work/work', ASPECT.replace(':', 'x') + (EDIT_NAME ? `-${EDIT_NAME}` : ''))
+const OUT = resolve(ROOT, '../games-post/radiant-platinum/work/out')
 const FPS = 30
 /** 겹침이 없는 자리도 두 프레임은 섞는다 — 한 프레임짜리 xfade는 다음 조각을 통째로 버린다(첫 판이 16.8초에서 끊겼다) */
 const MIN_FADE = 2 / FPS
@@ -39,7 +39,7 @@ const overlap = (e) => (e.trans === 'cut' ? SOFT_CUT : Math.max(e.fade ?? 0, MIN
  * `warp`는 화면 뒤틀림(`out` 끝으로 갈수록 · `in` 처음에서 풀림), `sfx`는 이 큐에만 얹는 소리(`TAKE_SFX` 머리말),
  * `caption`은 화면 위에 작게 얹는 글, `snap: false`는 그 컷을 곡의 타격으로 옮기지 않는다.
  *
- * 편집 문법은 BDSP 공개 영상에서 잰 것이다(`.audit/reels/ref-grammar.json`) — 마을 · 배틀 · 여정 · 기술 연타는 **하드컷**이
+ * 편집 문법은 BDSP 공개 영상에서 잰 것이다(`../games-post/radiant-platinum/work/ref-grammar.json`) — 마을 · 배틀 · 여정 · 기술 연타는 **하드컷**이
  * 89~92%이고 컷 하나가 1초 안팎이다(C 평균 1.08초 · D 1.09초 · E 0.92초). 디졸브는 길 부감 → 풀숲(14프레임)과 E 끝 한 번뿐이고,
  * 장의 경계는 흰 빛이 맡는다(문구 → 방은 흰 화면이 0.8초에 걸쳐 가라앉는다). 컷은 `snapCuts`가 곡의 타격에 얹는다
  */
@@ -274,7 +274,7 @@ const EDIT = EDIT_NAME === 'v140' ? SHORTS_V140 : EDIT_NAME === 'v139' ? SHORTS_
 
 /**
  * 장면마다 잰 소리 자리 — [장면 안 초, 효과음, `rel`(`sfxChains`), 소리 안 시작(초 · 없으면 0), 길이(초 · 끝 0.4초에 걸쳐 뺀다)]. 시각은 찍은 프레임에서 잰 것이다
- * (`.audit/reels/sfx-cues-2.json`). ⚠️ **기술 소리는 머리가 아니라 가장 센 자리를 화면의 타격에 맞춘다** — 파동탄 · 드래곤다이브는
+ * (`../games-post/radiant-platinum/work/sfx-cues-2.json`). ⚠️ **기술 소리는 머리가 아니라 가장 센 자리를 화면의 타격에 맞춘다** — 파동탄 · 드래곤다이브는
  * 1.3~2.7초에 걸쳐 차오른 뒤 터진다(봉우리: EW396_EM 2.26초 · EW407_2D 2.68초). 머리를 기 모으기에 두니 터지는 소리가 맞은 뒤의
  * 다음 컷에서 났다. 컷 안에서 앞을 다 못 깔면 넷째 값만큼 소리 안에서 앞을 잘라 연다
  * `<장면>@9:16`이 있으면 세로판은 그것을 쓴다. BDSP 공개 영상은 울음을 곡 아래 낮게 깐다 — 소리는 곡을 넘지 않는다
@@ -318,7 +318,7 @@ const TAKE_SFX = {
  * `fadeIn` · `fadeOut`은 그 조각의 앞뒤 페이드, `gain`은 dB, `tail`은 다음 곡과 겹쳐 더 흐르는 길이(초 · 기본 `XFADE.tail`).
  * 기라티나 곡 → 로고는 겹치지 않는다 — 원본도 로고 스팅어 앞에서 곡을 비운다(81.5~83.9초). 조각끼리 겹치면 섞인다. 비어 있으면 소리 없이 낸다
  */
-// 곡은 BDSP 원곡이다(`Delphis_Main.bnk` 상태 → wem, `.audit/reels/music/`에 wav로 풀어 둔다).
+// 곡은 BDSP 원곡이다(`Delphis_Main.bnk` 상태 → wem, `../games-post/radiant-platinum/work/music/`에 wav로 풀어 둔다).
 //   B_OTH001  오프닝 데모 — DS `SEQ_TITLE00`과 길이로 맞췄다. 19초에 한 박 쉬고 21초에 오케스트라가 터진다
 //   BA001     야생 배틀 — 루프 57.40초가 DS `SEQ_BA_POKE`와 같다
 //   BA008     챔피언 배틀 — `SEQ_BA_CHANP`와 같다
@@ -381,9 +381,9 @@ const SCORE = {
     { src: 'B_OTH002', cue: 'S1', at: -0.15, from: 0.45, until: 'end', fadeIn: 0.3, fadeOut: 1.5 },
   ],
 }[EDIT_NAME && SHORT ? `${ASPECT}-${EDIT_NAME}` : ASPECT] ?? []
-const MUSIC = resolve(ROOT, '.audit/reels/music')
-/** 효과음은 BDSP 원본이다(Wwise 이벤트 → wem, `.audit/reels/sfx/` · `index.json`, 깃에 없다) */
-const SFX = resolve(ROOT, '.audit/reels/sfx')
+const MUSIC = resolve(ROOT, '../games-post/radiant-platinum/work/music')
+/** 효과음은 BDSP 원본이다(Wwise 이벤트 → wem, `../games-post/radiant-platinum/work/sfx/` · `index.json`, 깃에 없다) */
+const SFX = resolve(ROOT, '../games-post/radiant-platinum/work/sfx')
 /**
  * 곡이 바뀌는 자리의 기본 — 겹치지 않고(`tail` 0) 뒤 곡은 딸깍 소리만 막는다(10ms). 겹쳐 넘길 자리는 `SCORE`가 `tail` · `fadeIn`을 적는다.
  * 넘기는 페이드는 등전력(사인 4분의 1) 곡선이다 — 직선으로 겹치면 겹치는 가운데에서 소리가 3dB 꺼진다
@@ -409,7 +409,7 @@ function warpFilter(kind, len) {
  * 이 큐가 읽을 장면 폴더. `crop`이 있으면 세로판에서도 가로(16x9)로 찍은 것을 잘라 쓴다(값은 자를 창의 가운데 · 가로 폭의 비율).
  * 배틀 카메라는 세로 화면에 맞춰 서지 않아(노트북 이상만 본다) 세로로 찍으면 내 포켓몬이 화면 밖으로 잘린다
  */
-const takeDir = (e) => resolve(e.crop === undefined ? TAKE : resolve(ROOT, '.audit/reels/take/16x9'), e.take)
+const takeDir = (e) => resolve(e.crop === undefined ? TAKE : resolve(ROOT, '../games-post/radiant-platinum/work/take/16x9'), e.take)
 
 /** 화면 위에 작은 글 한 줄 — 0.3초에 걸쳐 떠오르고 조각 끝 0.4초에 걸쳐 진다. 글은 파일로 넘긴다(쉼표가 필터 구분자와 겹친다) */
 function captionFilter(e, len) {
@@ -575,7 +575,7 @@ function cueStarts(edit) {
 
 /**
  * 하드컷을 곡의 타격에 얹는다 — BDSP 공개 영상의 컷은 박자 격자가 아니라 그 자리의 온셋에 선다(하드컷 38개 중 84%가
- * ±100ms 안 · 몽타주는 94% · 중앙 +17ms, `.audit/reels/ref-grammar.json`). 컷마다 그 시각에 깔린 곡 안에서 가장 가까운 센
+ * ±100ms 안 · 몽타주는 94% · 중앙 +17ms, `../games-post/radiant-platinum/work/ref-grammar.json`). 컷마다 그 시각에 깔린 곡 안에서 가장 가까운 센
  * 온셋(`music/bars/<곡>.json`의 `onsets`, 스펙트럴 플럭스)을 찾아 앞 조각 길이를 그만큼 늘이거나 줄인다. 곡 조각이 끝나는
  * 컷(`until`)은 `fitEdit`이 마디에 맞추므로 건드리지 않는다
  */
@@ -657,9 +657,9 @@ function fitEdit(edit, spread = false) {
 }
 
 /**
- * 효과음 — 영상 시각(초) · 파일 이름(`.audit/reels/sfx/<이름>.wav`) · `rel`(효과음의 가장 센 50ms가 곡의 평균 세기보다 몇 dB
+ * 효과음 — 영상 시각(초) · 파일 이름(`../games-post/radiant-platinum/work/sfx/<이름>.wav`) · `rel`(효과음의 가장 센 50ms가 곡의 평균 세기보다 몇 dB
  * 위아래인지 — 파일마다 재서 맞춘다, `level`). 곡을 누르지 않고 그 아래에 깐다 — BDSP 공개 영상은
- * 울음소리(49.55초 꼬링크 · 60.28초 찌르꼬)가 울리는 동안에도 곡 RMS가 ±1.5dB 안이다(`.audit/reels/ref-grammar.json`)
+ * 울음소리(49.55초 꼬링크 · 60.28초 찌르꼬)가 울리는 동안에도 곡 RMS가 ±1.5dB 안이다(`../games-post/radiant-platinum/work/ref-grammar.json`)
  */
 function sfxChains(hits, first) {
   const srcs = [...new Set(SCORE.map((p) => p.src))]

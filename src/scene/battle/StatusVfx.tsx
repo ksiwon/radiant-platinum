@@ -142,7 +142,7 @@ interface Overlay { mat: MeshBasicNodeMaterial; alpha: FloatUniform; offset: Flo
  *
  * ⚠️ **버리면 파이프라인도 같이 버려진다.** three(WebGPU)는 파이프라인을 쓰는 렌더 물체 수로 세고, 재질의 `dispose`가
  * 그 물체를 지운다. 능력치가 바뀔 때마다 몸 조각 일곱 개의 파이프라인을 GPU 프로세스가 다시 지어서 그 프레임이
- * 0.5초 넘게 멎었다(`.audit/reels/lag-after3.log` · `createRenderPipeline` 감시 실측 2026-10-05). 몸 재질이 그대로인 한
+ * 0.5초 넘게 멎었다(`../games-post/radiant-platinum/work/lag-after3.log` · `createRenderPipeline` 감시 실측 2026-10-05). 몸 재질이 그대로인 한
  * 같은 키가 다시 오므로 통은 판에 나온 마리 수만큼만 큰다
  */
 const overlayPool = new Map<string, Overlay[]>()

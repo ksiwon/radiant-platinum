@@ -3,8 +3,8 @@
 사용자 지시(2026-10-07 새벽): 「기술 모션 PT랑 BDSP 대조해 보면서 기술 모션 순서 및 퀄리티 끌어올리기」 + 「BDSP에 없는 요소들을 PT에서
 가져와 억지로 만든 요소들의 퀄리티가 충분한지 상세히 검토 후에 최선을 다해 개선」.
 
-조사 두 벌이 근거다 — `.audit/reels/findings/move-motion-audit-20261007.md`(시퀀스 명령 129종 · 커버리지 · PT 순서) ·
-`.audit/reels/findings/pt-standins-audit-20261007.md`(PT 대역 · 지은 것 목록).
+조사 두 벌이 근거다 — `../games-post/radiant-platinum/work/findings/move-motion-audit-20261007.md`(시퀀스 명령 129종 · 커버리지 · PT 순서) ·
+`../games-post/radiant-platinum/work/findings/pt-standins-audit-20261007.md`(PT 대역 · 지은 것 목록).
 
 ## 한 것
 

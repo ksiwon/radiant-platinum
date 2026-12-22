@@ -1,6 +1,6 @@
 """완성한 쇼츠의 이음 · 번쩍임 · 정지를 잰다.
 
-    py -3.13 tools/reels/videoQa.py .audit/reels/out/radiant-reveal-short-v139.mp4 .audit/reels/work/9x16-v139/stamps.txt
+    py -3.13 tools/reels/videoQa.py ../games-post/radiant-platinum/work/out/radiant-reveal-short-v139.mp4 ../games-post/radiant-platinum/work/work/9x16-v139/stamps.txt
 
 · 큐 경계 근처 프레임 차이 > 35 — 이음이 한 프레임에 화면을 바꾸는 곳
 · 한 프레임 밝기 깜빡임(255→49→255처럼 양쪽으로 60 넘게 튀었다 돌아옴)

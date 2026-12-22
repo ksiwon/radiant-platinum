@@ -137,7 +137,7 @@ const THROW_ARC = 1.3
 
 /**
  * 내보낸 몸이 `PokemonIntroMotion height`에서 땅에 닿기까지(프레임). 롬에 값이 없다(그 명령이 하는 일은 코드 쪽이다) —
- * **BDSP 공개 영상에서 잰다**(`.audit/reels/ref-bdsp-reveal.mp4` 49.8초~ · 30fps · 포챠코 내보내기): 볼 빛이 터진 뒤 몸이 서서
+ * **BDSP 공개 영상에서 잰다**(`../games-post/radiant-platinum/work/ref-bdsp-reveal.mp4` 49.8초~ · 30fps · 포챠코 내보내기): 볼 빛이 터진 뒤 몸이 서서
  * 땅에 닿기까지 14프레임이다. 그 사이 몸은 나타난 자리에서 조금 솟았다가(f14~20) 떨어진다(f24~28) — 내려앉는 것이 아니라
  * 던져진 것처럼 떨어진다(`introLift`).
  *
