@@ -1007,7 +1007,7 @@ export const useBattleStore = create<BattleState>((set, get) => ({
           name: tag(id, t).label || '상대',
           team: t.party.map((entry, i) => {
             const sp = species.get(entry.species)
-            const mon = trainerMonToInstance(entry, sp, id, i)
+            const mon = trainerMonToInstance(entry, sp, { id, class: t.class })
             mon.hp = statsOf(mon, sp).hp
             return ready(fillPp(mon, pp), sp, key(i))
           }),
@@ -1677,7 +1677,7 @@ async function partnerOf(id: number): Promise<{ tag: TrainerTag; trainer: Traine
       name: tag.label || '편',
       team: trainer.party.map((entry, i) => {
         const sp = species.get(entry.species)
-        const mon = trainerMonToInstance(entry, sp, id, i)
+        const mon = trainerMonToInstance(entry, sp, trainer)
         mon.hp = statsOf(mon, sp).hp
         return ready(fillPp(mon, pp), sp, allyKey(i))
       }),

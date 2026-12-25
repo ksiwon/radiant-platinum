@@ -150,7 +150,7 @@ const trainerMonSchema = z.object({
   item: z.number().int().min(1).optional(),
   /** 볼 캡슐 씰. 연출용이라 배틀에는 영향이 없다 */
   seal: z.number().int().min(1).optional(),
-  /** 1878마리 중 하나에만 있는 정체불명 바이트. 버리지 않고 보존만 한다 */
+  /** `ivScale`(u16)의 위 바이트. 1878마리 중 전진의 에레키블에만 있다 (`trainerParty`의 `ivScaleOf`) */
   unknown1: z.number().int().min(1).optional(),
 })
 

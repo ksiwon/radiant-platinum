@@ -56,9 +56,33 @@ function classNames() {
   ).split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== '')
 }
 
+/** `genders.h`의 차례 (`generated/genders.txt`) */
+const GENDERS = { GENDER_MALE: 0, GENDER_FEMALE: 1, GENDER_NONE: 2 }
+
+/**
+ * 갈래마다의 성별 (`include/data/trainer_class_genders.h`의 `sTrainerClassGender`).
+ *
+ * 트레이너의 포켓몬을 만드는 식이 이 표를 본다(`TrainerClass_Gender`). 값은 이름으로 짝지어 읽고, 세 지역판
+ * 롬의 arm9 안에 같은 105바이트가 한 번씩 있는 것은 `trainerParty.test`가 맞댄다
+ */
+function classGenders(names) {
+  const text = fs.readFileSync(path.join(DECOMP, 'include/data/trainer_class_genders.h'), 'utf8')
+  const of = new Map()
+  for (const m of text.matchAll(/\[(TRAINER_CLASS_\w+)\]\s*=\s*(GENDER_\w+)/g)) {
+    if (!(m[2] in GENDERS)) throw new Error(`모르는 성별 ${m[2]}`)
+    of.set(m[1], GENDERS[m[2]])
+  }
+  return names.map((name) => {
+    const g = of.get(name)
+    if (g === undefined) throw new Error(`성별이 없는 갈래 ${name}`)
+    return g
+  })
+}
+
 function main() {
   const gfx = graphicsIds()
   const names = classNames()
+  const genders = classGenders(names)
   const classes = new Map(names.map((name, i) => [name, i]))
 
   /** 트레이너 이름표 → 갈래 번호 */
@@ -102,7 +126,7 @@ function main() {
   const body = rows.map(([id, cls, n, total]) => `  [${id}, ${cls}, ${n}, ${total}],`).join('\n')
   const list = names
     .map((name) => `  '${name.replace('TRAINER_CLASS_', '')}',`).join('\n')
-  fs.writeFileSync(OUT, HEADER + list + '\n]\n' + MIDDLE + body + '\n]\n')
+  fs.writeFileSync(OUT, HEADER + list + '\n]\n' + GENDER + genderRows(genders) + '\n]\n' + MIDDLE + body + '\n]\n')
   console.log(`갈래 ${names.length}종 · 그림 ${rows.length}종 · `
     + `갈래가 갈린 것 ${split.length} (${split.join(' ')})`)
   if (unknown > 0) console.log(`  ⚠ 자료를 못 찾은 트레이너 대본 ${unknown}건`)
@@ -118,6 +142,23 @@ const HEADER = `// 플래티넘 트레이너 갈래표 (DATA.md §2.16)
 
 /** 갈래 이름. 줄 번호가 곧 갈래 번호다 (\`generated/trainer_classes.txt\`) */
 export const TRAINER_CLASS_NAMES: readonly string[] = [
+`
+
+/** 스무 칸씩 끊는다 */
+const genderRows = (g) => {
+  const rows = []
+  for (let i = 0; i < g.length; i += 20) rows.push(`  ${g.slice(i, i + 20).join(', ')},`)
+  return rows.join('\n')
+}
+
+const GENDER = `
+/**
+ * 갈래마다의 성별 — 0 남 · 1 여 · 2 없음(둘이 한 조인 갈래).
+ *
+ * 원작 \`sTrainerClassGender\`다(\`include/data/trainer_class_genders.h\`). 트레이너의 포켓몬을 만드는
+ * 식이 이것으로 갈린다 (\`engine/battle/meta/trainerParty\`)
+ */
+export const TRAINER_CLASS_GENDER: readonly number[] = [
 `
 
 const MIDDLE = `

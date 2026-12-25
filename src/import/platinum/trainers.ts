@@ -80,8 +80,7 @@ export function parseParty(buf: Uint8Array, type: number, count: number): Traine
     }
     const seal = view.getUint16(o + size - 2, true)
     if (seal) mon.seal = seal
-    // 1878마리 중 딱 하나(전진의 에레키블)만 0이 아니다. 무슨 뜻인지 모르므로
-    // 값을 보존만 한다 — 버리면 나중에 알아낼 방법이 없어진다
+    // `ivScale`(u16)의 위 바이트다. 1878마리 중 전진의 에레키블만 0이 아니다 (2500 — `trainerParty`의 `ivScaleOf`)
     if (buf[o + 1]) mon.unknown1 = buf[o + 1]
     party.push(mon)
   }

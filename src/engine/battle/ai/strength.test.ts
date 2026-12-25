@@ -37,7 +37,7 @@ const MAX_STEPS = 500
 const DATA = resolve(__dirname, '../../../../public/data')
 interface TrainerMon { ivs: number; level: number; species: number; moves: number[]; item?: number }
 const trainers = (JSON.parse(readFileSync(resolve(DATA, 'trainers.json'), 'utf8')) as {
-  trainers: { id: number; ai: number; party: TrainerMon[] }[]
+  trainers: { id: number; class: number; ai: number; party: TrainerMon[] }[]
 }).trainers
 
 /** 난천 — 챔피언. 파티 여섯, 최고 78레벨 */
@@ -49,7 +49,7 @@ function partyOf(id: number, tag: string): SideMon[] {
   return t.party.map((entry, i) => {
     const species = speciesById.get(entry.species)
     if (!species) throw new Error(`종족 #${String(entry.species)}가 없다`)
-    const mon = trainerMonToInstance(entry, species, id, i)
+    const mon = trainerMonToInstance(entry, species, t)
     mon.hp = statsOf(mon, species as Species).hp
     for (const slot of mon.moves) slot.pp = movesById.get(slot.move)?.pp ?? 5
     return { mon, species, key: `${tag}-${String(i)}` }
