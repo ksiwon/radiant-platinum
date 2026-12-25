@@ -10,7 +10,8 @@
 // **바깥 건물의 뒷벽**도 같은 길로 메운다 (감사 2026-12-25 V6). BDSP는 고정 부감이라 봉신마을 사당과 집의 뒷벽을 무늬 없는 어두운
 // 한 색으로 칠해 두었다. 1인칭으로 뒤에 서면 그늘까지 겹쳐 검은 구멍으로 보인다. 같은 그림 안의 나무 판자를 그 칸에 옮긴다.
 // 값의 근거: `area005.glb`에서 북쪽을 보는 뒷벽 삼각형의 UV — 사당(z 527.46) u 0.760~0.883 · v 0.203~0.358, 집(z 513.31)
-// u 0.289~0.384 · v 0.272~0.321에 512를 곱하고 밉맵이 번질 두 텍셀을 둘렀다. 두 칸 다 그 벽만 쓰는 조각이다
+// u 0.289~0.384 · v 0.272~0.321에 512를 곱하고 밉맵이 번질 두 텍셀을 둘렀다. 두 칸 다 그 벽만 쓰는 조각이다.
+// 옮기는 판자는 밝은 것(밝기 140쯤)을 고른다 — 뒷벽은 북쪽이라 늘 그늘이고, 중간 회색(90)을 옮겼더니 여전히 검은 면으로 보였다
 import { CanvasTexture, Mesh, type Material, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
 
 interface Stain {
@@ -18,16 +19,25 @@ interface Stain {
   material: RegExp
   /** 지울 상자 — 텍셀 [x, y, 폭, 높이] */
   rect: readonly [number, number, number, number]
-  /** 그 상자를 덮을 깨끗한 그림의 왼쪽 위 — 텍셀 [x, y] */
-  from: readonly [number, number]
+  /** 그 상자를 덮을 깨끗한 그림 — 텍셀 [x, y] 또는 [x, y, 폭, 높이]. 크기를 주면 상자에 맞춰 늘인다 */
+  from: readonly [number, number, number?, number?]
 }
+
+/**
+ * 여러 마을이 같이 쓰는 통나무집 — `area002` · `003` · `005`에 같은 그림으로 들어 있다. 뒷벽(z −2.68) UV가 x 472~508 · y 99~134의
+ * 한 색(65,65,65)이다
+ */
+const LOG_HOUSE: Stain = { material: /_C_001_House_01$/, rect: [470, 97, 40, 39], from: [368, 345, 72, 72] }
 
 /** 방 · 지역 이름 → 얼룩 */
 const ROOM_STAINS: Readonly<Record<string, readonly Stain[]>> = {
   t01r0202: [{ material: /Wall_01_2F/, rect: [313, 63, 41, 78], from: [276, 63] }],
+  area002: [LOG_HOUSE],
+  area003: [LOG_HOUSE],
   area005: [
-    { material: /_shrine_01$/, rect: [387, 102, 67, 84], from: [18, 183] },
-    { material: /T_011_House_02$/, rect: [146, 137, 53, 30], from: [30, 234] },
+    LOG_HOUSE,
+    { material: /_shrine_01$/, rect: [387, 102, 67, 84], from: [130, 19, 67, 56] },
+    { material: /T_011_House_02$/, rect: [146, 137, 53, 30], from: [438, 262, 53, 60] },
   ],
 }
 
@@ -51,7 +61,7 @@ export function repaintStains(root: Object3D, room: string): number {
         if (!g) continue
         g.drawImage(image, 0, 0)
         const [x, y, w, h] = s.rect
-        g.drawImage(canvas, s.from[0], s.from[1], w, h, x, y, w, h)
+        g.drawImage(canvas, s.from[0], s.from[1], s.from[2] ?? w, s.from[3] ?? h, x, y, w, h)
         const painted = new CanvasTexture(canvas)
         painted.flipY = map.flipY
         painted.colorSpace = map.colorSpace
