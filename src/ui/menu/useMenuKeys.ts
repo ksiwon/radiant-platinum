@@ -78,8 +78,8 @@ const CODES: Record<string, keyof MenuKeys> = {
 // 원작의 `Y`에서 `F`로 옮겨 앉았다
 for (const code of BINDINGS.register) CODES[code] = 'register'
 
-// 여는 키 중 B 자리(X·Esc)는 이미 `cancel`이다 — 남는 것은 `C` 하나다. 덮어쓰면
-// 다른 화면에서 X·Esc가 물러나기를 잃는다
+// 여는 키 중 Esc는 이미 `cancel`이다 — 남는 것은 `C` 하나다. 덮어쓰면
+// 다른 화면에서 Esc가 물러나기를 잃는다
 for (const code of BINDINGS.menu) if (!(code in CODES)) CODES[code] = 'menu'
 
 /**

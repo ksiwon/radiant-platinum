@@ -1755,9 +1755,9 @@ await ((haveRom && haveBdsp) ? run : () => {})(
     })
     let rows = []
     for (let i = 0; i < 30 && rows.length === 0; i++) {
-      await page.keyboard.down('KeyX')
+      await page.keyboard.down('KeyC')
       await page.waitForTimeout(70)
-      await page.keyboard.up('KeyX')
+      await page.keyboard.up('KeyC')
       await page.waitForTimeout(1_000)
       rows = await menuRows()
     }

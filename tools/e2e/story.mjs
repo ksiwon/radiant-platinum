@@ -766,9 +766,9 @@ async function canWalk() {
   return { moved: false, from: before, to: before, stuck: await whyStuck() }
 }
 
-/** X로 시작 메뉴가 열리고 X로 닫히는가 */
+/** C로 시작 메뉴가 열리고 X로 닫히는가 */
 async function menuOpensAndCloses() {
-  await tap(page, 'KeyX', 90)
+  await tap(page, 'KeyC', 90)
   const open = (await marks(page)).menu
   if (open === null) return { ok: false, why: '안 열렸다' }
   await tap(page, 'KeyX', 90)

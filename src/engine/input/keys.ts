@@ -54,10 +54,12 @@ export const BINDINGS = {
   /**
    * 필드에서 시작 메뉴를 여는 키 (`ui/menu/MenuLayer`).
    *
-   * 원작 DS에는 없는 자리다 — 거기서는 아래 화면을 눌러 연다. `C`가 임자고,
-   * B(=X)로도 열리는 것은 그 화면이 없는 우리 사정이다. Esc는 덤이다
+   * 원작 DS의 X 자리다. `C`가 임자고 Esc는 덤이다.
+   *
+   * ⚠️ **취소(`KeyX`)를 여기 넣지 않는다.** 한때 X로도 열렸는데, 대사를 X로 넘기다 마지막 줄 뒤에 한 번 더 누르면
+   * 메뉴가 열렸다. 원작도 B는 필드에서 아무것도 안 연다 (`field_control.c`의 메뉴는 `PAD_BUTTON_X`)
    */
-  menu: ['KeyC', 'KeyX', 'Escape'],
+  menu: ['KeyC', 'Escape'],
   /**
    * 가방에서 등록해 둔 도구를 그 자리에서 쓴다 (PARITY §4.4).
    *
