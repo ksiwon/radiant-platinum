@@ -29,8 +29,28 @@ export const wrap = style({
   zIndex: 10,
   overflow: 'hidden',
   userSelect: 'none',
-  background: vars.scrim.deep,
+  background: vars.scrim.black,
 })
+
+/**
+ * 그림이 설 자리 — 고지 창과 고를 것 창 **사이**. 크기를 재는 칸(`container-type: size`)이라 `sky`가 여기서 높이를 얻는다.
+ *
+ * ⚠️ 한때 그림이 화면 전체를 `cover`로 덮었다. 1280×720 · 1024×576에서 고를 것 창이 로고 아래를, 고지 창이 기라티나의
+ * 뿔을 가렸다. 두 창의 높이는 글과 배지에 따라 달라지므로 숫자로 빼지 않고 남은 칸을 잰다
+ */
+export const stage = style({
+  position: 'relative',
+  zIndex: -2,
+  flex: '1 1 auto',
+  minHeight: 0,
+  width: '100%',
+  containerType: 'size',
+})
+
+/** 그림(1672×941)에서 기라티나의 뿔 끝과 로고의 아래 끝 — 높이에 대한 비 */
+const ART_TOP = 0.05
+const ART_BOTTOM = 0.915
+const ART_H = `(100cqh / ${String(ART_BOTTOM - ART_TOP)})`
 
 /**
  * 하늘 — 타이틀 그림.
@@ -45,12 +65,18 @@ export const wrap = style({
  */
 export const sky = style({
   position: 'absolute',
-  inset: 0,
-  zIndex: -2,
+  left: '50%',
+  top: `calc(${ART_H} * ${String(-ART_TOP)})`,
+  height: `calc(${ART_H})`,
+  aspectRatio: '1672 / 941',
+  transform: 'translateX(-50%)',
   backgroundColor: vars.scrim.deep,
-  backgroundPosition: 'center',
   backgroundRepeat: 'no-repeat',
-  backgroundSize: 'cover',
+  backgroundSize: '100% 100%',
+  // 화면보다 작게 설 때 네 가장자리가 칼로 자른 듯 서지 않게 옅어진다
+  maskImage: 'linear-gradient(90deg, transparent, black 10%, black 90%, transparent),'
+    + ' linear-gradient(180deg, transparent, black 5%, black 92%, transparent)',
+  maskComposite: 'intersect',
   // ⚠️ **그림 위에 빛을 덧그리지 않는다.** 그림이 이미 그 빛을 그려 놓았다 (DESIGN.md §0)
   backgroundImage: "url('/assets/radiant-platinum-intro.webp')",
 })
@@ -64,10 +90,17 @@ export const ground = style({
   pointerEvents: 'none',
 })
 
+/** 고지 창 · 그림 · 고를 것 창이 위에서 아래로 선다 */
 export const head = style({
   position: 'absolute',
   inset: 0,
   zIndex: 1,
+  boxSizing: 'border-box',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: GAP.small,
+  padding: `${String(GAP.base)}px 0 ${String(GAP.wide)}px`,
   pointerEvents: 'none',
 })
 
@@ -100,13 +133,12 @@ export const crest = style({
  */
 export const disclaimer = style({
   ...WINDOW_SMALL,
-  position: 'absolute',
-  left: '50%',
-  top: GAP.base,
-  transform: 'translateX(-50%)',
+  position: 'relative',
+  flex: '0 0 auto',
   width: `min(${String(DOCK_W)}px, calc(100vw - ${String(GAP.loose * 2)}px))`,
   margin: 0,
   padding: `${String(GAP.small - 1)}px ${String(GAP.wide)}px`,
+  wordBreak: 'keep-all',
   boxSizing: 'border-box',
   fontFamily: vars.font.ui,
   fontSize: TEXT.tiny,
@@ -118,10 +150,8 @@ export const disclaimer = style({
 /** 고를 것 창 — 줄 1과 줄 2를 품는다 */
 export const dock = style({
   ...WINDOW,
-  position: 'absolute',
-  left: '50%',
-  bottom: GAP.wide,
-  transform: 'translateX(-50%)',
+  position: 'relative',
+  flex: '0 0 auto',
   width: `min(${String(DOCK_W)}px, calc(100vw - ${String(GAP.loose * 2)}px))`,
   boxSizing: 'border-box',
   display: 'flex',
@@ -274,6 +304,7 @@ export const pair = style({
   display: 'inline-flex',
   alignItems: 'center',
   gap: GAP.small - 2,
+  whiteSpace: 'nowrap',
 })
 
 globalStyle(`${summary} dt`, { color: vars.ink.dim, fontSize: TEXT.tiny })
@@ -285,6 +316,19 @@ globalStyle(`${summary} dd`, {
   fontWeight: 700,
   color: vars.ink.strong,
   fontVariantNumeric: 'tabular-nums',
+})
+
+/**
+ * 배지 쌍의 이름표 — 그림 여덟 칸이 무엇인지 스스로 말하므로 화면에서는 걷고 읽어 주기에만 남긴다.
+ * 한때 이 글이 줄을 넘겨 고를 것 창이 두 줄로 커졌고, 800×600에서는 네 글자 폭으로 눌려 세로로 쌓였다
+ */
+export const hiddenLabel = style({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
 })
 
 /** 성별 색 — 원작 요약이 이름 · 시간 · 배지를 성별로 칠한다. 창 위라 대비가 선다 */

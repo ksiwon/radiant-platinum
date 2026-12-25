@@ -805,10 +805,8 @@ function TitleMenu() {
 
   return (
     <div className={css.wrap}>
-      <div className={css.sky} />
-      <div className={css.ground} />
-
       <div className={css.head}>
+        <div className={css.ground} />
         {/*
           제목은 배경 그림(`assets/radiant-platinum-intro.png`)이 들고 있다.
           여기 있는 것은 **읽히기 위한** 제목이다 — `crest`가 화면에서만
@@ -837,9 +835,11 @@ function TitleMenu() {
           비공식·비제휴 팬 프로젝트입니다. 관련 상표와 저작물은 각 권리자의 것이며,
           직접 가진 게임 파일을 쓰는 무료·비영리 방식이어도 권리자의 허가를 뜻하지는 않습니다.
           <br />
-          적법하게 보유한 게임 데이터만 고르세요 — 서버는 원본도 변환 결과도
+          적법하게 보유한 게임 데이터만 고르세요. 서버는 원본도 변환 결과도
           받거나 저장하지 않습니다.
         </p>
+
+        <div className={css.stage}><div className={css.sky} /></div>
 
         <div className={confirmAnchor !== null ? `${css.dock} ${css.dimmed}` : css.dock}>
           <div className={css.row1}>
@@ -942,9 +942,9 @@ function TitleMenu() {
                   </div>
                 )}
                 <div className={css.pair}>
-                  <dt>{at(MAIN_MENU.badges, '가지고 있는 배지')}</dt>
+                  <dt className={css.hiddenLabel}>{at(MAIN_MENU.badges, '가지고 있는 배지')}</dt>
                   <dd>
-                    <BadgeRail badges={report.badges} size={40} />
+                    <BadgeRail badges={report.badges} size={26} />
                     {countBadges(report.badges)}개
                   </dd>
                 </div>
@@ -965,13 +965,13 @@ function TitleMenu() {
                   {unreadable !== null
                     ? '저장된 리포트를 이 버전이 못 읽습니다'
                     : auto !== null
-                      ? '리포트는 없지만 자동 저장이 있습니다 — 「이어하기」로 자동 저장에서 이어합니다'
+                      ? '리포트는 없지만 자동 저장이 있습니다. 「이어하기」로 자동 저장에서 이어합니다'
                     : autoState === 'unreadable'
                       ? '리포트는 없고, 남아 있는 자동 저장은 이 버전이 못 읽습니다'
                     : kept !== null && kept.kind !== 'none'
-                      ? '이어할 리포트가 없습니다 — 「백업에서 되찾기」로 지우기 직전에 남겨 둔 한 벌을 '
+                      ? '이어할 리포트가 없습니다. 「백업에서 되찾기」로 지우기 직전에 남겨 둔 한 벌을 '
                         + '열어 보거나, 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오세요'
-                      : '이어할 리포트가 없습니다 — 「시작」으로 새 모험을 열거나, '
+                      : '이어할 리포트가 없습니다. 「시작」으로 새 모험을 열거나, '
                         + '「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오세요'}
                 </p>
               )
