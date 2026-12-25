@@ -15,8 +15,8 @@ export const wrap = style({
   zIndex: 500,
   display: 'flex',
   flexDirection: 'column',
-  // 원작 인트로는 검은 바탕에서 마박사만 떠오른다
-  background: vars.scrim.over,
+  // 아래쪽 안내 글 뒤만 어둡게 한다. 화면을 통째로 덮으면 무대의 사람까지 3분의 1만큼 어두워진다
+  background: `linear-gradient(180deg, transparent 76%, ${vars.scrim.over} 100%)`,
   color: vars.ink.normal,
   fontFamily: vars.font.ui,
   userSelect: 'none',
