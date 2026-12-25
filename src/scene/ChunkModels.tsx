@@ -62,6 +62,8 @@ import { loadPropAnimSet } from './propAnim'
 import { ALWAYS_ASYNC } from './asyncPipelines'
 import { clothGeometry } from './cloth'
 import { clothMaterial } from './clothMaterial'
+import { roomToneOf, tonedStrip, toneMaterials } from './roomTone'
+import { isStatueProp, loadStatue } from './statueModel'
 import type { PlannedCloth } from './visual/chunkPlan'
 import { clipToBoxes, dsPropsOverBdsp, dsTerrainBoxes, landTouches, spotsInBoxes, type DsBox } from './dsOverBdsp'
 
@@ -1334,6 +1336,8 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
           // 몸통을 얻는 불투명 판(`cards.SOLID_CARDS` — 깃대)도 양면이다. 옆면 · 뒷면이 같은 재질이라 감는 방향을 안 탄다
           const materials = materialsFor(
             mesh, p.sheet, cache, p.cutout.map((c, g) => c || isSolidCard(mesh.materials[g]?.tex)), p.set, lend)
+          const tone = roomToneOf(grid.meta.id)
+          if (tone !== null) toneMaterials(materials.filter((m) => m !== MISSING), tone)
           // 깔 땅이 제 청크에 없으면 이웃에서 빌려 온다. 재질은 이 배열 뒤에 붙는다.
           //
           // ⚠️ **물·턱만 있는 청크도 "없는 것"으로 친다** (`plates.floorSource`).
@@ -1532,12 +1536,15 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
     const spots = [...grid.chunksAround(chunkIndex, radius)]
       .flatMap((c) => grid.meta.buildings[String(c.i)] ?? [])
     const wanted = [...new Set(spots.map((b) => b.model))]
-    void Promise.all(wanted.map((id) =>
+    // 석상이 있는 자리만 입체 석상을 받는다 (`statueModel`)
+    const statues = wanted.some(isStatueProp) ? loadStatue() : Promise.resolve(null)
+    void Promise.all([statues, Promise.all(wanted.map((id) =>
       Promise.all([loadPropMesh(id), loadPropSheet(id)])
         .then(([mesh, sheet]) => ({ id, mesh, sheet }))
-        .catch(() => null)))
-      .then((loaded) => {
+        .catch(() => null)))])
+      .then(([statue, loaded]) => {
         if (!alive) return
+        const tone = roomToneOf(grid.meta.id)
         const byId = new Map(loaded.filter((x) => x !== null).map((x) => [x.id, x]))
         // 나무가 비켜설 자리. 모델을 이미 받았으므로 상자를 여기서 찍는다
         const blockers = new Set<number>()
@@ -1598,15 +1605,28 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
           // ⚠️ 재질 보관함이 **배치마다** 새것이다. 나눠 쓰면 카메라를 막은 집
           // 하나를 흐리게 할 때 같은 모델의 다른 집까지 같이 흐려진다 (`PropFade`)
           const own = new Map<string, Material>()
+          const key = `${String(b.model)}/${String(i)}/${String(b.x)}/${String(b.y)}/${String(b.z)}`
+          // 그림판 석상 대신 입체 석상 — 재질은 배치마다 사본이다(`PropFade`). 그림은 나눠 쓴다
+          if (statue !== null && isStatueProp(b.model)) {
+            const material = statue.material.clone()
+            material.userData[ALWAYS_ASYNC] = true
+            return [{
+              key, index: b.model, x: b.x, y: b.y, z: b.z, rot: b.rot, scale: b.scale,
+              mesh: got.mesh, sheet: got.sheet, fill: null, geometry: statue.geometry, materials: [material],
+            }]
+          }
           const materials = materialsFor(
             // 소품은 **전부** 양면으로 그린다. 간판·그림자처럼 한 장짜리가
             // 98개나 되고, 그것들은 단면으로 두면 뒤에서 사라진다
             got.mesh, got.sheet, own, got.mesh.materials.map(() => true), undefined, undefined, 'prop')
+          if (tone !== null) toneMaterials(materials.filter((m) => m !== MISSING), tone)
           const back = cachedBack(got.mesh, got.sheet, got.id)
           // 띠 재질은 소품 재질 배열 **뒤에** 붙는다 (`shell.stripGroup`). 배치마다
           // 새로 만들되 그림은 모델이 갖고 있는 것을 나눠 쓴다
           if (back.strip && back.spec) {
-            const strip = makeMaterial(back.spec, back.strip, true)
+            const strip = tone === null
+              ? makeMaterial(back.spec, back.strip, true)
+              : ownMap(makeMaterial(back.spec, tonedStrip(back.strip, tone), true))
             propPriority(strip, materials.length)
             materials.push(strip)
           }
@@ -1618,7 +1638,7 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
             // ⚠️ **y를 빼면 안 된다.** 깨어진 세계는 열 층이 같은 x·z 위에 세로로
             // 쌓여 있어서, 높이가 없으면 다른 층의 같은 소품이 같은 열쇠가 된다 —
             // React가 「중복 key」로 울고 한쪽이 안 그려진다
-            key: `${String(b.model)}/${String(i)}/${String(b.x)}/${String(b.y)}/${String(b.z)}`,
+            key,
             index: b.model,
             x: b.x, y: b.y, z: b.z,
             rot: b.rot, scale: b.scale,
@@ -1821,7 +1841,7 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
             3인칭에서 카메라와 플레이어 사이에 든 건물은 흐려진다. 나무는 이미
             비켜 주는데 집은 안 비켜서 화면의 절반이 지붕이 됐다 (`PropFade`)
           */}
-          <PropFade geometry={p.geometry} materials={p.materials}>
+          <PropFade geometry={p.geometry} materials={p.materials} whole={isStatueProp(p.index)}>
             {/*
               몸통 + 빠진 면. 원작 소품은 면이 통째로 없다 — 배치 501개 기준
               −Z가 64% · −X가 40% · +Y가 31% · +X가 22%다. 그쪽으로 돌아가면

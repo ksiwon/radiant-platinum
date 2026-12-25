@@ -95,6 +95,11 @@ interface Props {
    * 지워졌다 (`ChunkModels`의 `Prop.fade`)
    */
   materials: readonly Material[]
+  /**
+   * 반만 비치지 않는다 — 절반 넘게 가리면 지우고 아니면 그대로 둔다. 속이 겹쳐 비치는 입체(`statueModel`)에 쓴다: 길 옆의 석상이
+   * 60%로 멈춰 서서 뿔과 눈이 몸을 뚫고 보였다
+   */
+  whole?: boolean
   children: React.ReactNode
 }
 
@@ -155,7 +160,7 @@ export function castShadowFor(o: Object3D, solid: boolean, saved: WeakMap<Object
   saved.delete(o)
 }
 
-export function PropFade({ geometry, materials, children }: Props) {
+export function PropFade({ geometry, materials, whole = false, children }: Props) {
   const group = useRef<Group>(null)
   const camera = useThree((s) => s.camera)
   // 로컬 상자는 지오메트리가 정한다. 자리·회전·크기는 부모 그룹이 갖고 있어서
@@ -204,6 +209,7 @@ export function PropFade({ geometry, materials, children }: Props) {
       const p = cameraSubject(subject)
       aim.set(p.x, p.y + AIM_HEIGHT, p.z)
       want = blockedBy(world, camera.position, aim)
+      if (whole) want = want < 0.5 ? 0 : 1
     }
 
     const next = at.current + (want - at.current) * EASE
