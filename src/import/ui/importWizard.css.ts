@@ -86,48 +86,13 @@ export const crestNote = style({
   color: vars.ink.dim,
 })
 
-/**
- * 준비물 둘.
- *
- * ⚠️ **맨 앞에 둔다.** 이 화면에서 사람이 제일 먼저 알아야 하는 것은 단계
- * 목록이 아니라 **무엇을 미리 갖고 와야 하는가**다. 그것이 없으면 아래를
- * 아무리 읽어도 할 수 있는 것이 없다
- */
-export const lead = style({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: GAP.small,
-})
-
-export const leadHead = style({
-  fontSize: TEXT.base,
-  fontWeight: 700,
-  color: vars.ink.strong,
-})
-
-export const needs = style({
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: GAP.tight + 2,
-  fontSize: TEXT.small,
-  lineHeight: 1.7,
-})
-
-/** 준비됐는가. 초록이면 그 하나는 끝난 것이다 */
-export const needMark = style({
-  marginRight: GAP.small,
-  fontSize: TEXT.tiny,
-})
-
 /** 준비물 표시 원 — 속이 빈 원(아직) → 속이 찬 `state.good` 원(됨) */
 export const needDot = style({
   display: 'inline-block',
   width: 10,
   height: 10,
-  marginRight: GAP.small,
+  flex: '0 0 auto',
+  alignSelf: 'center',
   boxSizing: 'border-box',
   borderRadius: RADIUS.round,
   border: `${String(EDGE.bar)}px solid ${vars.ink.dim}`,
@@ -197,6 +162,18 @@ export const factsScroll = style([scrollList, {
   paddingRight: GAP.base + 6,
   '@media': { [PHONE]: { overflowY: 'visible', maskImage: 'none', paddingRight: 0 } },
 }])
+
+/** 사실 넷 — 한 줄에 하나씩 */
+export const factList = style({
+  margin: `0 0 ${String(GAP.base)}px`,
+  padding: 0,
+  listStyle: 'none',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: GAP.base,
+  fontSize: TEXT.small,
+  lineHeight: 1.7,
+})
 
 /** `ScrollPane`의 바깥 — 칸 자리를 잡고 손잡이 홈(오른쪽 6px)을 그 안에 세운다 */
 export const scrollPane = style({
@@ -272,6 +249,9 @@ export const step = style({
   flexDirection: 'column',
   gap: GAP.small + 2,
 })
+
+/** 위에 이미 선이 있는 자리의 단계 — 선을 두 겹 긋지 않는다 */
+export const stepFirst = style({ paddingTop: 0, borderTop: 'none' })
 
 export const stepHead = style({
   display: 'flex',

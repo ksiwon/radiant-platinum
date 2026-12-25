@@ -173,7 +173,7 @@ function stores(): InstallStores {
 function reasonText(reason: string): string {
   switch (reason) {
     case 'outdated':
-      return '설치본은 그대로 있습니다. 바뀌었거나 새로 생긴 것만 만들면 됩니다 — 나머지는 건너뜁니다.'
+      return '설치본은 그대로 있습니다. 바뀌거나 새로 생긴 것만 만들고 나머지는 건너뜁니다.'
     case 'partial': return '지난 설치가 끝나지 않았습니다. 끝난 그룹은 그대로 두고 이어서 합니다.'
     case 'invalid': return '설치 기록을 읽지 못했습니다. 다시 만듭니다.'
     case 'unsupported': return '이 브라우저에서는 설치본을 둘 곳이 없습니다.'
@@ -442,7 +442,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         // 파일이 옮겨졌거나 지워졌다. 기억이 낡은 것이므로 지우고 다시 고르게 한다
         await forgetSources()
         setRemembered({ rom: null, bdsp: null })
-        say('지난번 Platinum 파일이 그 자리에 없습니다 — 다시 골라 주세요')
+        say('지난번 Platinum 파일이 그 자리에 없습니다. 다시 골라 주세요')
       }
     })
   }
@@ -490,7 +490,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     setWipeArmed(false)
     const signal = { aborted: false }
     abort.current = signal
-    say('설치를 시작합니다 — 탭을 닫거나 취소해도 끝난 그룹은 남고, 다시 열면 이어서 합니다')
+    say('설치를 시작합니다. 탭을 닫거나 취소해도 다음에 이어서 합니다')
 
     // ⚠️ **설치 전에 보호를 청한다** (`navigator.storage.persist`). 이 버튼 클릭이
     // 그 제스처다 — 나중에 부르면 브라우저가 그냥 거절한다. 거절을 실패로 다루지
@@ -500,8 +500,8 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       setStorage(got)
       say(got.persisted
         ? '브라우저가 설치본을 지우지 않도록 보호를 켰습니다. 사이트 데이터를 지우기 전에는 설치본이 남습니다'
-        : '주의 — 브라우저가 설치본 보호를 켜 주지 않았습니다. 공간이 모자라면 브라우저가 설치본을 '
-          + '되찾아 갈 수 있습니다 — 리포트는 .rpsave 파일로 따로 내보내 두세요')
+        : '브라우저가 설치본 보호를 켜 주지 않았습니다. 공간이 모자라면 브라우저가 설치본을 지울 수 있으니 '
+          + '리포트는 .rpsave 파일로 따로 내보내 두세요')
     })
 
     // Worker가 만들고 메인이 커밋한다 (`worker/client.ts` 머리말)
@@ -551,7 +551,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             if (e.total > 0) setProgress({ stage: 'verifying', value: e.done / e.total })
             return
           case 'groupFailed':
-            say(`못 만든 것: ${groupLabel(e.name)} — 건너뛰고 계속합니다`)
+            say(`못 만든 것: ${groupLabel(e.name)} (건너뛰고 계속합니다)`)
             note(`${e.name} 실패 — ${e.why}`)
             return
           case 'done':
@@ -573,7 +573,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
           onReady?.()
           return
         }
-        say('일부만 설치되었습니다 — 다시 누르면 남은 것부터 합니다')
+        say('일부만 설치되었습니다. 다시 누르면 남은 것부터 합니다')
       })
       .catch((e: unknown) => {
         // 취소는 오류가 아니다 (IMPORT.md §3)
@@ -608,11 +608,11 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         // 지웠으니 이제 전체가 필요하다 — 이어하기로 줄여 잰 값을 버린다
         const room = await measure()
         if (platinum?.ok && bdsp?.ok && supported && room.enough) {
-          say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다) — 처음부터 다시 만듭니다')
+          say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다). 처음부터 다시 만듭니다')
           install(NEEDED_BYTES)
           return
         }
-        say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다) — 준비물을 고른 뒤 「설치 시작」을 누르세요')
+        say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다). 파일과 폴더를 고른 뒤 「설치 시작」을 누르세요')
       })
       .catch((e: unknown) => {
         const got = explainInstallError(e)
@@ -703,21 +703,68 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
 
   /** 안 되는 것만, 할 일과 함께 (IMPORT.md §3 「지원 환경을 설명한다」) */
   const envProblems = [
-    caps.secure ? null : '안전한 연결이 아닙니다 — https 주소로 열어 주세요.',
+    caps.secure ? null : '안전한 연결이 아닙니다. https 주소로 열어 주세요.',
     caps.opfs && !unsupportedHere ? null
       : '이 브라우저는 설치본을 둘 저장 공간을 주지 않습니다. 시크릿 창이 아닌 Chrome·Edge 최신판에서 열어 주세요.',
-    caps.worker ? null : '백그라운드에서 변환할 수 없습니다 — Chrome·Edge 최신판에서 열어 주세요.',
+    caps.worker ? null : '백그라운드에서 변환할 수 없습니다. Chrome·Edge 최신판에서 열어 주세요.',
   ].filter((s): s is string => s !== null)
 
   const gpuWarning = gpu === 'none'
-    ? '이 브라우저에서는 3D 그래픽을 열 수 없습니다 — 설치는 되지만 게임 화면이 뜨지 않습니다. '
+    ? '이 브라우저에서는 3D 그래픽을 열 수 없습니다. 설치는 되지만 게임 화면이 뜨지 않습니다. '
       + '설치 전에 브라우저 설정에서 하드웨어 가속을 켜고, 그래픽 드라이버를 최신으로 맞춰 주세요.'
     : gpu === 'software'
-      ? '그래픽 카드 대신 소프트웨어로 그리고 있어 게임이 매우 느립니다 — '
+      ? '그래픽 카드 대신 소프트웨어로 그리고 있어 게임이 매우 느립니다. '
         + '설치 전에 브라우저 설정에서 하드웨어 가속을 켜 주세요.'
       : null
 
   const pct = (v: number): string => `${String(Math.round(Math.max(0, Math.min(1, v)) * 100))}%`
+
+  /** 사람이 뭔가를 해야 하는가 — 그러면 환경이 파일 고르기보다 위에 선다 */
+  const envTrouble = !supported || envProblems.length > 0 || gpuWarning !== null || touchOnly
+
+  /**
+   * 환경 확인.
+   *
+   * ⚠️ **다 되면 한 줄이다.** 「보안 컨텍스트 · OPFS · Worker」 체크리스트는 사람이 할 일이 없는 정보다 — 안 되는 것만, 무엇을
+   * 하면 되는지와 함께 적는다. 다 될 때는 저장 공간 뒤로 내려간다
+   */
+  const environment = (
+    <section className={css.step}>
+      <div className={css.stepHead}>
+        환경 확인
+        <span className={supported ? css.ok : css.bad}>
+          {supported ? '이 브라우저에서 설치할 수 있습니다' : '이 브라우저에서는 설치할 수 없습니다'}
+        </span>
+      </div>
+      {envProblems.length > 0 && (
+        <ul className={`${css.list} ${css.bad}`}>
+          {envProblems.map((p) => <li key={p}>{p}</li>)}
+        </ul>
+      )}
+      {/* 고장이 아니라 다른 길이다 — 빨갛게 칠하지 않는다 (IMPORT.md §3) */}
+      {!caps.directoryPicker && (
+        <div className={css.stepNote}>
+          {'이 브라우저에서는 이어서 설치할 때 폴더를 한 번 더 골라야 합니다.'}
+        </div>
+      )}
+      {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
+      {touchOnly && (
+        <div className={`${css.body} ${css.bad}`}>
+          {'이 게임은 키보드로 조작합니다. 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
+            + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
+        </div>
+      )}
+      {import.meta.env.DEV && (
+        <div className={css.groups}>
+          <Line label="보안 컨텍스트 (HTTPS·localhost)" ok={caps.secure} />
+          <Line label="OPFS" ok={caps.opfs && !unsupportedHere} />
+          <Line label="Worker" ok={caps.worker} />
+          <Line label="폴더 선택 API" ok={caps.directoryPicker} note={caps.directoryPicker ? '' : 'webkitdirectory 폴백'} />
+          <Line label="3D" ok={gpu === 'webgpu' || gpu === 'webgl2'} note={gpu ?? (from === 'boot' ? '재는 중' : '안 잼')} />
+        </div>
+      )}
+    </section>
+  )
 
   return (
     <div className={css.wrap}>
@@ -725,8 +772,10 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       <div className={css.sky} />
       {/*
         ⚠️ **한 화면에 든다.** 창 한 장 안에서 왼쪽은 「이 기기 안에서만」의 사실 넷, 오른쪽은 준비물과 설치다 — 고르는 곳과
-        누르는 곳(「설치 시작」)이 한 구획이다. 모자란 높이는 오른쪽 구획만 스크롤한다. 문장 · 단추 이름은 한 글자도 안 바꾸고
-        자리만 옮긴다 (`DECISIONS.md` 앱 화면)
+        누르는 곳(「설치 시작」)이 한 구획이다. 모자란 높이는 오른쪽 구획만 스크롤한다.
+
+        ⚠️ **할 일이 설명보다 먼저다.** 한때 준비물 소개 · 환경 확인이 위에 서서 정작 파일을 고르는 단추 둘이 스크롤 아래에
+        있었다(1280×720). 지금은 제목 바로 아래가 ① ② 단추고, 환경은 **안 될 때만** 위로 올라온다
       */}
       <div className={css.sheet}>
         <header className={css.crest}>
@@ -739,64 +788,27 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
           <ScrollPane pane={css.facts} inner={css.factsScroll}>
             {/* ⚠️ **이 네 사실은 접지 않는다** (IMPORT.md §4 표) — 서버로 안 보낸다,
                 다시 안 고른다, 사이트 데이터를 지우면 사라진다, 브라우저·기기·주소마다 따로다 */}
-            <div className={css.body}>
-              {'고른 파일은 이 기기 안에서만 읽습니다. 바이트도, 파일 이름도, 폴더 목록도, '}
-              {'판정 결과도 서버로 보내지 않습니다. 변환은 전부 브라우저 안에서 일어납니다.\n'}
-              {'설치가 끝나면 다음부터는 파일을 다시 고르지 않습니다 — 이 브라우저의 '}
-              {'저장 공간에서 바로 엽니다. 게임이 도는 동안 원본은 한 번도 안 읽습니다.\n'}
-              {'다만 나중에 일부를 다시 변환해야 할 때 또 고르라고 묻지 않으려고, '}
-              {'지난번에 고른 파일·폴더를 이 브라우저 안에만 기억합니다. 바이트도 '}
-              {'경로 문자열도 서버로 가지 않고, 읽기 권한은 그때 한 번 더 물어봅니다 — '}
-              {'아래 「고른 파일·폴더 기억 지우기」로 지울 수 있고 「전부 지우기」에도 함께 지워집니다.\n'}
-              {'주의 — 설치본은 이 브라우저 · 이 기기 · 이 주소에만 있습니다. 다른 브라우저나 '}
-              {'다른 기기에서는 다시 설치해야 하고, 주소가 바뀌어도 이어받지 못합니다.\n'}
-              {'사이트 데이터를 지우면 설치된 에셋도 함께 사라집니다. 리포트는 '}
-              {'.rpsave 파일로 따로 내보내 둘 수 있습니다 (타이틀 화면) — 에셋을 다시 '}
-              {'설치한 뒤 그 파일로 진행 상태를 되돌립니다.'}
-            </div>
+            <ul className={css.factList}>
+              <li>{'고른 파일과 파일 이름은 서버로 보내지 않습니다. 변환도 이 브라우저 안에서 합니다.'}</li>
+              <li>{'설치가 끝나면 다음부터는 파일을 다시 고르지 않아도 됩니다.'}</li>
+              <li>{'설치본은 이 브라우저에만 있습니다. 다른 브라우저나 기기, 다른 주소에서는 다시 설치해야 합니다.'}</li>
+              <li>{'사이트 데이터를 지우면 설치본과 리포트가 함께 사라집니다. 리포트는 타이틀에서 파일로 받아 둘 수 있습니다.'}</li>
+            </ul>
+            <Fold label="고른 파일을 기억하는 방식">
+              {'다시 변환할 때 또 묻지 않도록, 지난번에 고른 파일과 폴더를 이 브라우저가 기억합니다. '}
+              {'다시 읽을 때는 권한을 한 번 더 묻습니다. '}
+              {'「고른 파일·폴더 기억 지우기」나 「전부 지우기」로 지울 수 있습니다.'}
+            </Fold>
 
           </ScrollPane>
 
           <div className={css.main}>
             <ScrollPane pane={css.scroll} inner={css.scrollInner}>
               <h2 className={css.title}>에셋 설치</h2>
-
-
-              {/* ⚠️ **준비물을 맨 앞에 둔다.** 여기서 사람이 제일 먼저 알아야 하는 것은
-                  단계 목록이 아니라 무엇을 미리 갖고 와야 하는가다. 그것이 없으면
-                  아래를 아무리 읽어도 할 수 있는 것이 없다 */}
-              <div className={css.lead}>
-                <div className={css.leadHead}>시작하려면 준비물 둘이 먼저 필요합니다</div>
-                <ul className={css.needs}>
-                  <li>
-                    {/* 속이 빈 원(아직) → 속이 찬 원(됨). 글자 ✓ ○ 대신 그림이다 */}
-                    <span
-                      className={`${css.needDot} ${platinum?.ok ? css.needDotOn : ''}`}
-                      role="img"
-                      aria-label={platinum?.ok ? '준비됨' : '아직 없음'}
-                    />
-                    <b>Platinum .nds 파일</b>
-                    {' — 본인이 적법하게 보유한 것. 영어 · 한국어 · 일본어판을 받습니다'}
-                  </li>
-                  <li>
-                    {/* 속이 빈 원(아직) → 속이 찬 원(됨). 글자 ✓ ○ 대신 그림이다 */}
-                    <span
-                      className={`${css.needDot} ${bdsp?.ok ? css.needDotOn : ''}`}
-                      role="img"
-                      aria-label={bdsp?.ok ? '준비됨' : '아직 없음'}
-                    />
-                    <b>AssetAssistant 폴더</b>
-                    {' — BDSP에서 이미 추출해 둔 것 '}
-                    <AssetAssistantHelp />
-                  </li>
-                </ul>
-                <div className={css.body}>
-                  {'아래에서 두 가지를 고르면 브라우저가 그 자리에서 변환해 설치합니다. '}
-                  {/* 부팅에서 떴으면 끝난 순간 게임으로 넘어가고, 타이틀에서 열었으면 그리로 돌아간다 */}
-                  {from === 'boot'
-                    ? '설치가 끝나면 이 화면이 스스로 게임으로 넘어가고, 다음부터는 파일을 다시 묻지 않습니다.'
-                    : '다 고치면 타이틀로 돌아갑니다. 다음부터는 파일을 다시 묻지 않습니다.'}
-                </div>
+              <div className={css.body}>
+                {'게임 파일 하나와 폴더 하나를 고르면 이 브라우저가 변환해서 설치합니다. '}
+                {/* 부팅에서 떴으면 끝난 순간 게임으로 넘어가고, 타이틀에서 열었으면 그리로 돌아간다 */}
+                {from === 'boot' ? '끝나면 바로 게임이 열립니다.' : '끝나면 타이틀로 돌아갑니다.'}
               </div>
 
               {/* ⚠️ **이유를 적는다.** 설치본이 아예 없는 것과, 산출물 판이 올라 그
@@ -813,64 +825,28 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               {/* ⚠️ **여기 적힌 것이 사실이어야 한다.** 한때 "설치를 끝내도 아직 게임은
                   시작할 수 없습니다"가 박혀 있었는데, 그 말이 참이 아니게 된 뒤에도
                   남아 있었다. 그래서 숫자는 전부 표에서 세어 온다.
-                  모자란 것이 있으면 누구에게나 보이고, 다 됐을 때의 진행 보고는 개발판에서만.
+                  모자란 것이 있으면 누구에게나 보이고, 다 됐으면 아무 말도 안 한다.
                   공개판에서 감추지 않는다 — 감추면 설치가 끝났는데 왜 게임이 안 열리는지 알 길이 없다
                   (사용자 결정 2026-10-02: 남기고 사람 말로만 다듬는다) */}
-              {(import.meta.env.DEV || stillMissing.length > 0) && (
+              {stillMissing.length > 0 && (
                 <div className={css.banner}>
-                  {stillMissing.length > 0
-                    ? `이 버전은 게임에 필요한 것 ${String(stillMissing.length)}가지를 아직 만들 수 없어서, `
-                      + `설치를 마쳐도 게임을 시작할 수 없습니다 — ${groupLabels(stillMissing)}\n`
-                    : `변환 ${String(ready.length)}개가 전부 옮겨졌습니다.\n`}
-                  {import.meta.env.DEV && '여기서 실제로 도는 것은 입력 검증 · 폴더 판정 · 저장 공간 · '
-                    + 'Worker 변환 · OPFS 설치와 재개 · 파일별 무결성 검증입니다.'}
+                  {`이 버전은 게임에 필요한 것 ${String(stillMissing.length)}가지를 아직 만들 수 없습니다. `
+                    + `설치를 마쳐도 게임을 시작할 수 없습니다.\n${groupLabels(stillMissing)}`}
                 </div>
               )}
 
-              {/* ── 0. 환경 ─────────────────────────────────────────────── */}
-              {/* ⚠️ **다 되면 한 줄이다.** 「보안 컨텍스트 · OPFS · Worker」 체크리스트는
-                  사람이 할 일이 없는 정보다 — 안 되는 것만, 무엇을 하면 되는지와 함께 적는다 */}
-              <section className={css.step}>
-                <div className={css.stepHead}>
-                  환경 확인
-                  <span className={supported ? css.ok : css.bad}>
-                    {supported ? '이 브라우저에서 설치할 수 있습니다' : '이 브라우저에서는 설치할 수 없습니다'}
-                  </span>
-                </div>
-                {envProblems.length > 0 && (
-                  <ul className={`${css.list} ${css.bad}`}>
-                    {envProblems.map((p) => <li key={p}>{p}</li>)}
-                  </ul>
-                )}
-                {/* 고장이 아니라 다른 길이다 — 빨갛게 칠하지 않는다 (IMPORT.md §3) */}
-                {!caps.directoryPicker && (
-                  <div className={css.stepNote}>
-                    {'이 브라우저는 폴더를 파일 목록으로 고릅니다 — 다시 이어 할 때 폴더를 한 번 더 고릅니다.'}
-                  </div>
-                )}
-                {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
-                {touchOnly && (
-                  <div className={`${css.body} ${css.bad}`}>
-                    {'이 게임은 키보드로 조작합니다 — 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
-                      + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
-                  </div>
-                )}
-                {import.meta.env.DEV && (
-                  <div className={css.groups}>
-                    <Line label="보안 컨텍스트 (HTTPS·localhost)" ok={caps.secure} />
-                    <Line label="OPFS" ok={caps.opfs && !unsupportedHere} />
-                    <Line label="Worker" ok={caps.worker} />
-                    <Line label="폴더 선택 API" ok={caps.directoryPicker} note={caps.directoryPicker ? '' : 'webkitdirectory 폴백'} />
-                    <Line label="3D" ok={gpu === 'webgpu' || gpu === 'webgl2'} note={gpu ?? (from === 'boot' ? '재는 중' : '안 잼')} />
-                  </div>
-                )}
-              </section>
+              {envTrouble && environment}
 
               {/* ── 1. Platinum ─────────────────────────────────────────── */}
               <section className={css.step}>
                 <div className={css.stepHead}>
-                  ① Platinum
-                  <span className={css.stepNote}>이 기기에서 선택 · 전송하지 않음</span>
+                  <span
+                    className={`${css.needDot} ${platinum?.ok ? css.needDotOn : ''}`}
+                    role="img"
+                    aria-label={platinum?.ok ? '준비됨' : '아직 없음'}
+                  />
+                  ① Platinum 파일 (.nds)
+                  <span className={css.stepNote}>직접 가진 것 · 영어, 한국어, 일본어판</span>
                 </div>
                 <div className={css.row}>
                   <button
@@ -878,7 +854,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     disabled={checking || !caps.worker}
                     onClick={pickRom}
                   >
-                    {checking ? '확인하는 중…' : '이 기기에서 Platinum 선택'}
+                    {checking ? '확인하는 중…' : '이 기기에서 파일 고르기'}
                   </button>
                   {remembered.rom && !platinum && (
                     <button className={css.button} disabled={checking || !caps.worker} onClick={reuseRom}>
@@ -913,13 +889,18 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               {/* ── 2. BDSP ─────────────────────────────────────────────── */}
               <section className={css.step}>
                 <div className={css.stepHead}>
-                  ② BDSP 폴더
+                  <span
+                    className={`${css.needDot} ${bdsp?.ok ? css.needDotOn : ''}`}
+                    role="img"
+                    aria-label={bdsp?.ok ? '준비됨' : '아직 없음'}
+                  />
+                  ② AssetAssistant 폴더
                   <AssetAssistantHelp />
-                  <span className={css.stepNote}>이미 추출된 AssetAssistant (또는 그 상위)</span>
+                  <span className={css.stepNote}>BDSP에서 이미 추출한 것 · 위쪽 폴더를 골라도 됩니다</span>
                 </div>
                 <div className={css.row}>
                   <button className={css.button} disabled={scanning || !caps.worker} onClick={pickDirectory}>
-                    {scanning ? '살펴보는 중…' : '이 기기에서 BDSP 폴더 선택'}
+                    {scanning ? '살펴보는 중…' : '이 기기에서 폴더 고르기'}
                   </button>
                   {remembered.bdsp && !bdsp && (
                     <button className={css.button} disabled={scanning || !caps.worker} onClick={reuseBdsp}>
@@ -939,19 +920,17 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     }}
                   />
                 </div>
-                <div className={css.body}>
-                  {`이 폴더에서 만드는 것 — ${groupLabels(REQUIRED_BDSP_GROUPS)}\n`}
-                  {'폴더를 못 고르면 여기서 멈춥니다. 이미 추출된 지원 폴더가 필요합니다.\n'}
-                  {/* ⚠️ 여기가 사람들이 "그럼 그건 어디서 구하나요"를 묻는 자리다.
-                      안내하지 않는다는 것을 그 자리에서 말한다 (COPYRIGHT.md §4) */}
-                  {'파일을 구하는 방법, 콘솔 개조, 키 획득, 복호화, 보호조치 우회는 '}
-                  {'안내하지 않습니다. 원본 게임 파일이나 키를 요구하지도 않습니다.'}
+                {/* ⚠️ 여기가 사람들이 "그럼 그건 어디서 구하나요"를 묻는 자리다.
+                    안내하지 않는다는 것을 그 자리에서 말한다 (COPYRIGHT.md §4) — 접지 않는다 */}
+                <div className={css.stepNote}>
+                  {'파일을 구하거나 추출하는 방법, 키와 복호화는 안내하지 않습니다. 키를 요구하지도 않습니다.'}
                 </div>
+                <Fold label="이 폴더로 만드는 것">{groupLabels(REQUIRED_BDSP_GROUPS)}</Fold>
                 {bdsp && (
                   <>
                     <div className={`${css.body} ${bdsp.ok ? css.ok : css.bad}`}>
                       {bdsp.ok
-                        ? `찾았습니다: ${bdsp.root || '(고른 폴더가 뿌리입니다)'}`
+                        ? `찾았습니다: ${bdsp.root || '고른 폴더'}`
                           + `\n파일 ${bdsp.files.toLocaleString()}개 · ${formatBytes(bdsp.bytes)}`
                         : bdsp.why}
                     </div>
@@ -962,7 +941,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                             key={g.name}
                             label={g.name}
                             ok={g.index && g.bundles > 0}
-                            note={g.index ? `번들 ${g.bundles.toLocaleString()}개` : '색인 없음'}
+                            note={g.index ? `번들 ${g.bundles.toLocaleString()}개` : '목록 파일 없음'}
                           />
                         ))}
                       </div>
@@ -977,7 +956,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               <section className={css.step}>
                 <div className={css.stepHead}>
                   ③ 저장 공간
-                  <span className={css.stepNote}>원본 크기가 아니라 변환 결과와 임시 여유를 더한 크기</span>
+                  <span className={css.stepNote}>변환한 파일과 작업에 쓰는 여유를 더한 크기</span>
                 </div>
                 {storage === null
                   ? <div className={css.body}>{'저장 공간을 재는 중…'}</div>
@@ -988,10 +967,10 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                           + ` · 필요 ${formatBytes(need)}`
                           + (need < NEEDED_BYTES ? ' (이미 설치된 것은 뺐습니다)' : '')
                           + (storage.enough ? ''
-                            : `\n${formatBytes(need - storage.free)}가 더 필요합니다 — 디스크를 비우고 다시 재 주세요. `
-                              + '시크릿 창은 할당량이 작으니 일반 창에서 열어 주세요.')
+                            : `\n${formatBytes(need - storage.free)}가 더 필요합니다. 디스크를 비우고 다시 재 주세요. `
+                              + '시크릿 창은 쓸 수 있는 공간이 작으니 일반 창에서 열어 주세요.')
                           + `\n브라우저가 설치본을 지우지 않도록 보호: ${storage.persisted ? '켜짐' : '안 켜짐 (브라우저가 정합니다)'}`
-                        : '이 브라우저는 저장 공간을 알려 주지 않아 설치를 시작할 수 없습니다 — '
+                        : '이 브라우저는 저장 공간을 알려 주지 않아 설치를 시작할 수 없습니다. '
                           + '데스크톱 Chrome·Edge 최신판의 일반 창에서 열어 주세요.'}
                     </div>
                   )}
@@ -1003,11 +982,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 )}
               </section>
 
+              {!envTrouble && environment}
+
             </ScrollPane>
 
             <div className={css.actions}>
             {/* ── 4. 설치 ─────────────────────────────────────────────── */}
-            <section className={css.step}>
+            <section className={`${css.step} ${css.stepFirst}`}>
               <div className={css.stepHead}>④ 설치</div>
               <div className={css.row}>
                 <button
@@ -1017,7 +998,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     // 터치뿐인 기기는 첫 클릭에 알리기만 하고, 두 번째 클릭부터 설치한다
                     if (touchOnly && !keyboardAck) {
                       setKeyboardAck(true)
-                      say('키보드가 없으면 설치해도 플레이할 수 없습니다 — 그래도 설치하려면 「설치 시작」을 한 번 더 누르세요')
+                      say('키보드가 없으면 설치해도 플레이할 수 없습니다. 그래도 설치하려면 「설치 시작」을 한 번 더 누르세요')
                       return
                     }
                     install()
@@ -1025,17 +1006,18 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 >
                   {phase === 'installing' ? '변환하는 중…' : '설치 시작'}
                 </button>
-                <button
-                  className={css.button}
-                  disabled={phase !== 'installing'}
-                  onClick={() => {
-                    // 둘 다 켠다 — 어느 창에서 눌렸는지 모른다 (`abort` 참고)
-                    if (abort.current) abort.current.aborted = true
-                    client.current?.cancel()
-                  }}
-                >
-                  취소
-                </button>
+                {phase === 'installing' && (
+                  <button
+                    className={css.button}
+                    onClick={() => {
+                      // 둘 다 켠다 — 어느 창에서 눌렸는지 모른다 (`abort` 참고)
+                      if (abort.current) abort.current.aborted = true
+                      client.current?.cancel()
+                    }}
+                  >
+                    취소
+                  </button>
+                )}
                 {canReinstall && (reinstallArmed
                   ? (
                     <>
@@ -1064,7 +1046,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     onClick={() => {
                       void forgetSources().then(() => {
                         setRemembered({ rom: null, bdsp: null })
-                        say('고른 파일·폴더를 잊었습니다 — 다음에는 다시 고릅니다')
+                        say('고른 파일·폴더 기억을 지웠습니다. 다음에는 다시 골라야 합니다')
                       })
                     }}
                   >
@@ -1074,8 +1056,8 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               </div>
               {canReinstall && reinstallArmed && (
                 <div className={css.body}>
-                  {'변환 결과와 이어하기 기록을 지우고 처음부터 다시 만듭니다 — 리포트는 남습니다. '}
-                  {'깨진 것만 고치려면 「설치 시작」을 누르세요 (온전한 그룹은 건너뜁니다).'}
+                  {'변환한 파일과 설치 기록을 지우고 처음부터 다시 만듭니다. 리포트는 남습니다. '}
+                  {'깨진 것만 고치려면 「설치 시작」을 누르세요 (멀쩡한 것은 건너뜁니다).'}
                 </div>
               )}
               {/* ⚠️ **하다 죽었을 때만 보인다.** 늘 띄워 두면 리포트를 지우는 단추가
@@ -1110,18 +1092,17 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               )}
               {broke && wipeArmed && (
                 <div className={`${css.body} ${css.bad}`}>
-                  {'이 사이트가 이 브라우저에 남긴 것을 전부 지웁니다 — '}
-                  {'에셋 · 설치 기록 · 설정, 그리고 리포트까지.\n'}
-                  {'진행이 있으면 먼저 파일로 받아 두세요 — 여기서는 게임 안 백업 화면에 못 갑니다.\n'}
+                  {'이 사이트가 이 브라우저에 남긴 에셋, 설치 기록, 설정, 리포트를 전부 지웁니다.\n'}
+                  {'하던 모험이 있으면 먼저 리포트를 파일로 받아 두세요.\n'}
                   {'에셋만 다시 만들 거라면 「에셋 다시 설치」를 쓰세요. 지운 뒤에는 화면이 새로 열립니다.'}
                 </div>
               )}
               {!canInstall && phase !== 'installing' && (
                 <div className={css.body}>
-                  {'설치를 시작하려면 — '}
+                  {'설치를 시작하려면 필요한 것: '}
                   {[
-                    platinum?.ok ? null : 'Platinum 확인',
-                    bdsp?.ok ? null : 'BDSP 폴더',
+                    platinum?.ok ? null : 'Platinum 파일',
+                    bdsp?.ok ? null : 'AssetAssistant 폴더',
                     storage === null ? '저장 공간 재는 중'
                       : !storage.measurable ? '저장 공간을 잴 수 없음'
                         : storage.enough ? null : '저장 공간 부족',
@@ -1160,7 +1141,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 </div>
               )}
               {phase === 'cancelled' && (
-                <div className={css.body}>{'취소했습니다. 끝난 그룹은 건너뛰고 남은 것부터 이어서 합니다.'}</div>
+                <div className={css.body}>{'취소했습니다. 다시 누르면 남은 것부터 이어서 합니다.'}</div>
               )}
               {phase === 'done' && missing.length > 0 && (
                 <div className={`${css.body} ${css.bad}`}>
@@ -1199,7 +1180,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 </div>
                 <ul className={css.list}>
                   {blocked.map((g) => <li key={g.name}><b>{groupLabel(g.name)}</b> — {g.blockedBy}</li>)}
-                  {blocked.length === 0 && <li>{'없습니다 — 필수 그룹이 전부 옮겨졌습니다.'}</li>}
+                  {blocked.length === 0 && <li>{'없습니다.'}</li>}
                 </ul>
               </section>
             )}
@@ -1213,7 +1194,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             </div>
             {rechecked && (
               <div className={css.body}>
-                {`다시 확인했습니다 — 아직 게임을 열 수 없습니다. ${reasonText(why.reason)}`}
+                {`다시 확인했습니다. 아직 게임을 열 수 없습니다. ${reasonText(why.reason)}`}
               </div>
             )}
             </div>
@@ -1228,7 +1209,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         <p className={css.disclaimer}>
           비공식·비제휴 팬 프로젝트입니다. 관련 상표와 저작물은 각 권리자의 것이며,
           직접 가진 게임 파일을 쓰는 무료·비영리 방식이어도 권리자의 허가를 뜻하지는 않습니다.
-          적법하게 보유한 게임 데이터만 고르세요 — 서버는 원본도 변환 결과도
+          적법하게 보유한 게임 데이터만 고르세요. 서버는 원본도 변환 결과도
           받거나 저장하지 않습니다.
         </p>
 

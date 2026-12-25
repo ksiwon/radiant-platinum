@@ -119,7 +119,7 @@ const CONTRAST = () => {
   return {
     제목: of(h1),
     고지: of(find('p', '비공식·비제휴')),
-    본문: of(find('div', '고른 파일은 이 기기')),
+    본문: of(find('li', '고른 파일과 파일 이름은')),
     // 변수가 안 풀리면 글꼴도 같이 안 풀린다 — 한 축을 더 본다
     글꼴: h1 ? getComputedStyle(h1).fontFamily.split(',')[0].replace(/["']/g, '') : null,
   }
