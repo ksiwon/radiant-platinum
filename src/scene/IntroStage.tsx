@@ -1,6 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, Mesh, MeshStandardMaterial, type Material, type Object3D } from 'three'
+import {
+  Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, PlaneGeometry, RingGeometry,
+  type BufferGeometry, type Material, type Object3D,
+} from 'three'
 import { introOutro, introReturn, outroLook, rowanReturnLook } from '../engine/intro/beats'
 import { createRig, updateLocomotion, type Rig } from '../engine/actor/locomotion'
 import { RUN_SPEED, WALK_SPEED } from '../engine/actor/player'
@@ -318,6 +321,71 @@ function IntroBall({ opened, gone }: { opened: boolean, gone: boolean }) {
 /** 마박사 모델 (`NPC_MODEL_BUNDLE.PROF_ROWAN`) — 필드에서 서는 그 번들이다 */
 const ROWAN_MODEL: AssetPath = `models/npc/${NPC_MODEL_BUNDLE.PROF_ROWAN ?? 'fc2003_00'}.glb`
 
+const smooth = (from: number, to: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+
+/** 뒷벽과 바닥의 색 — 둘이 만나는 줄(`HORIZON`)에서 같은 색이라 경계가 안 선다 */
+const NIGHT = new Color('#0b1533')
+const HORIZON = new Color('#2b4270')
+const FLOOR = new Color('#18264a')
+const GLOW = new Color('#6f93cf')
+/** 뒷벽의 z — 바닥도 여기서 끝난다 */
+const BACK_Z = -3.5
+
+/** 정점마다 색을 칠한다. 그림 없이 부드러운 그라데이션을 얻는 길이다 */
+function tint(geometry: BufferGeometry, at: (x: number, y: number, z: number, out: Color) => void): void {
+  const place = geometry.getAttribute('position')
+  const colors: number[] = []
+  const c = new Color()
+  for (let i = 0; i < place.count; i++) {
+    at(place.getX(i), place.getY(i), place.getZ(i), c)
+    colors.push(c.r, c.g, c.b)
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+}
+
+/**
+ * 오프닝의 배경 — 밤하늘 색 벽과 빛이 고인 바닥.
+ *
+ * ⚠️ 한때 벽이 거의 검은 한 색이고 바닥이 다른 한 색이라, 사람 뒤로 지평선이 칼로 그은 듯 서고 화면이 비어 보였다
+ */
+function Backdrop() {
+  const { wall, floor } = useMemo(() => {
+    const wall = new PlaneGeometry(20, 10, 40, 40)
+    wall.translate(0, 5, 0)
+    tint(wall, (x, y, _z, out) => {
+      out.copy(HORIZON).lerp(NIGHT, smooth(0, 3.6, y))
+      // 사람 뒤의 은은한 빛
+      out.lerp(GLOW, 0.28 * Math.exp(-((x / 2.4) ** 2 + ((y - 1.1) / 1.9) ** 2)))
+    })
+    const floor = new RingGeometry(0.001, 11, 72, 48)
+    floor.rotateX(-Math.PI / 2)
+    tint(floor, (x, _y, z, out) => {
+      out.copy(HORIZON).lerp(FLOOR, smooth(BACK_Z, 0.5, z))
+      // 벽과 만나는 줄에서는 벽의 빛과 같은 양이라야 이어진다
+      const r2 = (x / 2.4) ** 2 + (z / 1.9) ** 2
+      const atWall = 0.28 * Math.exp(-((x / 2.4) ** 2 + (1.1 / 1.9) ** 2))
+      out.lerp(GLOW, Math.max(0.3 * Math.exp(-r2), atWall * (1 - smooth(BACK_Z, -1.5, z))))
+      // 발밑 그늘
+      out.multiplyScalar(1 - 0.55 * Math.exp(-((x / 0.34) ** 2 + (z / 0.26) ** 2)))
+    })
+    return { wall, floor }
+  }, [])
+  useEffect(() => () => { wall.dispose(); floor.dispose() }, [wall, floor])
+  return (
+    <>
+      <mesh geometry={wall} position={[0, 0, BACK_Z]}>
+        <meshBasicMaterial vertexColors fog={false} />
+      </mesh>
+      <mesh geometry={floor}>
+        <meshBasicMaterial vertexColors fog={false} />
+      </mesh>
+    </>
+  )
+}
+
 /** Rowan intro rendered on the persistent 3D canvas after New Game is selected. */
 export function IntroStage() {
   const scene = useIntroStageStore((state) => state.scene)
@@ -347,13 +415,9 @@ export function IntroStage() {
   })
 
   /**
-   * ⚠️ **발이 대사창에 가려 있었다.** 화면 한가운데를 사람의 가슴(1.05m)에
-   * 두었더니 발밑이 창 뒤로 들어갔다 — 원작은 사람을 **위 화면**에 통째로
-   * 놓으므로 가리는 것이 없다. 우리는 한 화면이니 겨눔과 눈높이를 같이 0.5m
-   * 내려서 사람을 창 위로 올린다(기울기는 그대로다).
-   *
-   * 실측: 거리 7.4 · 화각 38°면 화면 반높이가 2.55m다. 0.5m를 내리면 사람이
-   * 61px 올라가고, 발밑(창 위 378px)이 창에 안 닿는다
+   * ⚠️ **발이 대사창에 가리면 안 된다.** 화면 한가운데를 사람의 가슴(1.05m)에 두면 발밑이 창 뒤로 들어간다 — 원작은 사람을
+   * **위 화면**에 통째로 놓으므로 가리는 것이 없다. 우리는 한 화면이니 겨누는 자리를 내려 사람을 창 위로 올린다
+   * (`introPlace.test`가 발끝과 창 사이를 잰다)
    */
   useEffect(() => {
     // ⚠️ **숫자는 `introPlace`에 있다.** 누르는 자리(DOM)가 같은 값으로 버튼을
@@ -378,17 +442,14 @@ export function IntroStage() {
   const ball = scene === 'ball' || scene === 'buneary'
   return (
     <group position={CINEMATIC_ORIGIN}>
-      <mesh position={[0, 3, -3.5]} scale={[17, 10, 1]}>
-        <planeGeometry />
-        <meshBasicMaterial color="#050914" fog={false} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[6.8, 64]} />
-        <meshStandardMaterial color="#101a31" roughness={0.9} fog={false} />
-      </mesh>
-      <hemisphereLight args={['#b8d4ff', '#21182e', 1.3]} />
-      <directionalLight position={[-4, 7, 5]} intensity={1.85} color="#eaf2ff" castShadow />
-      <pointLight position={[0, 2.4, 2.5]} intensity={0.65} color="#8cbcff" distance={8} />
+      <Backdrop />
+      {/*
+        앞빛이 얼굴에 정면으로 닿아야 한다 — 한때 높은 옆빛 하나라 얼굴이 그늘에 있었다. 뒤의 푸른 빛은 어두운 옷의 윤곽을
+        배경에서 떼어 낸다
+      */}
+      <hemisphereLight args={['#d6e4ff', '#3a3348', 1.7]} />
+      <directionalLight position={[-2.6, 3.4, 5.5]} intensity={2.3} color="#fff3e2" castShadow />
+      <directionalLight position={[2.4, 3.2, -3]} intensity={1.4} color="#9cc0ff" />
 
       {/*
         ⚠️ **마박사는 제 몸이다** (`PROF_ROWAN`). 한동안 신사(`tr0046_00`)가 대역으로

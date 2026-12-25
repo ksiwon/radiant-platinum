@@ -16,21 +16,39 @@ describe('오프닝 — 볼 버튼의 화면 자리', () => {
     expect(at.y).toBeCloseTo(VIEW.height / 2, 6)
   })
 
-  it('버튼이 화면 한가운데에서 몇 픽셀 안에 있다', () => {
-    // 카메라가 0.55m를 겨누고 볼이 0.72m에 있는데, 버튼이 카메라 쪽으로
-    // 0.684m 나와 있어서 시선과 거의 같은 높이에 온다 — 그래서 한가운데다.
-    // 이 값이 크게 벌어지면 단추도 같이 옮겨야 한다는 뜻이다
-    const at = introBallButton(VIEW)
-    expect(at.x).toBeCloseTo(480, 6)
-    expect(at.y).toBeCloseTo(322.5, 0)
-    expect(Math.abs(at.y - VIEW.height / 2)).toBeLessThan(5)
+  /** 대사창이 화면 아래에서 차지하는 높이 — 720p에서 창 위 끝이 480이다 */
+  const DIALOGUE = 240
+
+  it('사람이 화면을 크게 채우고, 발끝이 대사창에 안 가린다', () => {
+    const view = { width: 1280, height: 720 }
+    const head = project([0, 1.73, 0], 0, view)
+    const feet = project([0, 0, 0], 0, view)
+    const ring = project([0, 0, 0.49], 0, view)
+    expect(head.y).toBeGreaterThan(24)
+    expect(feet.y - head.y).toBeGreaterThan(370)
+    expect(ring.y).toBeLessThan(view.height - DIALOGUE)
   })
 
-  it('버튼 크기가 화면에서 60픽셀쯤이다', () => {
-    // 검은 테두리까지의 반지름 0.3에 볼 배율 0.72 — 지름 58픽셀이다.
+  it('카메라가 사람을 10도 넘게 내려다보지 않는다', () => {
+    const { eye, target } = INTRO_CAMERA
+    const down = Math.atan2(eye[1] - target[1], eye[2] - target[2]) * 180 / Math.PI
+    expect(down).toBeGreaterThan(0)
+    expect(down).toBeLessThan(10)
+  })
+
+  it('볼이 통째로 대사창 위에 있고 버튼이 그 한가운데 줄에 있다', () => {
+    const at = introBallButton(VIEW)
+    expect(at.x).toBeCloseTo(480, 6)
+    const ball = project(INTRO_BALL.at, INTRO_BALL.scale, VIEW)
+    expect(ball.y + ball.radius).toBeLessThan(VIEW.height - DIALOGUE)
+    expect(ball.y - ball.radius).toBeGreaterThan(0)
+    expect(Math.abs(at.y - ball.y)).toBeLessThan(ball.radius * 0.3)
+  })
+
+  it('버튼 크기가 화면에서 70픽셀쯤이다', () => {
     // 그대로 누르기엔 좁아서 `HIT_MARGIN`만큼 넓히지만 자리는 안 옮긴다
     const at = introBallButton(VIEW)
-    expect(at.radius * 2).toBeCloseTo(57.6, 0)
+    expect(at.radius * 2).toBeGreaterThan(60)
     expect(at.radius * 2 * HIT_MARGIN).toBeGreaterThan(70)
     expect(at.radius * 2 * HIT_MARGIN).toBeLessThan(120)
   })
