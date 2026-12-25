@@ -18,16 +18,14 @@
 // `EndDialogue`는 마박사가 마지막으로 하는 말이고, 이 줄이 없으면 라이벌 이름을
 // 정하자마자 화면이 끊긴다 — 실제로 한동안 둘 다 없어서 그렇게 보였다.
 //
-// 우리 인사(`welcomeText.ts`)만 원작에 없는 것이고 맨 앞에 한 번 든다 — 이 세계가
-// 무엇이고 누가 만들었으며 어디로 가면 그 사람을 볼 수 있는지를 말하는 자리다.
+// **우리 글은 이 차례에 없다.** 한동안 맨 앞에서 마박사가 만든 이 소개 · 권리 고지 · 엔딩 뒤의 선물을 말했는데, 원작 인사와 말투가
+// 갈리고 이야기가 시작되기 전에 게임 밖의 말을 네 창이나 들어야 했다. 그 말은 타이틀과 「더보기」의 만든 사람 화면이 한다.
 import { INTRO_TEXT } from '../../data/uiText'
 
 /** 한 박자가 무엇을 하는가 */
 export type IntroStep =
   /** 글 한 줄. `line`은 `rowan_intro` 뱅크의 자리다 */
   | { kind: 'say'; line: number }
-  /** **우리 글**. 뱅크가 아니라 `welcomeText.ts`에서 온다 */
-  | { kind: 'ours' }
   /** 무엇을 더 알고 싶은지 (조작 · 모험 · 괜찮다) */
   | { kind: 'infoMenu' }
   /** 몬스터볼을 누르는 자리. 클릭하면 열린다 */
@@ -50,8 +48,6 @@ export type IntroStep =
  * 다룬다. 이 목록은 "무엇을 어떤 순서로"만 정한다.
  */
 export const INTRO: readonly IntroStep[] = [
-  // 우리 인사 하나로 시작한다 (`welcomeText`) — 여기만 원작에 없다
-  { kind: 'ours' },
   // RI_STATE_DIALOGUE_HELLO · RI_STATE_DIALOGUE_MY_NAME
   { kind: 'say', line: INTRO_TEXT.hello },
   { kind: 'say', line: INTRO_TEXT.myName },
@@ -94,6 +90,15 @@ export const INFO_CHOICES: readonly IntroChoice[] = [
   { line: INTRO_TEXT.choiceAdventure, value: 1 },
   { line: INTRO_TEXT.choiceNoInfo, value: 2 },
 ]
+
+/**
+ * 그 갈래를 다 듣고 되돌아왔을 때 커서가 설 칸 — 바로 다음 칸이다.
+ *
+ * 원작은 늘 첫 칸으로 돌아간다. 우리 창은 확인만 눌러도 끝까지 가던 사람이 「조작 방법이란?」을 끝없이 다시 듣게 되어서 한 칸 옮긴다
+ */
+export function nextInfoCursor(chosen: number): number {
+  return Math.min(chosen + 1, INFO_CHOICES.length - 1)
+}
 
 /** 「조작 방법이란?」 — 뱅크가 아니라 우리 키를 말한다 */
 export const INFO_CONTROLS = 0

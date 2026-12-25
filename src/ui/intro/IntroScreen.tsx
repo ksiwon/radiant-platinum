@@ -21,6 +21,7 @@ import {
   introOutro,
   introReturn,
   nameRetryAt,
+  nextInfoCursor,
   OUTRO,
   OUTRO_FRAMES,
   outroLook,
@@ -30,7 +31,6 @@ import {
   type IntroStep,
 } from '../../engine/intro/beats'
 import { controlPages } from '../../engine/intro/controlText'
-import { introWelcome } from '../../engine/intro/welcomeText'
 import { introUiText } from '../../engine/intro/introUiText'
 import { music } from '../../engine/audio/music'
 import { OPENING_SONG } from '../../engine/audio/songIds'
@@ -63,7 +63,7 @@ const FRAME_MS = 1000 / 60
  *
  * 「…라고 하는가! 여기 있는 이 소년은 자네의 친구였지?」(`soYoure`)가 그 자리라
  * 번호가 아니라 **그 줄을 찾아서** 정한다.
- * ⚠️ **−1을 그대로 견주면 안 된다** — 첫 박자부터 `at >= -1`이라 우리 인사에
+ * ⚠️ **−1을 그대로 견주면 안 된다** — 첫 박자부터 `at >= -1`이라 첫 인사에
  * 라이벌이 서 버린다
  */
 const RIVAL_ENTERS = INTRO.findIndex(
@@ -91,7 +91,7 @@ type Stage =
    * 「조작 방법이란?」은 우리가 키에서 만든 글이라(`controlText`) 담는 것이
    * 다르다 — 여기서 글로 맞춰 두면 아래가 한 갈래로 흐른다
    */
-  | { kind: 'infoLines'; at: number; lines: readonly string[]; index: number }
+  | { kind: 'infoLines'; at: number; chosen: number; lines: readonly string[]; index: number }
   /** `nagged`는 볼 대신 버튼을 눌렀을 때다 — 원작도 그때 따로 말한다 */
   | { kind: 'pokeBall'; at: number; opened: boolean; nagged: boolean }
   | { kind: 'gender'; at: number }
@@ -172,9 +172,8 @@ export function IntroScreen() {
       stage.kind === 'rivalChoice' ||
       ((stage.kind === 'nameEntry' || stage.kind === 'nameConfirm') && stage.who === 'rival') ||
       // ⚠️ **자리 번호로 세지 않는다.** 「자네 친구인 이 소년은…」(`soYoure`)부터
-      // 라이벌이 서는데, 그 앞에 박자를 하나라도 끼우면 번호가 통째로 밀린다 —
-      // 실제로 우리 인사(`ours`)를 맨 앞에 넣으면서 한 칸 밀렸다. 무엇을 찍는
-      // 박자인지로 판정하면 순서를 바꿔도 안 깨진다
+      // 라이벌이 서는데, 그 앞에 박자를 하나라도 끼우거나 빼면 번호가 통째로 밀린다.
+      // 무엇을 찍는 박자인지로 판정하면 순서를 바꿔도 안 깨진다
       (RIVAL_ENTERS >= 0 && stage.kind === 'say' && stage.at >= RIVAL_ENTERS &&
         stage.at < RIVAL_LEAVES)
     )
@@ -278,9 +277,6 @@ export function IntroScreen() {
     switch (stage.kind) {
       case 'say': {
         const step = INTRO[stage.at]
-        // 첫 박자만 우리 글이다 (`engine/intro/welcomeText`). 뱅크가 fetch로
-        // 오는 것과 달리 이건 묶음 안에 있어서 **글을 기다리지 않고 바로 뜬다**
-        if (step?.kind === 'ours') return introWelcome(locale)
         return step?.kind === 'say' ? line(step.line) : null
       }
       case 'infoMenu':
@@ -312,8 +308,7 @@ export function IntroScreen() {
       case 'rowanReturn':
         return null
     }
-    // `locale`은 우리 인사가 본다 — 뱅크 쪽은 `line`이 이미 그 언어로 받아 온다
-  }, [stage, line, naming, boy, locale])
+  }, [stage, line, naming, boy])
 
   useEffect(() => {
     if (showing === null) {
@@ -418,8 +413,6 @@ export function IntroScreen() {
       setCursor(0)
       setDraft('')
       switch (next.kind) {
-        // 우리 글도 창에 올리는 방식이 같다 — 뱅크 대신 `welcomeText`에서 온다
-        case 'ours':
         case 'say':
           setStage({ kind: 'say', at: at + 1 })
           break
@@ -500,8 +493,8 @@ export function IntroScreen() {
         if (stage.index + 1 < stage.lines.length) {
           setStage({ ...stage, index: stage.index + 1 })
         } else {
-          // 다 듣고 나면 "그 밖에 알고 싶은 건 무엇인가?"로 되돌아온다
-          setCursor(0)
+          // 다 듣고 나면 "그 밖에 알고 싶은 건 무엇인가?"로 되돌아온다. 커서는 **듣지 않은 다음 것**에 둔다 (`nextInfoCursor`)
+          setCursor(nextInfoCursor(stage.chosen))
           setStage({ kind: 'infoMenu', at: stage.at })
         }
         break
@@ -532,7 +525,7 @@ export function IntroScreen() {
           step(stage.at)
           return
         }
-        setStage({ kind: 'infoLines', at: stage.at, lines, index: 0 })
+        setStage({ kind: 'infoLines', at: stage.at, chosen, lines, index: 0 })
         break
       }
       case 'gender':

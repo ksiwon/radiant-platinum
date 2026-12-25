@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fillMenuText, INTRO_TEXT, UI_BANK } from '../../data/uiText'
 import {
-  INFO_CHOICES, INFO_CONTROLS, infoLines, INTRO, introOutro, introReturn, nameRetryAt, OUTRO,
+  INFO_CHOICES, INFO_CONTROLS, infoLines, INTRO, introOutro, introReturn, nameRetryAt, nextInfoCursor, OUTRO,
   OUTRO_FRAMES, outroLook, RIVAL_NAME_CHOICES, ROWAN_RETURN_FRAMES, rowanReturnLook, SHRINK_HEIGHTS,
 } from './beats'
 import { controlPages } from './controlText'
@@ -15,11 +15,9 @@ import { withData } from '../../data/romData.testkit'
 
 describe('인트로 박자', () => {
   it('원작 상태 기계의 차례 그대로다', () => {
-    // `rowan_intro_app.c`의 `RowanIntro_DisplayMessage` 호출 차례. 우리 인사만
-    // 원작에 없고 맨 앞에 한 번 든다
+    // `rowan_intro_app.c`의 `RowanIntro_DisplayMessage` 호출 차례. 우리가 끼운 말은 없다
     const kinds = INTRO.map((s) => s.kind)
     expect(kinds).toEqual([
-      'ours', // 우리 인사 — 세계의 이름 · 만든 사람 · 배포 · 비영리 (`welcomeText`)
       'say', // HelloThere
       'say', // MyNameRowan
       'infoMenu', // 조작 · 모험 · 괜찮다
@@ -55,6 +53,18 @@ describe('인트로 박자', () => {
     expect(INTRO.at(-1)?.kind).toBe('done')
     expect(INTRO.at(-2)?.kind).toBe('outro')
     expect(INTRO.at(-3)).toEqual({ kind: 'say', line: INTRO_TEXT.end })
+  })
+
+  it('설명을 듣고 되돌아오면 커서가 다음 칸에 선다 — 확인만 눌러도 끝까지 간다', () => {
+    const heard: number[] = []
+    let cursor = 0
+    while (infoLines(INFO_CHOICES[cursor]!.value).length > 0 || INFO_CHOICES[cursor]!.value === INFO_CONTROLS) {
+      heard.push(cursor)
+      cursor = nextInfoCursor(cursor)
+      expect(heard.length).toBeLessThan(4)
+    }
+    expect(heard).toEqual([0, 1])
+    expect(cursor).toBe(2)
   })
 
   it('말줄 번호가 뱅크의 그 자리다', () => {
