@@ -1357,7 +1357,7 @@ await run('28', '하다 막힌 설치를 화면에서 통째로 지운다 (리�
 
   // 한 번 누르면 아직 안 지운다 — 확인이 뜬다
   await page.getByRole('button', { name: /전부 지우고 처음부터/ }).click({ timeout: 60_000 })
-  await page.getByText('리포트까지').first().waitFor({ timeout: 10_000 })
+  await page.getByRole('button', { name: '정말 전부 지웁니다' }).waitFor({ timeout: 10_000 })
   assert(await page.evaluate(ASSETS_LEFT) === before, '확인도 안 했는데 지웠다')
   assert(await page.evaluate(READ_REPORT) === MARK, '확인도 안 했는데 리포트가 사라졌다')
 
