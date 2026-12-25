@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { buildCommands } from '../engine/script/commands'
 import { parseScriptMeta } from '../engine/script/data'
 import { abortScript, enterMap, fieldScripts, makeWorld, reloadFieldMap } from '../engine/script/field'
+import { coverScreen, fadeAlpha } from '../engine/script/fade'
 import { VarStore } from '../engine/script/vars'
 import { world as mapWorld, type EventFile, type MapHeader } from '../engine/map/world'
 import { installNodeAssets, withData } from '../data/romData.testkit'
@@ -152,5 +153,20 @@ describe('맵 지역 표식', () => {
     try { enterMap(350) } finally { worldState.restoring = false }
     expect(v.checkFlag(33)).toBe(true)
     expect(v.get(16385)).toBe(1)
+  })
+
+  it('스크립트 자료가 늦게 와서 다시 세울 때도 리포트의 값과 검은 덮개를 지킨다', () => {
+    // 이 부름은 복원 잠금이 풀린 뒤에 온다. 한동안 여기서 덮개가 0.3초 만에 걷혀 맵이 서는 과정이 다 보였다
+    fieldScripts.vars = new VarStore()
+    const v = fieldScripts.vars
+    v.setFlag(33); v.set(16385, 1)
+    coverScreen()
+    enterMap(350, undefined, { resumed: true })
+    expect(v.checkFlag(33)).toBe(true)
+    expect(v.get(16385)).toBe(1)
+    expect(fadeAlpha()).toBe(1)
+    // 진짜로 맵을 옮기면 여전히 걷힌다 — 안 걷으면 아웃만 건 스크립트의 도착 맵이 검은 채 남는다
+    enterMap(350)
+    expect(fadeAlpha()).toBe(0)
   })
 })

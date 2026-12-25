@@ -19,6 +19,7 @@ import { coverScreen, fadeDone, resetFade, startFade } from '../engine/script/fa
 import { restoreRetry } from '../state/restoreStore'
 import { legacyGymSpot, restoreGroundY, startRestore } from './restoreWorld'
 import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
+import { dropResumeCover, holdResumeCover } from './resumeCover'
 import { bdspDegraded, bdspShowing, bdspWanted, terrainLanded } from './terrainMark'
 import { bdspVersion, expectBdsp, subscribeBdsp } from './bdspReady'
 import { arriveAt } from './pokecenter'
@@ -714,19 +715,18 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
         if (avatar === 2) worldState.player.surfing = true
         else if (avatar === 1) fieldScripts.services.bike?.ride(true, true)
         // ⚠️ **`enter` 뒤다.** 그 안의 `enterMap`이 `resetFade`로 덮개를 걷으므로
-        // 먼저 덮으면 지워진다. 로딩 화면이 걷히는 그 순간을 이 인이 이어받는다
-        coverScreen()
+        // 먼저 덮으면 지워진다. 로딩 화면이 걷히는 그 순간을 이 덮개가 이어받는다 (`scene/resumeCover`)
         // ⚠️ **워프와 같이 덮개 밑에서 굽고 밝힌다** (REPAIR §8 · 위 워프 갈래). 이어하기는 이 길을 안 타서 파이프라인이
         // 첫 프레임에 동기로 섰다 — 지역을 안개 끝(`reachFor`)까지 세우게 된 뒤 213번도로 리포트를 열면 GPU 프로세스가
         // 20초 넘게 멎었다(자바스크립트는 그동안 idle · `.audit/probe/saveFreeze.mjs` · 파이프라인 367)
-        beginAsyncPipelines()
-        void settleAsyncPipelines(terrainLanded).then(() => { startFade(6, 3, 1, 0) })
+        holdResumeCover(terrainLanded)
       },
     })
     return () => {
       cancel()
       forget()
     }
+      dropResumeCover()
   }, [initial, spawn, enter, setZone, publishMap, devWarp, forget, restoreTry])
 
   // 실패 화면이 부를 손잡이를 걸어 둔다. 마운트 밖에서는 눌릴 일이 없다
@@ -872,7 +872,8 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
       // `vars.reset()`이 그것을 지운 뒤 방에서 또 돌았다
       return
     }
-    if (world.mapId >= 0) enterMap(world.mapId)
+    // 격자가 먼저 와서 이미 선 맵이면 값을 부은 뒤 다시 세운다. 워프가 아니므로 덮개와 리포트의 맵 지역 값은 그대로 둔다
+    if (world.mapId >= 0) enterMap(world.mapId, undefined, { resumed: true })
   }, [hydrated, scriptsReady, pendingInit])
 
   /**

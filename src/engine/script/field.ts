@@ -758,7 +758,16 @@ function clearCyclingRoadOnWarp(vars: { clearFlag(flag: number): void }): void {
   setOnCyclingRoad(false)
 }
 
-export function enterMap(mapId: number, arrival?: { x: number; z: number }): void {
+/**
+ * 맵에 들어선다.
+ *
+ * `resumed`는 **워프가 아니라 이미 선 맵을 다시 세우는 것**이다 — 이어하기에서 스크립트 자료가 격자보다 늦게 왔을 때
+ * (`scene/MapStreamer`의 값 붓기). 덮개를 안 걷고 맵 지역 값을 안 비운다. 그때는 복원 잠금(`worldState.restoring`)이 이미 풀려
+ * 있어서, 이 표시가 없으면 방금 부은 리포트의 지역 값이 지워지고 검은 덮개도 걷혔다
+ */
+export function enterMap(
+  mapId: number, arrival?: { x: number; z: number }, { resumed = false }: { resumed?: boolean } = {},
+): void {
   // 맵을 옮기면 창에 걸린 구역 뱅크는 뜻이 없다. 맵 뱅크가 다시 기준이다
   endCommon()
   bankPending = false
@@ -782,7 +791,7 @@ export function enterMap(mapId: number, arrival?: { x: number; z: number }): voi
   // `FieldMapChange_UpdateGameData`의 첫 줄들 · 존 갈이도 같은 함수를 지난다 `fieldmap.c:417`)
   // ⚠️ **이어하기는 안 비운다** (REPAIR §168). 원작의 이어하기(`FieldTask_LoadSavedGameMap`)는 `UpdateGameData`를 안 지나고
   // 세이브의 값을 그대로 쓴다 — 비우면 사천왕 방의 「들어서며 두 칸 걷기」(`VAR_MAP_LOCAL_0x01`)가 다시 돈다
-  if (!worldState.restoring) fieldScripts.vars.clearMapLocals()
+  if (!worldState.restoring && !resumed) fieldScripts.vars.clearMapLocals()
   // 워프(도착 칸이 있는 것)만이다. 이어하기가 저장한 자리를 세우는 것은 워프가 아니다
   if (arrival && !worldState.restoring) {
     clearLightFlagsOnWarp(fieldScripts.vars, mapById(mapId)?.mapType ?? 0)
@@ -807,7 +816,7 @@ export function enterMap(mapId: number, arrival?: { x: number; z: number }): voi
   mapWorld.arrival = null
   // ⚠️ 덮개도 걷는다. 아웃만 걸고 워프하는 스크립트가 있어서, 안 걷으면 도착한
   // 맵이 검은 화면 그대로 남는다
-  resetFade()
+  if (!resumed) resetFade()
   // 괴력은 맵마다 다시 쓴다 — 원작도 맵을 옮기면 풀린다
   worldState.player.strength = false
   // ⚠️ **표식도 같이 푼다** (REPAIR §125 · `FieldSystem_InitFlagsOnMapChange`·`_InitFlagsWarp`의
