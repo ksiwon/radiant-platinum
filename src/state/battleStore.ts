@@ -1474,6 +1474,10 @@ export const useBattleStore = create<BattleState>((set, get) => ({
           ...caught.mon,
           hp: seen?.hp ?? caught.mon.hp,
           status: seen?.status ?? 'ok',
+          // 재워 놓고 잡았으면 남은 잠도 데려온다 (`FinalMon.sleepTurns`)
+          statusTurns: seen?.status === 'slp'
+            ? controller.results('p2').find((r) => r.key === caught.key)?.sleepTurns ?? 0
+            : 0,
           otId: save.trainer.id,
           otSecretId: save.trainer.secretId,
           ball: controller.capturedBall ?? Ball.POKE,

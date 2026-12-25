@@ -19,7 +19,7 @@ function mon(species: number, hp: number): PokemonInstance {
 }
 
 const result = (key: string, hp: number, extra: Partial<FinalMon> = {}): FinalMon => ({
-  key, hp, maxHp: 40, status: 'ok', fainted: hp <= 0, pp: [], ...extra,
+  key, hp, maxHp: 40, status: 'ok', sleepTurns: 0, fainted: hp <= 0, pp: [], ...extra,
 })
 
 describe('배틀 결과 되돌리기', () => {
@@ -43,6 +43,12 @@ describe('배틀 결과 되돌리기', () => {
     const after = applyResults([sleeping], [result(partyKey(0), 20)])
     expect(after[0]!.status).toBe('ok')
     expect(after[0]!.statusTurns).toBe(0)
+  })
+
+  it('잠든 채 끝나면 남은 턴이 같이 온다', () => {
+    // 배틀 안에서 잠들었으면 배틀 전 값은 0이다. 그 0을 남기면 다음 배틀 첫 행동에 반드시 깬다
+    const after = applyResults([mon(387, 40)], [result(partyKey(0), 20, { status: 'slp', sleepTurns: 3 })])
+    expect(after[0]).toMatchObject({ status: 'slp', statusTurns: 3 })
   })
 
   it('결과에 없는 개체는 건드리지 않는다', () => {

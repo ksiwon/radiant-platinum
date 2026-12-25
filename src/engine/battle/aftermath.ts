@@ -69,7 +69,7 @@ export function applyResults(
       ...mon,
       hp: r.hp,
       status: r.status,
-      statusTurns: r.status === 'ok' ? 0 : mon.statusTurns,
+      statusTurns: r.sleepTurns,
       // 결과에 없는 기술은 안 건드린다 — 배틀에 안 나갔거나 sim이 모르는 기술이다
       moves: mon.moves.map((slot) => {
         const pp = left.get(slot.move)

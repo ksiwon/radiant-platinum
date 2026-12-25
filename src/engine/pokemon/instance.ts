@@ -42,7 +42,7 @@ export interface PokemonInstance {
   /** 현재 HP. 최대 HP는 종족값에서 매번 계산한다(저장하면 어긋난다) */
   hp: number
   status: Status
-  /** 잠듦·얼음이 남은 턴 */
+  /** 잠든 것이 남은 턴. 잠든 것이 아니면 0이다 (`battle/events`의 `FinalMon.sleepTurns`) */
   statusTurns: number
   heldItem: number
   /**

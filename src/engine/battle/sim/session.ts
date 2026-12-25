@@ -1069,6 +1069,7 @@ export class BattleSession {
       hp: p.hp,
       maxHp: p.maxhp,
       status: statusOf(p.status),
+      sleepTurns: p.status === 'slp' ? Math.max(1, Number(p.statusState.time ?? 1)) : 0,
       fainted: p.fainted,
       // 남은 PP를 그대로 준다. `syncPp`가 들어갈 때 우리 값으로 맞춰 놨으므로
       // 여기 숫자는 이미 세이브와 같은 척도다.

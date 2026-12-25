@@ -117,6 +117,13 @@ export interface FinalMon {
   hp: number
   maxHp: number
   status: Status
+  /**
+   * 잠든 것이 몇 턴 남았나. 잠든 것이 아니면 0이다.
+   *
+   * 원작은 상태 한 칸(`MON_DATA_STATUS`)의 아래 세 비트가 이 수라 상태를 되돌리면 같이 따라온다. 우리는 칸이 갈라져 있어
+   * 따로 실어야 한다 — 안 실으면 배틀 전의 0이 그대로 남아, 다음 배틀 첫 행동에 반드시 깼다
+   */
+  sleepTurns: number
   fainted: boolean
   /**
    * 남은 PP. 세이브에 그대로 덮어쓴다.
