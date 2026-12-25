@@ -85,7 +85,7 @@ function reportSlotTaken(): Promise<boolean> {
 
 /**
  * 아래 안내 줄. **그 자리에서 실제로 먹는 키만** 적는다 — 다 쓴 뒤에는 X가 아무것도
- * 안 하므로 「X 그만둔다」를 안 띄운다
+ * 안 하므로 「X 취소」를 안 띄운다
  */
 export function saveHint(keys: SaveKeys, locale: DataLocale): string {
   const ui = menuUiText(locale)
@@ -427,7 +427,7 @@ export function SaveScreen() {
 
         {keys === 'answer' && (
           <ReportChoices
-            label="예 아니오"
+            label={`${menuUiText(locale).yes} · ${menuUiText(locale).no}`}
             labels={[entries[YES_NO.yes] ?? menuUiText(locale).yes, entries[YES_NO.no] ?? menuUiText(locale).no]}
             yes={yes}
             onHover={setYes}
@@ -437,7 +437,7 @@ export function SaveScreen() {
         {/* 마우스로도 누른다. 클릭도 사용자 동작이라 다운로드가 통과한다 */}
         {keys === 'retry' && (
           <ReportChoices
-            label="백업"
+            label={menuUiText(locale).backupButtons.join(' · ')}
             labels={menuUiText(locale).backupButtons}
             yes={yes}
             onHover={setYes}

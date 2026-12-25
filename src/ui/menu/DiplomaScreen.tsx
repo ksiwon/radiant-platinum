@@ -19,15 +19,13 @@ import { useMenuStore } from '../../state/menuStore'
 import { gameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import { KeyHints } from '../common/KeyHints'
+import { useFootWords } from './footWords'
 import { DIPLOMA_AT, DIPLOMA_H, DIPLOMA_W, diplomaCell, diplomaScale } from './recordsLayout'
 import { useMenuKeys } from './useMenuKeys'
 import * as own from './diploma.css'
 
 /** `diploma` 뱅크의 줄 자리 */
 const LINE = { player: 0, sinnoh: 1, national: 2, maker: 3 } as const
-
-/** 바닥 안내 */
-const FOOT = 'Z · X 닫기'
 
 /** 창 크기와 거기서 정한 종이 정수 배율. 창이 바뀌면 둘 다 다시 잰다 (바탕이 창을 채우는 배율도 창 크기를 따른다) */
 function useView(): { scale: 1 | 2 | 3 | 4, w: number, h: number } {
@@ -75,6 +73,7 @@ function artStyles(sheet: SpriteSheet, national: boolean, k: number, view: { w: 
 }
 
 export function DiplomaScreen() {
+  const foot = useFootWords()
   const back = useMenuStore((s) => s.back)
   const national = useMenuStore((s) => s.diplomaNational)
   const trainer = useSaveStore((s) => s.trainer)
@@ -128,7 +127,7 @@ export function DiplomaScreen() {
             </div>
           )}
       <div className={own.hint}>
-        <KeyHints text={FOOT} />
+        <KeyHints text={foot.anyClose} />
       </div>
     </div>
   )

@@ -19,7 +19,7 @@ interface ControlRow {
 /** 줄마다의 이름. 줄 차례는 아래 `controlRows`가 정한다 */
 const WHAT: Readonly<Record<KeyLocale, readonly string[]>> = {
   ko: [
-    '이동', '달리기', '결정·조사', '취소', '메뉴', '등록 도구', '자전거 단',
+    '이동', '달리기', '결정·조사', '취소', '메뉴', '등록 도구', '자전거 기어',
     '포켓치', '앱 넘기기', '시점',
   ],
   en: [

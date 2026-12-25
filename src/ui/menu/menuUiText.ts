@@ -73,40 +73,40 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     bagFoot: (mode, movable) => {
       switch (mode) {
         case 'normal': return `←→ 주머니 · ↑↓ 고르기 · Z 메뉴${movable ? ' · Shift 옮기기' : ''} · X 닫기`
-        case 'move': return '↑↓ 옮기기 · Z 놓기 · X 그만둔다'
-        case 'give': return '←→ 주머니 · ↑↓ 고르기 · Z 결정 · X 그만둔다'
-        case 'pick': return '↑↓ 고르기 · Z 결정 · X 그만둔다'
-        case 'menu': return '↑↓ 고르기 · Z 결정 · X 그만둔다'
-        case 'count': return '↑↓ 하나씩 · ←→ 열씩 · Z 결정 · X 그만둔다'
+        case 'move': return '↑↓ 옮기기 · Z 놓기 · X 취소'
+        case 'give': return '←→ 주머니 · ↑↓ 고르기 · Z 결정 · X 취소'
+        case 'pick': return '↑↓ 고르기 · Z 결정 · X 취소'
+        case 'menu': return '↑↓ 고르기 · Z 결정 · X 취소'
+        case 'count': return '↑↓ 하나씩 · ←→ 열씩 · Z 결정 · X 취소'
       }
     },
     bagRegistered: (_name, object, key) => `${object} ${key}에 등록했다!`,
     bagUnregistered: (name) => `${name}의 등록을 해제했다.`,
-    shopFootCount: '↑↓ 개수 · ←→ ±10 · Z 결정 · X 그만둔다',
-    shopFootConfirm: '↑↓ 고르기 · Z 결정 · X 그만둔다',
+    shopFootCount: '↑↓ 개수 · ←→ ±10 · Z 결정 · X 취소',
+    shopFootConfirm: '↑↓ 고르기 · Z 결정 · X 취소',
     shopFootNext: 'Z 다음',
-    shopFootList: '←→ 산다/판다 · ↑↓ 고르기 · Z 결정 · X 닫기',
+    shopFootList: '←→ 사기/팔기 · ↑↓ 고르기 · Z 결정 · X 닫기',
     shopFootListNoSell: '↑↓ 고르기 · Z 결정 · X 닫기',
     buy: '산다',
     sell: '판다',
     shopKinds: (count) => `${n(count)}종`,
-    saveAnswer: '←→ 고르기 · Z 결정 · X 그만둔다',
-    saveRetry: '←→ 고르기 · Z 결정',
+    saveAnswer: '↑↓ 고르기 · Z 결정 · X 취소',
+    saveRetry: '↑↓ 고르기 · Z 결정',
     saveClose: 'Z 닫기',
     backupDone: '백업 파일도 받았다',
     backupBlocked: '브라우저가 백업 파일 다운로드를 막았다. 리포트는 남아 있다',
-    saveFailedFile: '리포트는 못 썼지만 지금 판을 백업 파일로 받았다',
-    saveFailedBlocked: '리포트도 못 썼고 브라우저가 백업 파일도 막았다. 「백업 파일 받기」를 눌러 달라',
-    saveFailedQuota: '브라우저 저장 공간이 모자란다',
-    saveFailedOtherTab: '다른 탭 때문에 이 탭에서는 저장하지 않는다',
-    saveFailedUnknown: '브라우저 저장소에 쓰지 못했다',
+    saveFailedFile: '리포트는 저장하지 못했지만, 하던 모험을 백업 파일로 받았습니다.',
+    saveFailedBlocked: '리포트를 저장하지 못했고 백업 파일도 받지 못했습니다. 「백업 파일 받기」를 눌러 주세요.',
+    saveFailedQuota: '브라우저 저장 공간이 부족합니다.',
+    saveFailedOtherTab: '다른 탭에서 게임이 열려 있어 이 탭에서는 저장하지 않습니다.',
+    saveFailedUnknown: '브라우저 저장소에 저장하지 못했습니다.',
     yes: '예',
     no: '아니오',
     backupButtons: ['백업 파일 받기', '닫기'],
     boxFoot: (s) => {
       if (s.say) return 'Z 다음'
-      if (s.menu) return '↑↓ 고르기 · Z 결정 · X 그만둔다'
-      if (s.compare) return `↑↓←→ 고르기 · Z 올린다/내린다 · Tab ${s.comparePage} · X 닫기`
+      if (s.menu) return '↑↓ 고르기 · Z 결정 · X 취소'
+      if (s.compare) return `↑↓←→ 고르기 · Z 올리기/내리기 · Tab ${s.comparePage} · X 닫기`
       if (s.items) {
         return s.heldItem
           ? '↑↓←→ 옮기기 · Z 놓기 · Q/E 박스 · X 도구 돌려놓기'
@@ -117,8 +117,8 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
         : '↑↓←→ 고르기 · Z 메뉴 · Tab 파티/박스 · Q/E 박스 · X 닫기'
     },
     partyFootMenu: '↑↓ 고르기 · Z 결정 · X 되돌리기',
-    partyFootPick: '↑↓←→ 고르기 · Z 결정 · X 그만둔다',
-    partyFootUse: (tm) => `↑↓←→ 누구에게 · Z ${tm ? '가르친다' : '쓴다'} · X 그만둔다`,
+    partyFootPick: '↑↓←→ 고르기 · Z 결정 · X 취소',
+    partyFootUse: (tm) => `↑↓←→ 누구에게 · Z ${tm ? '가르치기' : '쓰기'} · X 취소`,
     partyFootHeld: '↑↓←→ 옮기기 · Z 놓기 · X 되돌리기',
     partyFootList: '↑↓←→ 고르기 · Z 메뉴 · X 닫기',
     boxNote: (here, size, total, capacity, party, partyMax) =>
@@ -150,8 +150,8 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     buy: 'Buy',
     sell: 'Sell',
     shopKinds: (count) => `${n(count)} kinds`,
-    saveAnswer: '←→ Select · Z Confirm · X Cancel',
-    saveRetry: '←→ Select · Z Confirm',
+    saveAnswer: '↑↓ Select · Z Confirm · X Cancel',
+    saveRetry: '↑↓ Select · Z Confirm',
     saveClose: 'Z Close',
     backupDone: 'Backup file saved too',
     backupBlocked: 'The browser blocked the backup download. Your report is still saved',
@@ -211,8 +211,8 @@ export const MENU_UI_TEXT: Readonly<Record<DataLocale, MenuUiText>> = {
     buy: 'かう',
     sell: 'うる',
     shopKinds: (count) => `${n(count)}しゅるい`,
-    saveAnswer: '←→\u3000えらぶ\u3000·\u3000Z\u3000けってい\u3000·\u3000X\u3000やめる',
-    saveRetry: '←→\u3000えらぶ\u3000·\u3000Z\u3000けってい',
+    saveAnswer: '↑↓\u3000えらぶ\u3000·\u3000Z\u3000けってい\u3000·\u3000X\u3000やめる',
+    saveRetry: '↑↓\u3000えらぶ\u3000·\u3000Z\u3000けってい',
     saveClose: 'Z\u3000とじる',
     backupDone: 'バックアップの\u3000ファイルも\u3000うけとった',
     backupBlocked: 'ブラウザが\u3000バックアップの\u3000ダウンロ－ドを\u3000とめた。\u3000レポ－トは\u3000のこっている',

@@ -229,8 +229,8 @@ describe('바닥 안내와 비교 막대', () => {
     expect(boxFoot(base, modes)).toBe('↑↓←→ 고르기 · Z 메뉴 · Tab 파티/박스 · Q/E 박스 · X 닫기')
     expect(boxFoot({ ...base, held: true }, modes)).toBe('↑↓←→ 옮기기 · Z 놓기 · Q/E 박스 · X 되돌리기')
     expect(boxFoot({ ...base, say: true }, modes)).toBe('Z 다음')
-    expect(boxFoot({ ...base, menu: true }, modes)).toBe('↑↓ 고르기 · Z 결정 · X 그만둔다')
-    expect(boxFoot({ ...base, mode: 4 }, modes)).toBe('↑↓←→ 고르기 · Z 올린다/내린다 · Tab 능력치 · X 닫기')
+    expect(boxFoot({ ...base, menu: true }, modes)).toBe('↑↓ 고르기 · Z 결정 · X 취소')
+    expect(boxFoot({ ...base, mode: 4 }, modes)).toBe('↑↓←→ 고르기 · Z 올리기/내리기 · Tab 능력치 · X 닫기')
     expect(boxFoot({ ...base, mode: 3, heldItem: true }, modes)).toContain('X 도구 돌려놓기')
   })
 

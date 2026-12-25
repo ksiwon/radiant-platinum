@@ -26,7 +26,7 @@ interface FootWords {
 export const FOOT_WORDS: Record<DataLocale, FootWords> = {
   ko: {
     pick: '↑↓ 고르기 · Z 결정', close: 'X 닫기', stop: 'X 중지', undoOne: 'X 한 마리 되돌리기',
-    cancel: 'X 그만둔다', anyClose: 'Z · X 닫기', next: 'Z 계속', skip: 'Z 넘기기', toTitle: 'Z 타이틀로',
+    cancel: 'X 취소', anyClose: 'Z · X 닫기', next: 'Z 계속', skip: 'Z 넘기기', toTitle: 'Z 타이틀로',
   },
   en: {
     pick: '↑↓ Select · Z Confirm', close: 'X Close', stop: 'X Stop', undoOne: 'X Undo last pick',

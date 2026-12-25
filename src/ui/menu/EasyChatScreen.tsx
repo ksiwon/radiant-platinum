@@ -20,6 +20,7 @@ import { fieldScripts } from '../../engine/script/field'
 import { useMenuStore } from '../../state/menuStore'
 import { gameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
+import { useScreenWords } from './screenWords'
 import { loadWordLookup, type WordLookup } from './easyChatWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { MAIL_WORDS_PER_LINE } from '../../engine/world/mail'
@@ -29,6 +30,7 @@ import { MailSheet, mailSheetIcons } from './MailSheet'
 import { SHEET_W } from './mailSheet.css'
 
 export function EasyChatScreen() {
+  const foot = useScreenWords().easyChat
   const back = useMenuStore((s) => s.back)
   const setWord = useMenuStore((s) => s.setMailWord)
   const mail = useMenuStore((s) => s.mail)
@@ -116,11 +118,11 @@ export function EasyChatScreen() {
 
   return (
     <MenuScreen
-      title={say[0] ?? '단어를 선택하세요.'}
+      title={say[0] ?? foot.title}
       note={nameOf(group) || undefined}
       foot={inWords
-        ? '↑↓ 단어 · Q/E 한 쪽씩 · Z 넣는다 · X 무리로'
-        : '↑↓ 무리 · Z 연다 · X 비우고 나간다'}
+        ? foot.words
+        : foot.groups}
     >
       <EasyChatFrame
         sheetWidth={SHEET_W}

@@ -20,6 +20,7 @@ import { useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { BadgeRail } from '../common/BadgeRail'
+import { screenWords, useScreenWords } from './screenWords'
 import { dexCounts } from './dexCounts'
 import { monIconAt } from './pokeIcon'
 import * as own from './saveScreen.css'
@@ -97,7 +98,7 @@ function useReportFacts(): ReportFacts {
 
   return {
     place,
-    player: trainer.name || '이름 없음',
+    player: trainer.name || screenWords(locale).report.noName,
     gender: trainer.gender,
     badges,
     badgeCount: countBits(badges, BADGES),
@@ -105,10 +106,10 @@ function useReportFacts(): ReportFacts {
     dex: totals.ready ? totals.seen : sawAny ? null : 0,
     playtime: clock(trainer.playtimeMs),
     labels: {
-      player: labels[SAVE_INFO.player] ?? '주인공',
-      badges: labels[SAVE_INFO.badges] ?? '가진 배지',
-      pokedex: labels[SAVE_INFO.pokedex] ?? '포켓몬 도감',
-      playtime: labels[SAVE_INFO.playtime] ?? '플레이 시간',
+      player: labels[SAVE_INFO.player] ?? '',
+      badges: labels[SAVE_INFO.badges] ?? '',
+      pokedex: labels[SAVE_INFO.pokedex] ?? '',
+      playtime: labels[SAVE_INFO.playtime] ?? '',
     },
   }
 }
@@ -125,6 +126,7 @@ type SheetState = 'idle' | 'writing' | 'done'
 
 export function SaveInfo({ state = 'idle' }: { state?: SheetState }) {
   const facts = useReportFacts()
+  const words = useScreenWords()
   const party = useSaveStore((s) => s.party)
   const [icons, setIcons] = useState<PokeIcons | undefined>(undefined)
   useEffect(() => {
@@ -155,7 +157,7 @@ export function SaveInfo({ state = 'idle' }: { state?: SheetState }) {
           <dt>{facts.labels.player}</dt>
           <dd>{facts.player}</dd>
           <dt>{facts.labels.badges}</dt>
-          <dd>{facts.badgeCount}개</dd>
+          <dd>{words.report.badges(facts.badgeCount)}</dd>
           {/* **본 수**다 — 도감을 받기 전에는 0이고, 0이면 줄째로 안 찍는다 (`SaveInfo_Init`의 `Pokedex_CountSeen` · `SaveInfoWindow_PrintText`) */}
           {facts.dex !== 0 && <>
             <dt>{facts.labels.pokedex}</dt>
@@ -169,7 +171,7 @@ export function SaveInfo({ state = 'idle' }: { state?: SheetState }) {
       <div className={own.badges}><BadgeRail badges={facts.badges} size={BADGE_SIZE} /></div>
       {/* 파티가 없으면(박사에게 받기 전) 줄과 그 위 점선을 통째로 뺀다 — 빈 점 여섯을 늘어놓지 않는다 */}
       {party.length > 0 && (
-        <div className={own.party} role="group" aria-label="파티">
+        <div className={own.party} role="group" aria-label={words.report.party}>
           {Array.from({ length: PARTY_SLOTS }, (_, i) => {
             const mon = party[i]
             return mon

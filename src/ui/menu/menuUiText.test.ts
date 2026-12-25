@@ -67,7 +67,7 @@ describe('세 언어가 같은 칸을 다 채운다', () => {
 describe('한국어는 화면에 있던 문장 그대로다', () => {
   it('가방', () => {
     expect(bagFoot('normal', true, 'ko')).toBe('←→ 주머니 · ↑↓ 고르기 · Z 메뉴 · Shift 옮기기 · X 닫기')
-    expect(bagFoot('count', false, 'ko')).toBe('↑↓ 하나씩 · ←→ 열씩 · Z 결정 · X 그만둔다')
+    expect(bagFoot('count', false, 'ko')).toBe('↑↓ 하나씩 · ←→ 열씩 · Z 결정 · X 취소')
     expect(MENU_UI_TEXT.ko.bagUnregistered('몬스터볼')).toBe('몬스터볼의 등록을 해제했다.')
   })
 

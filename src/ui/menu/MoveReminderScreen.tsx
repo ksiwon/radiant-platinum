@@ -31,6 +31,7 @@ import { TypeBadge } from '../common/TypeBadge'
 import { WaitDial } from '../common/WaitDial'
 import { YesNo } from '../common/YesNo'
 import { PIXEL } from '../theme/scale'
+import { screenWords } from './screenWords'
 import { MenuScreen } from './MenuScreen'
 import { MOVES_MAX, REMINDER_LABEL, maxPpIn, pagesOf, placeMove, reminderLines, windowTop } from './moveReminderFlow'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
@@ -62,7 +63,7 @@ export function reminderFoot(forgetting: boolean, locale: DataLocale = 'ko'): st
  * 안내(`BATTLE_WORDS`)와 같은 말이다
  */
 const REMINDER_FOOT: Record<DataLocale, readonly [string, string]> = {
-  ko: ['↑↓ 고르기 · Z 가르친다 · X 그만둔다', '↑↓ 잊을 기술 · Z 결정 · X 닫기'],
+  ko: ['↑↓ 고르기 · Z 가르치기 · X 취소', '↑↓ 잊을 기술 · Z 결정 · X 닫기'],
   en: ['↑↓ Select · Z Teach · X Cancel', '↑↓ Move to forget · Z Confirm · X Close'],
   ja: ['↑↓ 選ぶ · Z おしえる · X やめる', '↑↓ 忘れるわざ · Z 決定 · X 閉じる'],
 }
@@ -308,7 +309,7 @@ export function MoveReminderScreen() {
 
   return (
     <MenuScreen
-      title={tutor ? '기술가르침' : '기술 되살리기'}
+      title={tutor ? screenWords(locale).reminder.tutor : screenWords(locale).reminder.relearn}
       note={mon ? reminderNote(mon, speciesNames) : undefined}
       foot={reminderFoot(forgetting, locale)}
       message={(

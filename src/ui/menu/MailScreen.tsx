@@ -26,8 +26,11 @@ import {
   MAIL_LINES, MAIL_WORDS_PER_LINE, mailItemOfType, writeMail,
 } from '../../engine/world/mail'
 import { useMenuStore } from '../../state/menuStore'
-import { gameLocale } from '../../state/optionsStore'
+import { gameLocale, useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
+import type { DataLocale } from '../../data/gameData'
+import { footWords } from './footWords'
+import { screenWords } from './screenWords'
 import { loadWordLookup, type WordLookup } from './easyChatWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { POCKET_MAIL } from './BagScreen'
@@ -47,8 +50,8 @@ export function mailPaperName(type: number, itemNames: readonly string[]): strin
 }
 
 /** 바닥 안내. 롬이 「메일」·「단어」라고 부르니 안내도 그 말을 쓴다 */
-export function mailFoot(writing: boolean): string {
-  return writing ? '화살표 키 자리 · Z 단어 · 마지막 칸에서 Z 결정 · X 그만둔다' : 'X 닫기'
+export function mailFoot(writing: boolean, locale: DataLocale = 'ko'): string {
+  return writing ? screenWords(locale).mail.writing : footWords(locale).close
 }
 
 /**
@@ -63,6 +66,7 @@ export function readingMail(
 }
 
 export function MailScreen() {
+  const locale = useGameLocale()
   const back = useMenuStore((s) => s.back)
   const closeAll = useMenuStore((s) => s.closeAll)
   const openEasyChat = useMenuStore((s) => s.openEasyChat)
@@ -107,7 +111,7 @@ export function MailScreen() {
 
   const attach = (): void => {
     if (mail?.mode !== 'write') return
-    if (!filled) { setNotice(say[2] ?? '단어를 넣어 주십시오'); return }
+    if (!filled) { setNotice(say[2] ?? screenWords(locale).mail.needWord); return }
     const target = party[mail.slot]
     if (!target) return
     const written = writeMail(mail.type, {
@@ -176,9 +180,9 @@ export function MailScreen() {
 
   return (
     <MenuScreen
-      title={writing ? '메일' : held?.trainerName ?? '메일'}
+      title={writing ? screenWords(locale).mail.title : held?.trainerName ?? screenWords(locale).mail.title}
       note={mailPaperName(type, itemNames) || undefined}
-      foot={mailFoot(writing)}
+      foot={mailFoot(writing, locale)}
       variant="center"
       width={own.WIDTH}
     >
@@ -201,7 +205,7 @@ export function MailScreen() {
               className={at >= SLOTS ? own.actOn : own.act}
               onClick={() => { setNotice(null); attach() }}
             >
-              {say[0] ?? '결정'}
+              {say[0] ?? screenWords(locale).name.ok}
             </button>
           </div>
         )}

@@ -151,7 +151,7 @@ const FLY_WORDS: Record<DataLocale, {
   move: string, spots: string, zoom: string, whole: string, fly: string, close: string, notYet: string, flyHere: string,
 }> = {
   ko: {
-    move: '옮기기', spots: '날 수 있는 곳', zoom: '확대', whole: '전체', fly: '날아간다', close: '닫기',
+    move: '옮기기', spots: '날 수 있는 곳', zoom: '확대', whole: '전체', fly: '날아가기', close: '닫기',
     notYet: '아직 가 본 적이 없다', flyHere: '여기로 날아간다',
   },
   en: {

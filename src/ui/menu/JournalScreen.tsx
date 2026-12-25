@@ -16,11 +16,13 @@ import {
 import { loadUiText } from '../../data/uiText'
 import { mapById } from '../../engine/map/world'
 import { useMenuStore } from '../../state/menuStore'
-import { gameLocale } from '../../state/optionsStore'
+import { gameLocale, useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import {
   bookmarkLabels, journalPage, nextPage, type JournalNames, type JournalPage,
 } from './journalLines'
+import { footWords } from './footWords'
+import { screenWords } from './screenWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { MenuScreen } from './MenuScreen'
 import { PaperSheet } from './PaperSheet'
@@ -30,6 +32,8 @@ import * as own from './journalScreen.css'
 const RINGS = 5
 
 export function JournalScreen() {
+  const locale = useGameLocale()
+  const words = screenWords(locale).journal
   const back = useMenuStore((s) => s.back)
   const journal = useSaveStore((s) => s.journal)
   const rivalName = useSaveStore((s) => s.rivalName)
@@ -92,9 +96,9 @@ export function JournalScreen() {
 
   return (
     <MenuScreen
-      title="모험노트"
+      title={words.title}
       note={count > 0 ? `${String(at + 1)} / ${String(count)}` : undefined}
-      foot={count > 1 ? '←→ 쪽 넘기기 · X 닫기' : 'X 닫기'}
+      foot={count > 1 ? words.turn : footWords(locale).close}
     >
       <div className={own.body}>
         {/* key가 쪽이라 쪽이 바뀔 때마다 새로 서며 움직임이 다시 돈다 */}
@@ -107,7 +111,7 @@ export function JournalScreen() {
           style={{ ['--turn' as string]: dir.current > 0 ? '8px' : '-8px' }}
         >
           {shown === null
-            ? <p className={own.blank}>아직 아무것도 적혀 있지 않다</p>
+            ? <p className={own.blank}>{words.blank}</p>
             : (
               <>
                 <div className={own.dateRow}>

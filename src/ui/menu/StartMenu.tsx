@@ -25,6 +25,7 @@ import { worldState } from '../../state/worldState'
 import { KeyHints } from '../common/KeyHints'
 import { bandAt } from '../common/pickBand'
 import { LINE } from '../theme/scale'
+import { useScreenWords } from './screenWords'
 import { clampCursor, useMenuKeys, wrapCursor } from './useMenuKeys'
 import { loadBagData } from './BagScreen'
 import { menuIcon, warnMenuIconsMissing } from './menuIcon'
@@ -43,9 +44,6 @@ interface Entry {
   label: string
   go: () => void
 }
-
-/** 레일 아래 안내 — 키 글자만 키캡으로 감싼다. 「닫기」 한 동사다 (SYSTEM §0 L6) */
-const FOOT = '↑↓ 고르기 · Z 결정 · X 닫기'
 
 /** 고른 줄의 가운데가 화면 위에서 몇 px인가 — 엿보기가 이 높이에 앉는다 */
 function rowCenterY(at: number): number {
@@ -118,6 +116,7 @@ export function StartMenu() {
   const viewportH = useViewportHeight()
   // 설정의 언어. 바뀌면 글을 그 언어로 다시 받는다
   const locale = useGameLocale()
+  const words = useScreenWords()
 
   useEffect(() => {
     let alive = true
@@ -310,7 +309,7 @@ export function StartMenu() {
             </div>
           </div>
         </div>
-        <div className={own.foot}><KeyHints text={FOOT} /></div>
+        <div className={own.foot}><KeyHints text={words.start} /></div>
       </div>
     </div>
   )

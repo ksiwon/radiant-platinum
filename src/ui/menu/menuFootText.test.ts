@@ -15,6 +15,8 @@ const { flyCaption } = await import('./FlyScreen')
 const { reminderFoot, reminderNote } = await import('./MoveReminderScreen')
 const { mailFoot, mailPaperName } = await import('./MailScreen')
 const { NAME_HINT } = await import('./NameScreen')
+const { SCREEN_WORDS } = await import('./screenWords')
+const { footWords } = await import('./footWords')
 
 const source = (file: string): string => readFileSync(resolve(__dirname, file), 'utf8')
 
@@ -56,7 +58,7 @@ describe('기술 떠올리기 머리', () => {
 
   it('바닥은 명사형이다', () => {
     expect(reminderFoot(true)).toBe('↑↓ 잊을 기술 · Z 결정 · X 닫기')
-    expect(reminderFoot(false)).toBe('↑↓ 고르기 · Z 가르친다 · X 그만둔다')
+    expect(reminderFoot(false)).toBe('↑↓ 고르기 · Z 가르치기 · X 취소')
   })
 
   it('en · ja도 같은 자리에 있다', () => {
@@ -76,13 +78,14 @@ describe('메일 화면', () => {
   })
 
   it('바닥은 롬 말(단어)과 조작 쪽지 말(화살표 키)을 쓴다', () => {
-    expect(mailFoot(true)).toBe('화살표 키 자리 · Z 단어 · 마지막 칸에서 Z 결정 · X 그만둔다')
+    expect(mailFoot(true)).toBe('화살표 키 자리 · Z 단어 · 마지막 칸에서 Z 결정 · X 취소')
     expect(mailFoot(false)).toBe('X 닫기')
   })
 
   it('제목은 메일이다', () => {
     const text = source('MailScreen.tsx')
-    expect(text).toContain(`title={writing ? '메일' : held?.trainerName ?? '메일'}`)
+    expect(SCREEN_WORDS.ko.mail.title).toBe('메일')
+    expect(text).toContain('held?.trainerName ?? screenWords(locale).mail.title')
     expect(text).not.toMatch(/'편지지 |'편지'/)
   })
 })
@@ -100,7 +103,7 @@ withData('names/items.ko.json')('롬 도구 이름표', () => {
 describe('이름 짓기 안내', () => {
   it('Enter와 Esc를 말한다 — 글자를 치는 자리라 Z·X가 아니다', () => {
     expect(NAME_HINT).toBe('Enter 결정 · Esc 그대로 두기')
-    expect(source('NameScreen.tsx')).toContain('{NAME_HINT}')
+    expect(source('NameScreen.tsx')).toContain('{words.hint}')
   })
 })
 
@@ -109,18 +112,15 @@ describe('바닥 안내 표기', () => {
     for (const file of ['BerryTagScreen.tsx', 'DiplomaScreen.tsx', 'MailScreen.tsx']) {
       expect(source(file)).not.toContain('닫는다')
     }
-    expect(source('BerryTagScreen.tsx')).toContain('Z · X 닫기')
-    expect(source('DiplomaScreen.tsx')).toContain('Z · X 닫기')
+    expect(footWords('ko').anyClose).toBe('Z · X 닫기')
+    for (const file of ['BerryTagScreen.tsx', 'DiplomaScreen.tsx']) expect(source(file)).toContain('foot.anyClose')
   })
 
   it('쪽 넘기기는 Q/E, 화살표는 붙여 쓴다', () => {
-    for (const file of ['EasyChatScreen.tsx', 'EasyChatAskScreen.tsx']) {
-      const text = source(file)
-      expect(text).not.toContain('Q E')
-      expect(text).toContain('↑↓ 단어 · Q/E 한 쪽씩')
-      expect(text).not.toMatch(/'[^'\n]*낱말[^'\n]*'/)
-    }
-    expect(source('JournalScreen.tsx')).toContain('←→ 쪽 넘기기')
-    expect(source('JournalScreen.tsx')).not.toContain('← →')
+    const ko = SCREEN_WORDS.ko
+    expect(ko.easyChat.words).toContain('↑↓ 단어 · Q/E 한 쪽씩')
+    expect(ko.journal.turn).toContain('←→ 쪽 넘기기')
+    expect(JSON.stringify(ko)).not.toMatch(/Q E|← →|낱말|그만둔다|닫는다/)
+    for (const file of ['EasyChatScreen.tsx', 'EasyChatAskScreen.tsx']) expect(source(file)).toContain('foot.words')
   })
 })

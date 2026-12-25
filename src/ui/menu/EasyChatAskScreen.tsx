@@ -16,6 +16,7 @@ import { fieldScripts } from '../../engine/script/field'
 import { useEasyChatAskStore } from '../../state/easyChatAskStore'
 import { gameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
+import { useScreenWords } from './screenWords'
 import { loadWordLookup, type WordLookup } from './easyChatWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { YesNo } from '../common/YesNo'
@@ -45,6 +46,7 @@ type Place =
   | { at: 'note' }
 
 export function EasyChatAskScreen() {
+  const foot = useScreenWords().easyChat
   const ask = useEasyChatAskStore((s) => s.ask)
   const finish = useEasyChatAskStore((s) => s.finish)
   const pokedex = useSaveStore((s) => s.pokedex)
@@ -155,10 +157,10 @@ export function EasyChatAskScreen() {
     <MenuScreen
       title={line ?? ''}
       note={picking ? nameOf(group) || undefined : undefined}
-      foot={place.at === 'words' ? '↑↓ 단어 · Q/E 한 쪽씩 · Z 넣는다 · X 무리로'
-        : place.at === 'groups' ? '↑↓ 무리 · Z 연다 · X 칸으로'
-          : place.at === 'ask' ? '↑↓ · Z 결정'
-            : '←→ 칸 · ↓ 결정/그만둔다 · Z 단어 · X 그만둔다'}
+      foot={place.at === 'words' ? foot.words
+        : place.at === 'groups' ? foot.askGroups
+          : place.at === 'ask' ? foot.ask
+            : foot.slots}
     >
       <EasyChatFrame
         sheetWidth={SHEET_W_ASK}

@@ -23,6 +23,7 @@ import { SCRIPT_VS_SEEKER } from '../../scene/vsSeeker'
 import type { MenuScreen as MenuScreenName } from '../../state/menuStore'
 import { useSaveStore } from '../../state/saveStore'
 import { gameLocale } from '../../state/optionsStore'
+import { screenWords } from './screenWords'
 import { worldState } from '../../state/worldState'
 import { useMenuStore } from '../../state/menuStore'
 import { fillMenuText, loadUiText } from '../../data/uiText'
@@ -197,7 +198,7 @@ export function performItemAction(action: FieldItemAction, deps: ItemActionDeps)
     case 'escapeRope':
       // 빙글 돌며 하얗게 덮이고 굴 입구에 선다 (`FieldWarp_InitEscapeRope` · `scene/fieldMoveTask`).
       // 도착해서는 남쪽을 보고 선다 — 원작 들어오는 동작(`sFadeInWarpAnimation`)이 남쪽에서 끝난다
-      if (!beginEscapeRope()) { deps.say('돌아갈 자리가 없다.'); return false }
+      if (!beginEscapeRope()) { deps.say(screenWords(gameLocale()).noWayBack); return false }
       deps.consume(deps.pocket, deps.item, 1)
       deps.closeAll()
       return true

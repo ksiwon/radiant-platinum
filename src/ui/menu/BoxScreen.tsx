@@ -596,7 +596,7 @@ export function BoxScreen() {
       if (say !== null || menu !== null) return false
       // 비교하기에서는 Tab이 쪽을 넘긴다 (`enum CompareMode`)
       if (mode === BOX_MODE.compare) {
-        setComparePage((p) => wrapCursor(p, 1, COMPARE_PAGES.length))
+        setComparePage((p) => wrapCursor(p, 1, COMPARE_PAGES))
         return
       }
       setCursor((c) => ({ pane: c.pane === 'box' ? 'party' : 'box', at: 0 }))

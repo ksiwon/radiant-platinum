@@ -26,6 +26,7 @@ import { YesNo } from '../common/YesNo'
 import { SealIcon } from '../common/SealIcon'
 import { useSheet } from '../common/useSheet'
 import { LINE, PIXEL } from '../theme/scale'
+import { useScreenWords } from './screenWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { MenuScreen } from './MenuScreen'
 import * as css from './capsuleScreen.css'
@@ -54,6 +55,7 @@ function cellOf(slot: number): { gridColumn: number, gridRow: number } {
 export function CapsuleScreen() {
   const back = useMenuStore((s) => s.back)
   const locale = useGameLocale()
+  const words = useScreenWords()
   const sealCase = useSaveStore((s) => s.sealCase)
   const capsules = useSaveStore((s) => s.capsules)
   const party = useSaveStore((s) => s.party)
@@ -287,7 +289,7 @@ export function CapsuleScreen() {
     <MenuScreen
       title={titleName}
       note={mode === 'slots' || mode === 'seals' || mode === 'quitAsk' ? String(at + 1) : ''}
-      foot="↑↓ 고르기 · Z 결정 · X 그만둔다"
+      foot={words.capsule}
       message={<MessageDock lines={dock} when={dock !== ''} />}
     >
       <div className={css.body}>

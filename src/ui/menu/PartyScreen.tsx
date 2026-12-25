@@ -34,6 +34,7 @@ import { EASY_CHAT_WORD_NONE } from '../../engine/world/easyChat'
 import { useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import type { PokemonInstance } from '../../engine/pokemon/instance'
+import { useScreenWords } from './screenWords'
 import { OWN_SOUND, clampCursor, useMenuKeys, wrapCursor } from './useMenuKeys'
 import { menuUiText } from './menuUiText'
 import { loadDialogueBank, loadItems, loadMoves, type ItemTable, type MoveTable } from '../../data/gameData'
@@ -215,6 +216,7 @@ export function PartyScreen() {
   const [species, setSpecies] = useState<SpeciesTable | null>(null)
   // 설정의 언어. 바뀌면 이름과 설명을 그 언어로 다시 받는다
   const locale = useGameLocale()
+  const words = useScreenWords()
   const [names, setNames] = useState<string[]>([])
   const [moveNames, setMoveNames] = useState<string[]>([])
   // 스크립트가 준 자리, 이 화면이 연 요약에서 돌아왔으면 요약이 닫힌 자리 (`StartMenu_ExitSummary`)
@@ -427,11 +429,11 @@ export function PartyScreen() {
   const runFieldMove = (move: number): void => {
     if (runMenuMove(move)) return
     const verdict = fieldMoveFromMenu(move)
-    if (verdict === null) { setNotice('밖에서는 쓸 수 없는 기술이다.'); return }
+    if (verdict === null) { setNotice(words.party.notOutside); return }
     if (verdict === 'fly') { push('fly'); return }
     if (verdict === 'used') { closeAll(); return }
     const line = DENIAL_LINE[verdict]
-    setNotice(line === undefined ? '그 기술을 쓸 수 있는 포켓몬이 없다.' : plainText(partyText[line]))
+    setNotice(line === undefined ? words.party.nobodyKnows : plainText(partyText[line]))
   }
 
   /**
@@ -517,7 +519,7 @@ export function PartyScreen() {
    * ⚠️ **우편함이 꽉 차면 안 뗀다.** 떼고 나서 넣을 데가 없으면 편지가 사라진다
    */
   const takeMail = (): void => {
-    if (!selected?.mail) { setNotice('메일을 지니고 있지 않다.'); return }
+    if (!selected?.mail) { setNotice(words.party.noMail); return }
     const moved = toMailbox(useSaveStore.getState().mailbox, selected.mail)
     if (!moved) { setNotice(plainText(partyText[MAILBOX_FULL_LINE]) || null); return }
     const next = [...party]
@@ -861,7 +863,7 @@ export function PartyScreen() {
     // 「효과 없음」이라 뒤로 흘리면 아무 일도 안 일어난다 (PARITY §3.4)
     if (usingItem.item === ITEM_GRACIDEA) {
       const hour = worldState.time.gameHour
-      if (!canShayminSky(selected, hour)) { setNotice('효과가 없을 것 같다.'); return }
+      if (!canShayminSky(selected, hour)) { setNotice(words.party.noEffect); return }
       const forms = formTables(species, tables.moves)
       if (!forms) return
       // ⚠️ **한 프레임에 안 바꾼다.** 원작은 입자를 세우고 **서른다섯 프레임째**에
@@ -883,7 +885,7 @@ export function PartyScreen() {
       }, (beats.swap * 1000) / 60)
       window.setTimeout(() => {
         void music.playCry(swapped.species)
-        setNotice(`${swapped.nickname ?? names[swapped.species] ?? ''}의 모습이 바뀌었다!`)
+        setNotice(words.party.changed(swapped.nickname ?? names[swapped.species] ?? ''))
       }, (beats.end * 1000) / 60)
       return
     }
@@ -894,8 +896,8 @@ export function PartyScreen() {
     // ⚠️ **알에게는 못 준다** — 알은 아무것도 안 지닌다
     if (usingItem.use === 'mail') {
       const type = mailTypeOfItem(usingItem.item)
-      if (type === null) { setNotice('지금은 쓸 수 없다.'); return }
-      if (selected.isEgg) { setNotice('알에게는 지니게 할 수 없다.'); return }
+      if (type === null) { setNotice(words.party.notNow); return }
+      if (selected.isEgg) { setNotice(words.party.notEgg); return }
       if (selected.heldItem !== 0) { setNotice(plainText(partyText[MAIL_NEEDS_EMPTY_HAND_LINE]) || null); return }
       openMail({ mode: 'write', type, item: usingItem.item, slot: at, lines: emptyMailLines() })
       return
@@ -973,7 +975,7 @@ export function PartyScreen() {
     if (usingItem.use === 'tmhm') {
       const index = tmIndex(item)
       const move = tmMove(item, tables.items.tmMoves)
-      if (index === null || move === null) { setNotice('가르칠 수 없다.'); return }
+      if (index === null || move === null) { setNotice(words.party.cannotTeach); return }
       const spec: Learning = { kind: 'tm', item: usingItem.item, pocket: item.pocket ?? 0, index, move, slot: at }
       /**
        * 갈래는 원작의 `PartyMenu_TeachMove_Check`가 넷으로 가른다.

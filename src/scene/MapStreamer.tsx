@@ -45,7 +45,7 @@ import {
 } from '../engine/script/vars'
 import { installFieldServices, rememberPreviousMap } from './fieldServices'
 import { loadGenericNames, pickName, type NameKind } from '../data/genericNames'
-import { loadDialogueBank } from '../data/gameData'
+import { loadDialogueBank, loadLocationNames } from '../data/gameData'
 
 /** `TEXT_BANK_COUNTERPART_NAMES` (`generated/text_banks.txt`) */
 const COUNTERPART_NAMES_BANK = 553
@@ -412,12 +412,14 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
     return world.areas?.[area]?.tex ?? 0
   }, [mapId])
 
+  // ⚠️ ref다 — 상태로 들면 언어를 바꿀 때 `enter`가 새로 만들어져 도착 처리가 다시 돈다
+  const placeNames = useRef<readonly string[]>(locationNames)
   const displayName = useCallback(
     (mapId: number) => {
       const m = mapById(mapId)
-      return m ? (locationNames[m.label] ?? m.name) : null
+      return m ? (placeNames.current[m.label] ?? m.name) : null
     },
-    [locationNames],
+    [],
   )
 
   /**
@@ -724,9 +726,9 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
     })
     return () => {
       cancel()
+      dropResumeCover()
       forget()
     }
-      dropResumeCover()
   }, [initial, spawn, enter, setZone, publishMap, devWarp, forget, restoreTry])
 
   // 실패 화면이 부를 손잡이를 걸어 둔다. 마운트 밖에서는 눌릴 일이 없다
@@ -833,8 +835,16 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
     loadDialogueBank(locale, COUNTERPART_NAMES_BANK)
       .then((got) => { if (alive) setCounterpartNames(got) })
       .catch(() => { /* 이름이 비면 대사에 빈칸이 난다 */ })
+    // 지금 선 곳의 이름도 새 말로 — 맵을 옮길 때까지 옛 말로 남았다
+    loadLocationNames(locale)
+      .then((got) => {
+        if (!alive) return
+        placeNames.current = got
+        if (world.mapId >= 0) setZone(displayName(world.mapId))
+      })
+      .catch(() => { /* 지역명만 옛 말로 남는다 */ })
     return () => { alive = false }
-  }, [locale])
+  }, [locale, setZone, displayName])
 
   // 플래그·변수를 붓는다. 새 판이면 원작의 초기화 스크립트를 **돌려서** 세운다 —
   // 그 표는 NPC 130여 명을 숨기는 플래그고, 손으로 옮기면 베끼는 것이 된다.

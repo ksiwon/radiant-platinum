@@ -161,7 +161,7 @@ describe('글', () => {
   })
 
   it('바닥 안내는 「X 닫기」이고 보기 전용은 날기를 안 말한다', () => {
-    expect(flyFoot(false, false)).toBe('↑↓←→ 옮기기 · Q/E 날 수 있는 곳 · Tab 확대 · Z 날아간다 · X 닫기')
+    expect(flyFoot(false, false)).toBe('↑↓←→ 옮기기 · Q/E 날 수 있는 곳 · Tab 확대 · Z 날아가기 · X 닫기')
     expect(flyFoot(true, false)).toContain('Tab 전체')
     expect(flyFoot(false, true)).not.toContain('Z')
     expect(flyFoot(false, true)).toContain('X 닫기')

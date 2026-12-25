@@ -29,7 +29,7 @@ export const DEX_WORDS: Record<DataLocale, DexWords> = {
   ko: {
     title: '도감', titleNational: '전국도감', dexRow: '도감', sinnoh: '신오', national: '전국',
     caughtOnly: '잡아 본 것만 나온다',
-    searchFoot: '↑↓ 줄 · ←→ 값 · Z 닫기 · X 물음을 지운다',
+    searchFoot: '↑↓ 줄 · ←→ 값 · Z 닫기 · X 물음 지우기',
     tuneFoot: (chorus, pan) => `←→ 볼 · ↑↓ 높낮이 · Q/E ${chorus}·${pan} · Z 재생 · Shift X 나가기`,
     areaFoot: '↑↓ 고르기 · ←→ 쪽 · Shift 시간대 · Tab 검색 · Z 울음소리 · X 닫기',
     cryFoot: '↑↓ 고르기 · ←→ 쪽 · Z 재생 · Shift 조절 · Tab 검색 · X 닫기',

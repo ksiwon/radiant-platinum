@@ -26,8 +26,10 @@ import {
 } from '../../engine/world/mail'
 import type { PokemonInstance } from '../../engine/pokemon/instance'
 import { useMenuStore } from '../../state/menuStore'
-import { gameLocale } from '../../state/optionsStore'
+import { gameLocale, useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
+import type { DataLocale } from '../../data/gameData'
+import { screenWords } from './screenWords'
 import { loadWordLookup, type WordLookup } from './easyChatWords'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { POCKET_MAIL } from './BagScreen'
@@ -78,11 +80,11 @@ type Open =
   | { kind: 'pick'; purpose: 'give' | 'write' }
 
 /** 바닥 안내. 메뉴가 떠 있으면 그 단계의 키만 적는다 */
-export function mailboxFoot(open: Open['kind'] | null, empty = false): string {
+export function mailboxFoot(open: Open['kind'] | null, empty = false, locale: DataLocale = 'ko'): string {
+  const words = screenWords(locale).mailbox
   // 빈 메일박스에서는 고를 것도 결정할 것도 없다
-  if (empty) return 'X 닫기'
-  if (open === null) return '↑↓ 고르기 · Z 결정 · X 닫기'
-  return '↑↓ 고르기 · Z 결정 · X 그만둔다'
+  if (empty) return words.empty
+  return open === null ? words.list : words.menu
 }
 
 /** 롬 줄의 `\r`(다음 쪽)은 창 하나에 한꺼번에 올리므로 줄바꿈으로 편다 */
@@ -91,6 +93,7 @@ function flat(text: string): string {
 }
 
 export function MailboxScreen() {
+  const locale = useGameLocale()
   const back = useMenuStore((s) => s.back)
   const openMail = useMenuStore((s) => s.openMail)
   const mailbox = useSaveStore((s) => s.mailbox)
@@ -369,13 +372,13 @@ export function MailboxScreen() {
 
   return (
     <MenuScreen
-      title={say[MAILBOX_TEXT.title] ?? '메일박스'}
+      title={say[MAILBOX_TEXT.title] ?? ''}
       note={`${String(filled.length)} / ${String(mailbox.length)}`}
-      foot={mailboxFoot(open?.kind ?? null, empty)}
+      foot={mailboxFoot(open?.kind ?? null, empty, locale)}
       message={<MessageDock lines={dockLines} when={dockLines.some((l) => l !== '')} />}
     >
       {/* 비었으면 본문 전체가 그 한 줄이다 */}
-      {empty ? <div className={css.emptyFill}>메일이 없다</div> : (
+      {empty ? <div className={css.emptyFill}>{screenWords(locale).mailbox.none}</div> : (
         <div className={own.body}>
           <div className={own.listBox}>
             <div ref={scroller} className={own.scroller} onScroll={measure}>

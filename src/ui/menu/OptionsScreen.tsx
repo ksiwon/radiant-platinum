@@ -554,7 +554,7 @@ export function OptionsScreen() {
       {asking && (
         <YesNo
           className={own.closeAsk}
-          labels={[at(OPTIONS_TEXT.yes) || '예', at(OPTIONS_TEXT.no) || '아니오']}
+          labels={[at(OPTIONS_TEXT.yes) || our('예', 'YES', 'はい'), at(OPTIONS_TEXT.no) || our('아니오', 'NO', 'いいえ')]}
           initial={0}
           onPick={answerClose}
         />
@@ -581,14 +581,14 @@ function ResetConfirm(
         */}
         <div className={own.confirmChoices}>
           <YesNo
-            labels={[text[OPTIONS_TEXT.yes] ?? '예', text[OPTIONS_TEXT.no] ?? '아니오']}
+            labels={[text[OPTIONS_TEXT.yes] ?? our('예', 'YES', 'はい'), text[OPTIONS_TEXT.no] ?? our('아니오', 'NO', 'いいえ')]}
             initial={1}
             onPick={(yes) => { if (yes) onYes(); else onNo() }}
             onCancel={onNo}
           />
         </div>
         <div className={own.confirmHint}>
-          <KeyHints text={our('↑↓ 고르기 · Z 결정 · X 그만둔다', '↑↓ Choose · Z Set · X Cancel', '↑↓ 選ぶ · Z 決定 · X やめる')} />
+          <KeyHints text={our('↑↓ 고르기 · Z 결정 · X 취소', '↑↓ Choose · Z Set · X Cancel', '↑↓ 選ぶ · Z 決定 · X やめる')} />
         </div>
       </div>
     </div>

@@ -22,6 +22,7 @@ import { useGameLocale } from '../../state/optionsStore'
 import { formatMessage, MessageSlots } from '../../engine/script/text'
 import { GenderMark } from '../common/MonIdentity'
 import { KeyHints } from '../common/KeyHints'
+import { SCREEN_WORDS } from './screenWords'
 import * as chrome from './menuChrome.css'
 import { MenuScreen } from './MenuScreen'
 import { naming } from './namingAnswer'
@@ -32,10 +33,10 @@ import * as own from './nameScreen.css'
 const NAMING_BANK = 'naming'
 
 /**
- * 키 안내. 글자를 치는 자리라 Z·X가 글자로 들어간다 — 결정은 Enter, 지나가기는
+ * 키 안내(한국어). 글자를 치는 자리라 Z·X가 글자로 들어간다 — 결정은 Enter, 지나가기는
  * Esc뿐이다. 안 적으면 마우스 없이 빠져나가는 길을 모른다
  */
-export const NAME_HINT = 'Enter 결정 · Esc 그대로 두기'
+export const NAME_HINT = SCREEN_WORDS.ko.name.hint
 
 export function NameScreen() {
   const what = useMenuStore((s) => s.naming)
@@ -44,6 +45,7 @@ export function NameScreen() {
   const party = useSaveStore((s) => s.party)
   const wallpapers = useSaveStore((s) => s.wallpapers)
   const locale = useGameLocale()
+  const words = SCREEN_WORDS[locale].name
   const [prompt, setPrompt] = useState('')
   const [draft, setDraft] = useState(what?.initial ?? '')
   const [icons, setIcons] = useState<PokeIcons>()
@@ -135,7 +137,7 @@ export function NameScreen() {
 
       머리와 바닥은 `bare`로 끄고 바닥 줄만 아래에 직접 둔다 — 이 창은 제목 대신 개체 아이콘이 선다.
     */
-    <MenuScreen title="이름 짓기" variant="center" width={own.WIDTH} bare>
+    <MenuScreen title={words.title} variant="center" width={own.WIDTH} bare>
       <div className={own.body}>
         {what.kind !== 'tablet' && (
           <div className={own.hero}>
@@ -160,9 +162,9 @@ export function NameScreen() {
               maxLength={what.max}
               autoFocus
               onChange={(e) => { setDraft(e.target.value) }}
-              aria-label="별명"
+              aria-label={words.field}
             />
-            <button className={own.ok} type="submit">결정</button>
+            <button className={own.ok} type="submit">{words.ok}</button>
           </div>
           {/* 길이 계기 — 원작의 열 칸 밑줄을 계기로 옮겼다. 한글 조합 입력은 칸에 못 맞춘다 */}
           <div className={own.meter} aria-hidden="true">
@@ -179,13 +181,13 @@ export function NameScreen() {
               지나가고, 스크립트가 그 답(1)으로 갈라진다
             */}
             <button className={own.skip} type="button" onClick={() => { done('') }}>
-              그대로 두기
+              {words.keep}
             </button>
           </div>
         </form>
       </div>
       <div className={chrome.foot}>
-        <KeyHints text={NAME_HINT} />
+        <KeyHints text={words.hint} />
       </div>
     </MenuScreen>
   )

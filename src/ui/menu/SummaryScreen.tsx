@@ -138,6 +138,7 @@ interface SummarySource {
 
 export function SummaryScreen({ source }: { source?: SummarySource } = {}) {
   const locale = useGameLocale()
+  const words = useScreenWords()
   const [t, setT] = useState<Tables | null>(null)
   const party = useSaveStore((s) => s.party)
   const trainer = useSaveStore((s) => s.trainer)
@@ -355,12 +356,12 @@ export function SummaryScreen({ source }: { source?: SummarySource } = {}) {
   const order = list.slice(0, at + 1).filter((m) => m !== null).length
 
   const foot = picking !== null
-    ? hmNotice ? text(SUMMARY_HM_CANT_FORGET) : '↑↓ 기술 · Z 고른다 · X 그만둔다'
+    ? hmNotice ? text(SUMMARY_HM_CANT_FORGET) : words.summary.forget
     : swapFrom !== null
-      ? '↑↓ 자리 · Z 여기와 바꾼다 · X 그만둔다'
+      ? words.summary.swap
       : shown === 'moves' && moves.length > 0
-        ? '←→ 쪽 · ↑↓ 기술 · Z 자리 바꾸기 · Tab 다음 포켓몬 · X 닫기'
-        : '←→ 쪽 · ↑↓ 포켓몬 · X 닫기'
+        ? words.summary.moves
+        : words.summary.plain
 
   const mark = (p: Page): string => vars.page[p]
   const ballId = mon && !mon.isEgg ? mon.ball : 0
@@ -464,6 +465,7 @@ function Stage(
     nameKey: string
   },
 ) {
+  const words = useScreenWords()
   const art = useAssetImage(
     mon ? `data/pokemon/${spriteKey(mon.species, mon.form, mon.isEgg)}_front.png` : null,
   )
@@ -482,9 +484,9 @@ function Stage(
         {ball > 0 && <span className={own.ballIcon} style={itemIconAt(t?.icons, ball, 1)} aria-hidden />}
         <span className={own.name}>{name}</span>
         <GenderMark gender={gender} />
-        {shiny && <span className={own.shiny} aria-label="이로치">★</span>}
+        {shiny && <span className={own.shiny} aria-label={words.summary.shiny}>★</span>}
         {/* 다 나은 뒤에 남는 점. 노력치가 계속 두 배라는 표시다 (PARITY §3.9) */}
-        {!mon.isEgg && cured(mon) && <span className={own.pokerusCured} title="포켓루스">●</span>}
+        {!mon.isEgg && cured(mon) && <span className={own.pokerusCured} title={words.summary.cured}>●</span>}
       </div>
       {/* 배틀 체력판과 같은 꼴이다 (BattleScreen의 `Lv{mon.level}`) */}
       {!mon.isEgg && (

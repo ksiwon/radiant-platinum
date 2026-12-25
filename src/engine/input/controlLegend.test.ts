@@ -47,6 +47,8 @@ describe('조작 쪽지', () => {
     expect(confirm).toBe('Space 또는 Z 또는 Enter')
     expect(cancel).toContain('Backspace')
     expect(menu).toContain('Esc')
+    // 취소 키로는 메뉴가 안 열린다 — 대사를 X로 넘기다 한 번 더 누른 손이 메뉴를 열면 안 된다
+    expect(BINDINGS.menu.filter((k) => (BINDINGS.cancel as readonly string[]).includes(k))).toEqual([])
   })
 
   it('자판 이름이 쪽지에 새지 않는다', () => {

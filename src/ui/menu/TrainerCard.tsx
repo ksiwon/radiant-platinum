@@ -31,6 +31,7 @@ import { useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import { BADGE_ART, BADGE_WINDOW, badgeArtStyle, hasBadge } from '../common/BadgeRail'
 import { badgeOff } from '../common/parts.css'
+import { useScreenWords } from './screenWords'
 import { dexCounts, nationalDexCompleted } from './dexCounts'
 import { useMenuKeys } from './useMenuKeys'
 import { MenuScreen } from './MenuScreen'
@@ -174,6 +175,7 @@ const badgeArt = (url: string | null, bit: number): CSSProperties =>
 export function TrainerCard() {
   const back = useMenuStore((s) => s.back)
   const locale = useGameLocale()
+  const words = useScreenWords()
   const { trainer, money, badges, pokedex, records, nationalDex } = useSaveStore()
   const [face, setFace] = useState<'front' | 'back'>('front')
   const [fold, setFold] = useState<'none' | 'in' | 'out'>('none')
@@ -284,7 +286,7 @@ export function TrainerCard() {
   ].filter(Boolean).join(' ')
 
   return (
-    <MenuScreen title="트레이너 카드" foot="Z 뒤집기 · ↑↓←→ 배지 · X 닫기">
+    <MenuScreen title={words.card.title} foot={words.card.foot}>
       <div className={own.stage}>
         <div className={own.board}>
           <div className={own.cardSlot}>

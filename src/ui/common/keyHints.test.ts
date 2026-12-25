@@ -11,9 +11,9 @@ import { KeyHints, splitKeys } from './KeyHints'
 const FEET = [
   'Z · X 닫기',
   'Z 결정 · X 닫기',
-  '↑↓ 고르기 · Z 결정 · X 그만둔다',
-  '↑↓←→ 옮기기 · Tab 확대 · Z 날아간다 · X 뒤로',
-  '↑↓ 단어 · Q/E 한 쪽씩 · Z 넣는다 · X 무리로',
+  '↑↓ 고르기 · Z 결정 · X 취소',
+  '↑↓←→ 옮기기 · Tab 확대 · Z 날아가기 · X 뒤로',
+  '↑↓ 단어 · Q/E 한 쪽씩 · Z 넣기 · X 무리로',
   '←→ 기록 · ↑↓ 포켓몬 · Z 기술 보기 · X 닫기',
   'Shift 옮기기 · Space 결정 · Enter · Esc',
   'Z 뒤집기 · X 닫기',

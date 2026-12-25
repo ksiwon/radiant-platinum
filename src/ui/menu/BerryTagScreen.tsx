@@ -19,6 +19,8 @@ import { gameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
 import { pixelSprite } from '../common/pixelSprite'
 import { PIXEL } from '../theme/scale'
+import { useFootWords } from './footWords'
+import { useScreenWords } from './screenWords'
 import { itemIconAt } from './itemIcon'
 import { clampCursor, useMenuKeys } from './useMenuKeys'
 import { MenuScreen } from './MenuScreen'
@@ -65,6 +67,8 @@ export function neighbor(list: readonly number[], item: number, d: number): numb
 }
 
 export function BerryTagScreen() {
+  const words = useScreenWords()
+  const foot = useFootWords()
   const back = useMenuStore((s) => s.back)
   const opened = useMenuStore((s) => s.berryItem)
   const given = useMenuStore((s) => s.berryList)
@@ -119,9 +123,9 @@ export function BerryTagScreen() {
 
   return (
     <MenuScreen
-      title={label(BERRY_TAG.title) || '나무열매 태그'}
+      title={label(BERRY_TAG.title) || words.berryTag.title}
       note={list.length > 1 && pos >= 0 ? `${String(pos + 1)} / ${String(list.length)}` : undefined}
-      foot={list.length > 1 ? '↑↓ 이웃 열매 · Z · X 닫기' : 'Z · X 닫기'}
+      foot={list.length > 1 ? words.berryTag.next : foot.anyClose}
       variant="center"
       width={own.WIDTH}
     >
@@ -189,7 +193,7 @@ export function BerryTagScreen() {
                 <p className={own.desc}>{text[at] ?? ''}</p>
               </div>
             </>
-          ) : <p className={own.none}>나무열매가 아니다</p>}
+          ) : <p className={own.none}>{words.berryTag.none}</p>}
         </div>
       </div>
     </MenuScreen>

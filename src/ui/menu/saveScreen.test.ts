@@ -146,12 +146,12 @@ describe('결정 키', () => {
 
 describe('안내 줄', () => {
   it('그 자리에서 먹는 키만 적는다', () => {
-    expect(saveHint('answer', 'ko')).toContain('X 그만둔다')
+    expect(saveHint('answer', 'ko')).toContain('X 취소')
     for (const locale of ['ko', 'en', 'ja'] as const) {
       for (const keys of ['retry', 'close', 'wait'] as const) expect(saveHint(keys, locale)).not.toContain('X')
       expect(saveHint('answer', locale)).toContain('X')
     }
-    expect(saveHint('retry', 'ko')).toContain('←→ 고르기')
+    expect(saveHint('retry', 'ko')).toContain('↑↓ 고르기')
     expect(saveHint('close', 'ko')).toBe('Z 닫기')
     expect(saveHint('close', 'en')).toBe('Z Close')
   })
@@ -170,8 +170,8 @@ describe('못 썼을 때의 대사', () => {
 
 describe('못 썼을 때의 백업 줄', () => {
   it('지금 판을 파일로 받았는지, 그것마저 막혔는지를 적는다', () => {
-    expect(failedBackupLine(got, 'ko')).toBe('리포트는 못 썼지만 지금 판을 백업 파일로 받았다')
-    expect(failedBackupLine(blocked, 'ko')).toContain('브라우저가 백업 파일도 막았다')
+    expect(failedBackupLine(got, 'ko')).toBe('리포트는 저장하지 못했지만, 하던 모험을 백업 파일로 받았습니다.')
+    expect(failedBackupLine(blocked, 'ko')).toContain('백업 파일도 받지 못했습니다')
     // 막혔을 때는 눌러야 할 단추를 그 이름으로 가리킨다
     for (const locale of ['ko', 'en', 'ja'] as const) {
       expect(failedBackupLine(blocked, locale), locale).toContain(MENU_UI_TEXT[locale].backupButtons[0])
@@ -220,9 +220,9 @@ describe('못 쓴 까닭', () => {
   })
 
   it('갈래마다 한 줄 — 개발 말(스키마 · 슬롯)을 화면에 안 낸다', () => {
-    expect(failedWhyLine('quota', 'ko')).toBe('브라우저 저장 공간이 모자란다')
+    expect(failedWhyLine('quota', 'ko')).toBe('브라우저 저장 공간이 부족합니다.')
     expect(failedWhyLine('otherTab', 'ko')).toContain('다른 탭')
-    expect(failedWhyLine('unknown', 'ko')).toBe('브라우저 저장소에 쓰지 못했다')
+    expect(failedWhyLine('unknown', 'ko')).toBe('브라우저 저장소에 저장하지 못했습니다.')
     for (const locale of ['ko', 'en', 'ja'] as const) {
       const lines = (['quota', 'otherTab', 'unknown'] as const).map((k) => failedWhyLine(k, locale))
       expect(new Set(lines).size).toBe(3)

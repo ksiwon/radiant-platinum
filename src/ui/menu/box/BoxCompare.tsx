@@ -12,11 +12,11 @@ import { compareBar } from './boxMenus'
 import { useMenuUiText } from '../menuUiText'
 
 /**
- * 비교 쪽 둘 (`enum CompareMode`의 능력치 · 기술).
+ * 비교 쪽 수 — 능력치와 기술 둘 (`enum CompareMode`).
  *
  * ⚠️ 원작의 가운데 쪽(콘테스트 능력치)은 **접었다** — 콘테스트는 범위 밖이라 멋짐 · 아름다움 다섯 값을 담는 계통이 없다
  */
-export const COMPARE_PAGES = ['능력치', '기술'] as const
+export const COMPARE_PAGES = 2
 
 /** 능력 여섯의 키. 이름표는 `menuUiText`의 `compareStats`가 같은 차례로 준다 */
 const STAT_ROWS: readonly (keyof ReturnType<typeof statsOf>)[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe']
@@ -54,7 +54,7 @@ function Face({ mon, name }: { mon: PokemonInstance | null, name: string }) {
   )
 }
 
-/** 두 마리를 나란히 놓고 본다. 쪽은 `COMPARE_PAGES`의 둘이다 */
+/** 두 마리를 나란히 놓고 본다. 쪽은 능력치 · 기술 둘이다 (`COMPARE_PAGES`) */
 export function BoxCompare(
   { page, mons, names, species, moveNames }: {
     page: number
