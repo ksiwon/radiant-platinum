@@ -11,6 +11,7 @@ import { arenaRoom, seqStage } from './stageRefs'
 import { buildArenaCollider, type ArenaCollider } from '../../engine/battle/fx/arenaCollider'
 import { onProviderSwap } from '../../data/providers/assetProvider'
 import { useAssetUrl } from '../../data/providers/useAssetUrl'
+import { flashScale } from '../../state/optionsStore'
 import type { TimeLook } from '../fx/sky'
 
 /**
@@ -165,7 +166,8 @@ export function Arena({ look, file, radius, shape, onUp }: {
   // 어두워진 땅 위에 기술이 선다. 끄면 위에서 맞춘 색으로 돌아간다
   const backWas = useRef<string>('')
   useFrame(() => {
-    const b = seqStage.running ? seqStage.back : null
+    const back = seqStage.running ? seqStage.back : null
+    const b = back ? { color: back.color, alpha: back.alpha * flashScale() } : null
     const key = b ? `${b.color.join(',')}:${b.alpha.toFixed(3)}` : ''
     if (key === backWas.current) return
     backWas.current = key

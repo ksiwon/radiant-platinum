@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  BATTLE_PACE, battlePaceScale, gameLocale, LANGUAGES,
+  BATTLE_PACE, battlePaceScale, flashScale, gameLocale, LANGUAGES,
   useOptionsStore, VOLUME_MAX,
 } from './optionsStore'
 import { OPTIONS_KEY } from './storageNames'
@@ -120,24 +120,24 @@ describe('언어 — 우리가 연 자리', () => {
   })
 })
 
-describe('음량 — 우리가 연 자리', () => {
-  /** 저장된 설정 한 벌을 둔 채로 스토어를 새로 읽는다. 시험 환경(node)에는 `localStorage`가 없다 */
-  async function loadWith(saved: unknown) {
-    const store = new Map<string, string>()
-    if (saved !== undefined) store.set(OPTIONS_KEY, JSON.stringify(saved))
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => { store.set(k, v) },
-      removeItem: (k: string) => { store.delete(k) },
-    })
-    vi.resetModules()
-    const lazy = await import('../engine/audio/lazy')
-    const pushed: number[] = []
-    lazy.onMasterVolume((v) => { pushed.push(v) })
-    const m = await import('./optionsStore')
-    return { m, store, pushed }
-  }
+/** 저장된 설정 한 벌을 둔 채로 스토어를 새로 읽는다. 시험 환경(node)에는 `localStorage`가 없다 */
+async function loadWith(saved: unknown) {
+  const store = new Map<string, string>()
+  if (saved !== undefined) store.set(OPTIONS_KEY, JSON.stringify(saved))
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v) },
+    removeItem: (k: string) => { store.delete(k) },
+  })
+  vi.resetModules()
+  const lazy = await import('../engine/audio/lazy')
+  const pushed: number[] = []
+  lazy.onMasterVolume((v) => { pushed.push(v) })
+  const m = await import('./optionsStore')
+  return { m, store, pushed }
+}
 
+describe('음량 — 우리가 연 자리', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 
   it('기본은 7이다 — 그전의 고정 마스터 0.7과 같다', () => {
@@ -188,6 +188,31 @@ describe('음량 — 우리가 연 자리', () => {
     const n = pushed.length
     m.useOptionsStore.getState().set('sound', 1)
     expect(pushed).toHaveLength(n)
+  })
+})
+
+describe('번쩍임 — 우리가 연 자리', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('기본은 원작대로고, 줄이면 세기만 준다', () => {
+    expect(useOptionsStore.getState().flash).toBe(0)
+    expect(flashScale()).toBe(1)
+    useOptionsStore.getState().set('flash', 1)
+    expect(flashScale()).toBeLessThan(0.5)
+    expect(flashScale()).toBeGreaterThan(0)
+  })
+
+  it('기기에서 움직임을 줄여 두었으면 줄인 채로 시작한다 — 직접 고른 값이 먼저다', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    expect((await loadWith({ battlePace: 2 })).m.useOptionsStore.getState().flash).toBe(1)
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    expect((await loadWith({ flash: 0 })).m.useOptionsStore.getState().flash).toBe(0)
+  })
+
+  it('이상한 저장값은 기본으로 떨군다', async () => {
+    for (const v of [2, '1', null]) {
+      expect((await loadWith({ flash: v })).m.useOptionsStore.getState().flash, String(v)).toBe(0)
+    }
   })
 })
 

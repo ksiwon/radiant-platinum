@@ -72,6 +72,31 @@ interface Plan {
   child: SplGroup | null
 }
 
+/**
+ * 화면을 덮는 입자를 얼마나 옅게 할까 — 설정의 「번쩍임」을 줄였을 때만 쓴다.
+ *
+ * 은빛바람의 둘째 이미터는 반폭 8.8(×5.7) · 알파 22/31인 흰 물결 **한 장**이라, 지나가는 동안 화면이 통째로 희어진다(원작 자료가
+ * 그렇다). 작은 알갱이는 그대로 두고, 반높이가 화면 반높이의 반을 넘는 것부터 옅게 해서 화면을 다 덮는 것은 `scale`까지 낮춘다.
+ *
+ * @param half 사각형의 짧은 반폭 (m)
+ * @param depth 카메라까지 (m)
+ * @param tan 화면 반높이 / 거리 (`tan(화각/2)`)
+ */
+export function coverDim(half: number, depth: number, tan: number, scale: number): number {
+  if (scale >= 1 || depth <= 0 || tan <= 0) return 1
+  const cover = half / (depth * tan)
+  const k = Math.max(0, Math.min(1, (cover - 0.5) / 0.5))
+  return 1 + (scale - 1) * k
+}
+
+/** `SplShow.write`가 화면을 덮는 입자를 옅게 할 때 보는 값 */
+interface CoverDim {
+  /** 입자 좌표 → 카메라. ⚠️ 무대가 `STAGE_ORIGIN`에 서므로 카메라 역행렬에 무리의 월드 행렬을 곱한 것이다 */
+  toCamera: Matrix4
+  tan: number
+  scale: number
+}
+
 /** 살아 있는 이미터 하나 */
 interface Live {
   cue: SplCue
@@ -221,8 +246,9 @@ export class SplShow {
    *
    * @param view 카메라의 `matrixWorldInverse`
    * @param world 카메라의 `matrixWorld` — 방향 빌보드가 시선을 본다
+   * @param dim 화면을 덮는 입자를 옅게 한다. 안 주면 원작대로다
    */
-  write(view: Matrix4, world: Matrix4): void {
+  write(view: Matrix4, world: Matrix4, dim?: CoverDim): void {
     for (const g of this.groups) g.count = 0
     const look = new Vector3().setFromMatrixColumn(world, 2).normalize()
     const vel = new Vector3()
@@ -361,7 +387,10 @@ export class SplShow {
         group.color[i * 3] = (p.color & 31) / 31
         group.color[i * 3 + 1] = ((p.color >>> 5) & 31) / 31
         group.color[i * 3 + 2] = ((p.color >>> 10) & 31) / 31
-        group.alpha[i] = alpha / 31
+        const faint = dim === undefined
+          ? 1
+          : coverDim(Math.min(sx, sy), -tmp.set(cx, cy, cz).applyMatrix4(dim.toCamera).z, dim.tan, dim.scale)
+        group.alpha[i] = (alpha / 31) * faint
         group.count = i + 1
       }
 

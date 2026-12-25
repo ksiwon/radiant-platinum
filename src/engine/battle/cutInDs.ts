@@ -7,6 +7,7 @@
 // 새로 건 태스크는 **다음 틱부터** 돈다(`sys_task_manager.c:140-165`).
 //
 // ⚠️ **틱은 1/60초로 센다** (COMPLETION_20260928 §0의 갈림길)
+import { flashScale } from '../../state/optionsStore'
 import type { CutInSprite } from './encounterCutIn'
 
 /** `FX_Mul` — 반올림 (`+0x800 >> 12`) */
@@ -70,19 +71,21 @@ export class DsFlash {
   private count = 0
   private task: LinearS32 | null = null
   private born = true
-  value = 0
+  private raw = 0
   done = false
-  constructor(private readonly c: number, private readonly n: number) {}
+  /** @param c 끝 밝기 · @param n 횟수 · @param scale 설정의 「번쩍임」 — 박자는 그대로 두고 세기만 줄인다 */
+  constructor(private readonly c: number, private readonly n: number, private readonly scale = flashScale()) {}
+  get value(): number { return this.raw * this.scale }
   tick(): void {
     if (this.born) { this.born = false; return }
     switch (this.state) {
       case 0: this.state = 1; break // 아래 화면 페이드를 건다 — 우리는 화면이 하나다
       case 1: this.task = new LinearS32(0, this.c, 3); this.state = 2; break
-      case 2: if (this.task!.update()) this.state = 3; this.value = this.task!.value; break
+      case 2: if (this.task!.update()) this.state = 3; this.raw = this.task!.value; break
       case 3: this.task = new LinearS32(this.c, 0, 3); this.state = 4; break
       case 4:
         if (this.task!.update()) { this.count++; this.state = this.count >= this.n ? 5 : 1 }
-        this.value = this.task!.value
+        this.raw = this.task!.value
         break
       default: this.done = true
     }

@@ -27,6 +27,7 @@ import { moveSoundTimes, type TimedSound } from '../../engine/battle/moveSound'
 import { music } from '../../engine/audio/music'
 import { typeColor } from '../../engine/battle/typeColor'
 import { useBattleStore } from '../../state/battleStore'
+import { flashScale } from '../../state/optionsStore'
 import type { SlotId } from '../../engine/battle/events'
 import { clearMoveImpact, moveImpact, tallOf } from './stageRefs'
 import { GIRTH, muzzleY, shapeSpan, torsoY } from './moveAnchor'
@@ -337,7 +338,7 @@ function Shape({ shot, done }: { shot: Shot; done: (seq: number) => void }) {
       const mat = wall.material as BasicMaterial
       // 배경 물들임도 몸에 거는 것과 같은 시계다 — 원작의 `Func_FadeBg`가
       // 대본 안의 태스크지 연출 전체 길이가 아니다
-      mat.opacity = tone.strength * Math.sin(Math.min(1, body * 1.4) * Math.PI)
+      mat.opacity = flashScale() * tone.strength * Math.sin(Math.min(1, body * 1.4) * Math.PI)
     }
 
     const cloud = particles.current

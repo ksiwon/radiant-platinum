@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import {
   type BufferAttribute, DataTexture, Group, InstancedMesh, LinearFilter, Object3D, PointLight, RGBAFormat,
 } from 'three'
+import { flashScale } from '../state/optionsStore'
 import { worldState } from '../state/worldState'
 import { lookForward } from '../engine/input/mouse'
 import { world } from '../engine/map/world'
@@ -309,7 +310,7 @@ export function FieldWeather({ kind }: { kind: FieldWeatherKind }) {
     const light = flash.current
     if (light) {
       const pulse = Math.sin(clock.elapsedTime * 0.73) * Math.sin(clock.elapsedTime * 2.31)
-      light.intensity = kind === 'storm' && pulse > 0.985 ? 18 : 0
+      light.intensity = kind === 'storm' && pulse > 0.985 ? 18 * flashScale() : 0
       light.position.set(0, 12, 0)
     }
   })

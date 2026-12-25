@@ -21,6 +21,8 @@ export type SoundMode = 0 | 1
 export type ViewMode = 0 | 1
 /** 배틀이 흐르는 빠르기. 원작에 없는 우리 항목이다 */
 export type BattlePace = 0 | 1 | 2
+/** 배틀의 번쩍임 — 원작대로 · 줄이기. 원작에 없는 우리 항목이다 */
+export type FlashMode = 0 | 1
 /** `LANGUAGES`의 자리. 원작에 없는 우리 항목이다 — 아래 참조 */
 export type Language = 0 | 1 | 2
 
@@ -82,6 +84,8 @@ export interface Options {
   view: ViewMode
   /** 배틀 진행. 원작에 없다 — 아래 참조 */
   battlePace: BattlePace
+  /** 배틀의 번쩍임. 원작에 없다 — `flashScale` 참조 */
+  flash: FlashMode
   /** 글의 언어. 원작에 없다 — `LANGUAGES` 참조 */
   language: Language
   /** 소리 크기. 정수 0~`VOLUME_MAX`이고 0이면 소리가 안 난다. 원작에 없다 — 아래 참조 */
@@ -129,8 +133,13 @@ function validVolume(v: unknown): v is number {
  */
 export const BATTLE_PACE: readonly number[] = [1, 0.5, 0.25]
 
+/** 번쩍임을 아직 안 고른 사람의 값 — 기기에서 움직임을 줄여 두었으면 줄인 채로 시작한다 */
+function defaultFlash(): FlashMode {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0
+}
+
 const DEFAULTS: Options = {
-  battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, language: 0,
+  battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, flash: defaultFlash(), language: 0,
   volume: DEFAULT_VOLUME,
 }
 
@@ -154,7 +163,8 @@ function load(): Options {
     // 있으면 소리가 터지거나 `NaN`이 마스터에 들어간다 — 기본으로 떨군다.
     // 이 칸이 없는 옛 설정도 여기서 기본 7을 받는다
     const volume = validVolume(saved.volume) ? saved.volume : DEFAULT_VOLUME
-    return { ...DEFAULTS, ...saved, volume }
+    const flash: FlashMode = saved.flash === 0 || saved.flash === 1 ? saved.flash : DEFAULTS.flash
+    return { ...DEFAULTS, ...saved, volume, flash }
   } catch {
     return DEFAULTS
   }
@@ -194,10 +204,10 @@ function pushVolume(volume: number): void {
 pushVolume(useOptionsStore.getState().volume)
 
 function save(o: Options): void {
-  const { battleScene, battleRule, sound, view, battlePace, language, volume } = o
+  const { battleScene, battleRule, sound, view, battlePace, flash, language, volume } = o
   try {
     localStorage.setItem(KEY, JSON.stringify({
-      battleScene, battleRule, sound, view, battlePace, language, volume,
+      battleScene, battleRule, sound, view, battlePace, flash, language, volume,
     }))
     // 새 키로 한 번 쓰고 나면 옛 키는 헷갈리게만 한다
     localStorage.removeItem(OLD_KEY)
@@ -207,6 +217,18 @@ function save(o: Options): void {
 /** 배틀 박자의 쉼에 곱할 값 */
 export function battlePaceScale(): number {
   return BATTLE_PACE[useOptionsStore.getState().battlePace] ?? 1
+}
+
+/** `flash`의 자리마다 번쩍임에 남기는 몫 */
+export const FLASH_SCALE: readonly number[] = [1, 0.3]
+
+/**
+ * 번쩍임의 세기에 곱할 값.
+ *
+ * 화면을 덮는 흰빛 · 검은빛(트레이너 컷인의 번쩍임 · 기술의 배경 물들임 · 화면을 덮는 입자)에만 건다. 장면을 가리는 암전은 안 건드린다
+ */
+export function flashScale(): number {
+  return FLASH_SCALE[useOptionsStore.getState().flash] ?? 1
 }
 
 /**

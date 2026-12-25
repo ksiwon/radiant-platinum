@@ -5,14 +5,14 @@
 //
 // 지어낸 수치가 없다: 글 머무름 30프레임(`WaitButtonABTime 30`)에 `BATTLE_PACE`를 곱한 값, 롬 뱅크 368의 835번 물음,
 // 롬 이름(팽도리 · 찌르꼬 · 롱스톤 · 강석 · 물대포)이다.
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useAssetImage } from '../../data/providers/useAssetUrl'
 import {
   loadDialogueBank, loadMoveNames, loadSpeciesNames, loadTrainerClasses, loadTrainerNames,
   type DataLocale,
 } from '../../data/gameData'
 import { fillMenuText, loadUiText, OPTIONS_TEXT } from '../../data/uiText'
-import { BATTLE_PACE, LANGUAGES, VOLUME_MAX, type Language, type Options } from '../../state/optionsStore'
+import { BATTLE_PACE, FLASH_SCALE, LANGUAGES, VOLUME_MAX, type Language, type Options } from '../../state/optionsStore'
 import { pickLang, type RowKey } from './optionsRows'
 import * as own from './optionsScreen.css'
 
@@ -179,6 +179,27 @@ function SoundSample({ mono }: { mono: boolean }) {
   )
 }
 
+/** 번쩍임: 화면을 덮는 빛의 세기를 막대 둘로. 고른 막대만 채운다 */
+function FlashSample({ at, language }: { at: number, language: Language }) {
+  const labels = pickLang(language, ['원작대로', '줄이기'], ['AS ORIGINAL', 'REDUCED'], ['原作どおり', 'ひかえめ'])
+  return (
+    <div className={own.pace}>
+      {FLASH_SCALE.map((scale, i) => (
+        <Fragment key={i}>
+          <span className={i === at ? own.paceOn : undefined}>{labels[i] ?? ''}</span>
+          <span className={own.paceTrack}>
+            <span
+              className={i === at ? own.paceFillOn : own.paceFill}
+              style={{ display: 'block', width: `${String(scale * 100)}%` }}
+            />
+          </span>
+          <span className={i === at ? `${own.paceNum} ${own.paceOn}` : own.paceNum}>{`${String(scale * 100)}%`}</span>
+        </Fragment>
+      ))}
+    </div>
+  )
+}
+
 /** 음량: 막대 하나에 지금 값만큼 채운다. 0이면 소리가 안 난다고 한 줄 */
 function VolumeSample({ volume, language }: { volume: number, language: Language }) {
   const our = <T,>(ko: T, en: T, ja: T): T => pickLang(language, ko, en, ja)
@@ -272,6 +293,7 @@ export function OptionsPreview(p: PreviewProps) {
             </div>
           </>
         )}
+        {p.row === 'flash' && <FlashSample at={p.options.flash} language={p.language} />}
         {p.row === 'view' && <ViewSample view={p.options.view} language={p.language} />}
         {p.row === 'language' && <LanguageSample language={p.language} installed={p.installed} />}
         {p.row === 'sound' && <SoundSample mono={p.options.sound === 1} />}

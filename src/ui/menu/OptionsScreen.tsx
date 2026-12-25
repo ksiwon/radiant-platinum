@@ -2,7 +2,7 @@
 //
 // 항목도 값도 `options_menu` 뱅크(us#220)에서 그대로 온다. 우리가 이름을 새로 짓지 않는다.
 //
-// 줄은 **묶음 셋**으로 가른다 (`optionsRows`): 배틀(배틀 애니메이션 · 시합 룰 · 배틀 진행) → 화면과 소리(시점 · 언어 ·
+// 줄은 **묶음 셋**으로 가른다 (`optionsRows`): 배틀(배틀 애니메이션 · 시합 룰 · 배틀 진행 · 번쩍임) → 화면과 소리(시점 · 언어 ·
 // 사운드 · 음량) → 데이터(에셋 확인 · 처음부터 · 닫는다). 값은 판이 아니라 **같은 열에 선 글자**고(`ValueStrip`), 고른 줄은 줄
 // 밖의 금 띠 하나가 미끄러진다. 아래 띠는 롬 설명(`MessageDock`)이고 그 오른쪽에 항목별 미리보기가 선다.
 //
@@ -22,7 +22,7 @@ import { loadUiText, OPTIONS_TEXT } from '../../data/uiText'
 import { useMenuStore } from '../../state/menuStore'
 import {
   availableLanguages, LANGUAGE_NAMES, LANGUAGES, useGameLocale, useOptionsStore, VOLUME_MAX,
-  type BattlePace, type BattleRule, type BattleScene,
+  type BattlePace, type BattleRule, type BattleScene, type FlashMode,
   type Language, type Options, type SoundMode, type ViewMode,
 } from '../../state/optionsStore'
 import { APP_ROOT } from '../../data/assetBase'
@@ -261,6 +261,16 @@ export function OptionsScreen() {
         'メッセージが残る時間とHPゲージの速さ\n原作では終盤の1ターンに14秒ほどかかります',
       ), ours: true,
     },
+    flash: {
+      key: 'flash', label: our('번쩍임', 'FLASHES', 'フラッシュ'),
+      values: our(['원작대로', '줄이기'], ['AS ORIGINAL', 'REDUCED'], ['原作どおり', 'ひかえめ']),
+      at: options.flash,
+      help: our(
+        '배틀에서 화면이 번쩍이는 세기\n눈이 부시면 줄여 주세요',
+        'How strongly the screen flashes in battle.\nReduce it if it hurts your eyes.',
+        'バトルで画面が光る強さ\nまぶしいときは ひかえめに してください',
+      ), ours: true,
+    },
     view: {
       key: 'view', label: our('시점', 'CAMERA', 'カメラ'),
       values: our(['3인칭', '1인칭'], ['THIRD PERSON', 'FIRST PERSON'], ['三人称', '一人称']),
@@ -365,7 +375,7 @@ export function OptionsScreen() {
     // `LANGUAGES` 기준 번호라 되돌려 준다
     const value = r.key === 'language' ? LANGUAGES.indexOf(langs[k]!) : k
     options.set(r.key,
-      value as BattleScene & BattleRule & SoundMode & ViewMode & BattlePace & Language)
+      value as BattleScene & BattleRule & SoundMode & ViewMode & BattlePace & FlashMode & Language)
     return true
   }
 
@@ -386,7 +396,7 @@ export function OptionsScreen() {
   const answerClose = (yes: boolean): void => {
     if (!yes) {
       for (const key of changed) {
-        options.set(key, opened.current[key] as BattleScene & BattleRule & SoundMode & ViewMode & BattlePace & Language)
+        options.set(key, opened.current[key] as BattleScene & BattleRule & SoundMode & ViewMode & BattlePace & FlashMode & Language)
       }
     }
     back()

@@ -117,7 +117,7 @@ describe('줄의 묶음', () => {
   it('배틀 → 화면과 소리 → 데이터 차례고 「닫는다」가 맨 끝이다', () => {
     expect(rows.ROW_GROUPS.map((g) => g.id)).toEqual(['battle', 'display', 'data'])
     expect(rows.ROW_ORDER).toEqual([
-      'battleScene', 'battleRule', 'battlePace', 'view', 'language', 'sound', 'volume',
+      'battleScene', 'battleRule', 'battlePace', 'flash', 'view', 'language', 'sound', 'volume',
       'verify', 'reset', 'close',
     ])
   })
@@ -173,7 +173,7 @@ describe('값 감기', () => {
 
 describe('바꾼 줄 세기', () => {
   const base = {
-    battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, language: 0, volume: 7,
+    battleScene: 0, battleRule: 0, sound: 0, view: 0, battlePace: 1, flash: 0, language: 0, volume: 7,
   } as const
 
   it('안 바꿨으면 비었다', () => {
@@ -191,10 +191,10 @@ describe('바꾼 줄 세기', () => {
     expect(rows.changedRows(base, { ...there, view: 0 })).toEqual([])
   })
 
-  it('스냅숏은 설정 일곱만 뽑는다', () => {
+  it('스냅숏은 설정 여덟만 뽑는다', () => {
     const noisy = { ...base, set: () => undefined, reset: () => undefined }
     expect(Object.keys(rows.snapshotOf(noisy)).sort()).toEqual(Object.keys(base).sort())
-    expect(Object.keys(base)).toHaveLength(7)
+    expect(Object.keys(base)).toHaveLength(8)
   })
 
   it('음량을 바꾼 것도 바꾼 줄로 센다 — 「아니오」면 되돌아간다', () => {

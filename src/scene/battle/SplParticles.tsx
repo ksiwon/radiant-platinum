@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
   BufferAttribute, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute,
-  InstancedBufferGeometry, NormalBlending, type Mesh, type Texture,
+  InstancedBufferGeometry, Matrix4, NormalBlending, PerspectiveCamera, type Group, type Mesh, type Texture,
 } from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
@@ -23,6 +23,7 @@ import {
 } from 'three/tsl'
 import { splTexture } from '../../engine/battle/spl/texture'
 import { battleClock } from '../../engine/battle/presentationClock'
+import { flashScale } from '../../state/optionsStore'
 import { retireTexture } from '../retireTexture'
 import { SplShow, type SplCue, type SplGroup } from './splDraw'
 import { splBasis, type SplBasis, type Vec3 } from './splPlace'
@@ -169,6 +170,8 @@ export function SplParticles({
     return r
   }), [show, overlay])
   const meshes = useRef<(Mesh | null)[]>([])
+  const holder = useRef<Group>(null)
+  const toCamera = useMemo(() => new Matrix4(), [])
   const acc = useRef(0)
   /** 연출 시계에서 마지막으로 본 시각. 델타를 여기서 뽑는다 */
   const seen = useRef<number | null>(null)
@@ -208,7 +211,16 @@ export function SplParticles({
     }
 
     const camera = state.camera
-    show.write(camera.matrixWorldInverse, camera.matrixWorld)
+    // 화면을 덮는 흰 물결은 설정의 「번쩍임」을 따른다 (`coverDim`)
+    const scale = flashScale()
+    const root = holder.current
+    if (scale < 1 && root !== null && camera instanceof PerspectiveCamera) {
+      root.updateWorldMatrix(true, false)
+      toCamera.multiplyMatrices(camera.matrixWorldInverse, root.matrixWorld)
+      show.write(camera.matrixWorldInverse, camera.matrixWorld, {
+        toCamera, tan: Math.tan((camera.fov * Math.PI) / 360), scale,
+      })
+    } else show.write(camera.matrixWorldInverse, camera.matrixWorld)
     for (const [i, r] of rigs.entries()) {
       const n = r.group.count
       const mesh = meshes.current[i]
@@ -229,7 +241,7 @@ export function SplParticles({
   })
 
   return (
-    <group>
+    <group ref={holder}>
       {/* 사각형 넷으로 잰 경계로는 인스턴스가 어디까지 가는지 모른다 — 자르지 않는다 */}
       {rigs.map((r, i) => (
         <mesh

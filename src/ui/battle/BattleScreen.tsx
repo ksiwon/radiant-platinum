@@ -27,7 +27,7 @@ import {
 } from '../../engine/battle/movePreview'
 import { formSpeciesId } from '../../engine/pokemon/form'
 import { hasTrainer, useBattleStore, type RosterEntry, type TrainerTag } from '../../state/battleStore'
-import { useGameLocale } from '../../state/optionsStore'
+import { flashScale, useGameLocale } from '../../state/optionsStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { useMenuKeys } from '../menu/useMenuKeys'
 import { vars } from '../theme/contract.css'
@@ -852,7 +852,7 @@ function BattleOpenVeil() {
         const at = encounterBurst.at
         const frame = at > 0 ? (performance.now() - at) / (1000 / 60) : 0
         const black = Math.max(0, 1 - frame / BURST.whiteIn)
-        const white = encounterBurst.white ? burstWhite(frame) : 0
+        const white = encounterBurst.white ? burstWhite(frame) * flashScale() : 0
         node.style.backgroundColor = black > white ? vars.scrim.black : vars.scrim.white
         node.style.opacity = String(Math.max(black, white))
       }

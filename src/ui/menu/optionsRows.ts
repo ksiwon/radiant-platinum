@@ -1,6 +1,6 @@
 // 설정 줄의 차례와 묶음, 값 감기, 바꾼 줄 세기 — 순수 함수 (`options.md` §4.1 · §6).
 //
-// 줄은 열두 가지가 아니라 열이다. 묶음 셋이 차례를 쥔다: 배틀 → 화면과 소리 → 데이터. 위험한 「처음부터」는
+// 줄은 열하나다. 묶음 셋이 차례를 쥔다: 배틀 → 화면과 소리 → 데이터. 위험한 「처음부터」는
 // 맨 아래 묶음에 두고, 원작의 「닫는다」 줄(뱅크 42)이 맨 끝에 선다.
 import type { Language, Options } from '../../state/optionsStore'
 
@@ -11,7 +11,7 @@ export type RowKey = OptionKey | 'verify' | 'reset' | 'close'
 type GroupId = 'battle' | 'display' | 'data'
 
 export const ROW_GROUPS: readonly { id: GroupId, keys: readonly RowKey[] }[] = [
-  { id: 'battle', keys: ['battleScene', 'battleRule', 'battlePace'] },
+  { id: 'battle', keys: ['battleScene', 'battleRule', 'battlePace', 'flash'] },
   // 음량은 소리 줄(스테레오 · 모노) 바로 뒤 — 소리를 다루는 줄 둘이 붙어 선다
   { id: 'display', keys: ['view', 'language', 'sound', 'volume'] },
   { id: 'data', keys: ['verify', 'reset', 'close'] },
@@ -59,10 +59,10 @@ export function stepRow(key: OptionKey, at: number, delta: number, count: number
   return next === at ? null : next
 }
 
-/** 설정 일곱의 값만 뽑는다 — 열 때 찍어 두는 스냅숏 */
+/** 설정 여덟의 값만 뽑는다 — 열 때 찍어 두는 스냅숏 */
 export function snapshotOf(o: Options): Options {
-  const { battleScene, battleRule, sound, view, battlePace, language, volume } = o
-  return { battleScene, battleRule, sound, view, battlePace, language, volume }
+  const { battleScene, battleRule, sound, view, battlePace, flash, language, volume } = o
+  return { battleScene, battleRule, sound, view, battlePace, flash, language, volume }
 }
 
 /** 열 때 스냅숏과 지금을 견줘 **바뀐 줄**을 줄 차례대로 돌려준다 */
