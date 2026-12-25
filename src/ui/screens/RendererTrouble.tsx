@@ -182,8 +182,7 @@ export function RendererTrouble() {
               <>
                 {view.summary !== null && <p className={css.body}>{view.summary}</p>}
                 <p className={css.body}>
-                  진행은 마지막으로 저장한 리포트까지 그대로 있습니다.
-                  지금 상태를 대신 저장하지는 않습니다.
+                  리포트와 자동 저장은 그대로 있습니다. 지금 상태는 저장되지 않았습니다.
                 </p>
                 <div>
                   <p className={css.head}>가능한 원인 (확정된 것이 아닙니다)</p>

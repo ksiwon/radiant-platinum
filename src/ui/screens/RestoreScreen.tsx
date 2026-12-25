@@ -36,8 +36,7 @@ export function RestoreScreen() {
       <div className={css.panel}>
         <h2 id="rp-restore-title" className={css.title}>이 자리를 열지 못했습니다</h2>
         <p className={css.body}>
-          저장해 둔 리포트는 그대로 있습니다. 지금 상태를 대신 저장하지 않으며,
-          기록한 곳이 아닌 자리에서 시작하지도 않습니다.
+          저장해 둔 리포트는 그대로 있습니다. 다시 해 보거나 타이틀로 돌아가 주세요.
         </p>
         {reason !== null && reason !== '' && (
           // 던져진 말을 그대로 옮긴다. 다듬으면 제보가 쓸모없어진다

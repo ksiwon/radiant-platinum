@@ -49,8 +49,8 @@ describe('창에 적는 말', () => {
     expect(chunkTroubleSaid(true, false, false).title).toBe('인터넷 연결을 확인해 주세요')
   })
 
-  it('필드에서만 잃는 것을 적는다', () => {
-    const lost = '마지막 리포트 뒤의 진행은 사라집니다'
+  it('필드에서만 진행이 어디 남아 있는지 적는다', () => {
+    const lost = '리포트와 자동 저장은 그대로 있습니다'
     for (const online of [true, false]) {
       expect(chunkTroubleSaid(true, online, true).body.join(' ')).toContain(lost)
       expect(chunkTroubleSaid(true, online, false).body.join(' ')).not.toContain(lost)
@@ -115,7 +115,7 @@ describe('창', () => {
     const html = draw(new TypeError('Importing a module script failed.'))
     expect(reload).not.toHaveBeenCalled()
     expect(html).toContain('다시 불러오기')
-    expect(html).toContain('마지막 리포트 뒤의 진행은 사라집니다')
+    expect(html).toContain('타이틀에서 더 최근 것을 골라 이어 하세요')
   })
 
   it('브라우저가 준 말과 자리를 그대로 적는다', () => {
