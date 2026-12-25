@@ -28,6 +28,7 @@ import { worldState } from '../state/worldState'
 import { cameraSubject, firstPersonView } from '../engine/actor/camera'
 import { fieldFade, isGround, type FieldFade } from './fieldFade'
 import { bdspLights, type BdspLights } from './bdspLights'
+import { repaintStains } from './roomStains'
 import { disposeTree } from './disposeTree'
 import { useBdspMark } from './bdspReady'
 import { ALWAYS_ASYNC, beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
@@ -487,6 +488,8 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
         const url = await provider.objectUrl(path)
         const gltf = await loader.loadAsync(url).finally(() => { provider.releaseObjectUrl(path) })
         if (!alive) { untrackWater(gltf.scene); disposeTree(gltf.scene); return }
+        // 재질이 합쳐지기 전에 칠한다 — 봉신마을 건물의 무늬 없는 뒷벽
+        repaintStains(gltf.scene, name)
         const b = build(gltf.scene, gltf.animations, name)
         mine = b
         // ⚠️ **제 파이프라인은 비동기로 굽는다** (`asyncPipelines`). 덮개가 걷힌 뒤에 서는 지역이 첫 프레임에 동기로 구우면 GPU

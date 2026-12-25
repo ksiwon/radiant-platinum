@@ -6,6 +6,11 @@
 //
 // 지우는 길은 **한 판자 폭 옆의 깨끗한 그림을 덮어 쓰는 것**이다 — 판자 줄 간격이 37텍셀이라 한 폭(37) 왼쪽이 같은 판자 무늬다.
 // 값의 근거: 벽 그림에서 판자 세로 줄이 x 315 · 352에 서고(간격 37), 삼각형은 그 두 줄 사이(x 313~353)에 y 63~140으로 든다.
+//
+// **바깥 건물의 뒷벽**도 같은 길로 메운다 (감사 2026-12-25 V6). BDSP는 고정 부감이라 봉신마을 사당과 집의 뒷벽을 무늬 없는 어두운
+// 한 색으로 칠해 두었다. 1인칭으로 뒤에 서면 그늘까지 겹쳐 검은 구멍으로 보인다. 같은 그림 안의 나무 판자를 그 칸에 옮긴다.
+// 값의 근거: `area005.glb`에서 북쪽을 보는 뒷벽 삼각형의 UV — 사당(z 527.46) u 0.760~0.883 · v 0.203~0.358, 집(z 513.31)
+// u 0.289~0.384 · v 0.272~0.321에 512를 곱하고 밉맵이 번질 두 텍셀을 둘렀다. 두 칸 다 그 벽만 쓰는 조각이다
 import { CanvasTexture, Mesh, type Material, type MeshStandardMaterial, type Object3D, type Texture } from 'three'
 
 interface Stain {
@@ -17,12 +22,16 @@ interface Stain {
   from: readonly [number, number]
 }
 
-/** 방 이름 → 얼룩 */
+/** 방 · 지역 이름 → 얼룩 */
 const ROOM_STAINS: Readonly<Record<string, readonly Stain[]>> = {
   t01r0202: [{ material: /Wall_01_2F/, rect: [313, 63, 41, 78], from: [276, 63] }],
+  area005: [
+    { material: /_shrine_01$/, rect: [387, 102, 67, 84], from: [18, 183] },
+    { material: /T_011_House_02$/, rect: [146, 137, 53, 30], from: [30, 234] },
+  ],
 }
 
-/** 방 안의 얼룩을 지운다. 지운 그림 수를 돌려준다 — 그림이 나눠 쓰이면 한 번만 지운다 */
+/** 방 · 지역의 얼룩을 지운다. 지운 그림 수를 돌려준다 — 그림이 나눠 쓰이면 한 번만 지운다 */
 export function repaintStains(root: Object3D, room: string): number {
   const stains = ROOM_STAINS[room]
   if (!stains || typeof document === 'undefined') return 0
