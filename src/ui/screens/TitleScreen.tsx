@@ -26,7 +26,6 @@
 // 온다. 우리가 이름을 새로 짓지 않는다.
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
-import { loadPokedexSort } from '../../data/gameData'
 import { loadUiText, MAIN_MENU } from '../../data/uiText'
 import type { DexLists } from '../../engine/pokemon/dexSort'
 import { readAutosaveDetailed, readReportDetailed, readSaveTimes } from '../../state/report'
@@ -312,7 +311,11 @@ function TitleMenu() {
   const [dexLists, setDexLists] = useState<DexLists | null>(null)
   useEffect(() => {
     let alive = true
-    loadPokedexSort(locale).then((s) => { if (alive) setDexLists(s.lists) }, () => { if (alive) setDexLists(null) })
+    // ⚠️ **`gameData`를 정적으로 들이지 않는다** — 스키마 묶음이 같이 와서 첫 화면이 gzip 171kB가 됐다 (예산 150kB)
+    void import('../../data/gameData').then((m) => m.loadPokedexSort(locale)).then(
+      (s) => { if (alive) setDexLists(s.lists) },
+      () => { if (alive) setDexLists(null) },
+    )
     return () => { alive = false }
   }, [locale, importing])
 
