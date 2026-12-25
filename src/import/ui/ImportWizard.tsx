@@ -1053,6 +1053,11 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     고른 파일·폴더 기억 지우기
                   </button>
                 )}
+                {/* ⚠️ **설치 중에는 못 누른다.** 타이틀에서는 닫으면 화면이 내려가 설치가
+                    주인을 잃고, 부팅에서는 다시 물어도 「설치 중」이라 할 말이 없다 */}
+                <button className={css.button} disabled={phase === 'installing'} onClick={leave}>
+                  {from === 'boot' ? '설치 상태 다시 확인' : '타이틀로 돌아가기'}
+                </button>
               </div>
               {canReinstall && reinstallArmed && (
                 <div className={css.body}>
@@ -1185,13 +1190,6 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               </section>
             )}
 
-            <div className={css.row}>
-              {/* ⚠️ **설치 중에는 못 누른다.** 타이틀에서는 닫으면 화면이 내려가 설치가
-                  주인을 잃고, 부팅에서는 다시 물어도 「설치 중」이라 할 말이 없다 */}
-              <button className={css.button} disabled={phase === 'installing'} onClick={leave}>
-                {from === 'boot' ? '설치 상태 다시 확인' : '타이틀로 돌아가기'}
-              </button>
-            </div>
             {rechecked && (
               <div className={css.body}>
                 {`다시 확인했습니다. 아직 게임을 열 수 없습니다. ${reasonText(why.reason)}`}

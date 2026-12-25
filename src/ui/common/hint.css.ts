@@ -3,9 +3,13 @@ import { GAP, RADIUS, TEXT } from '../theme/scale'
 import { WINDOW } from '../theme/window.css'
 import { vars } from '../theme/contract.css'
 
-/** 물음표를 붙일 자리. 글줄 안에 섞이므로 `inline-flex`다 */
+/**
+ * 물음표를 붙일 자리. 글줄 안에 섞이므로 `inline-flex`다.
+ *
+ * ⚠️ **`position`을 안 준다** — 설명은 물음표가 아니라 그 줄(`position: relative`인 부모)의 왼쪽에 맞춘다. 물음표에 맞췄더니
+ * 스크롤 칸의 오른쪽에서 글이 잘렸다
+ */
 export const wrap = style({
-  position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
   verticalAlign: 'middle',
@@ -47,7 +51,8 @@ export const bubble = style({
   top: 'calc(100% + 8px)',
   left: 0,
   zIndex: 5,
-  width: 'min(420px, 78vw)',
+  boxSizing: 'border-box',
+  width: 'min(460px, 100%)',
   padding: `${GAP.base}px ${GAP.base + 2}px`,
   ...WINDOW,
   fontSize: TEXT.small,

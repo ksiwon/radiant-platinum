@@ -15,10 +15,13 @@ export function Hint({ label, children }: {
   const [open, setOpen] = useState(false)
   const id = useId()
   const wrap = useRef<HTMLSpanElement>(null)
+  const bubble = useRef<HTMLSpanElement>(null)
 
   // 바깥을 누르거나 Esc를 누르면 닫는다. 안 닫히면 다음 것을 가린다
   useEffect(() => {
     if (!open) return
+    // 스크롤 칸 안이라 아래가 잘린다. 다 보이는 자리까지 데려온다
+    bubble.current?.scrollIntoView({ block: 'nearest' })
     const away = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -45,7 +48,7 @@ export function Hint({ label, children }: {
       </button>
       {/* ⚠️ **열렸을 때만 그린다.** 감춰 두면 화면에는 없는데 문서에는 있어서
           찾기와 스크린 리더에 그대로 읽힌다 */}
-      {open && <span className={css.bubble} id={id} role="note">{children}</span>}
+      {open && <span className={css.bubble} ref={bubble} id={id} role="note">{children}</span>}
     </span>
   )
 }

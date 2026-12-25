@@ -132,7 +132,8 @@ export const sheet = style({
   position: 'relative',
   boxSizing: 'border-box',
   width: 'min(896px, 100%)',
-  height: 'min(592px, 100%)',
+  // 1280×720에서 ①과 ②의 단추가 스크롤 없이 다 보이는 높이다
+  height: 'min(664px, 100%)',
   display: 'flex',
   flexDirection: 'column',
   gap: GAP.base,
@@ -254,6 +255,8 @@ export const step = style({
 export const stepFirst = style({ paddingTop: 0, borderTop: 'none' })
 
 export const stepHead = style({
+  // 물음표 설명(`ui/common/hint.css`의 `bubble`)이 이 줄의 폭에 맞춰 선다
+  position: 'relative',
   display: 'flex',
   alignItems: 'baseline',
   gap: GAP.small + 2,
