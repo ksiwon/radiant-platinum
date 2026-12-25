@@ -21,7 +21,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { loadDialogueBank, loadLocationNames, loadPokedexSort, loadTrainerNames } from '../../data/gameData'
 import { useAssetImage } from '../../data/providers/useAssetUrl'
-import { fillMenuText, UI_BANK } from '../../data/uiText'
+import { fillMenuText, saveInfoLabel, UI_BANK } from '../../data/uiText'
 import { fieldScripts } from '../../engine/script/field'
 import { SYSTEM_FLAG, trainerCardLevel } from '../../engine/script/commands'
 import { FLAG_HAS_POKEDEX } from '../../engine/script/vars'
@@ -273,7 +273,7 @@ export function TrainerCard() {
   const have = Array.from({ length: BADGE_COUNT }, (_, i) => i).filter((i) => hasBadge(badges, i)).length
   const names = badgeNames(gate)
   // 케이스 머리 — 「가진 배지」와 「n개」는 리포트 요약창(534번 뱅크)의 이름표와 틀이다
-  const caseLabel = caseText[2] ?? ''
+  const caseLabel = saveInfoLabel(caseText[2])
   const caseCount = caseText[6] ? fillMenuText(caseText[6], ['', '', String(have)]) : String(have)
   const pickName = pick === null ? null : names[pick] ?? null
   const place = leader === null ? null : usableName(placeNames[leader.place])

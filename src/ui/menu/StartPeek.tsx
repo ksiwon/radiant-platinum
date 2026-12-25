@@ -12,7 +12,7 @@ import {
   type SpeciesTable,
 } from '../../data/gameData'
 import type { BagSprite, PokeIcons } from '../../data/schema'
-import { fillMenuText, loadUiText, MONEY_WINDOW_TEXT, POKEDEX_TEXT, SAVE_INFO } from '../../data/uiText'
+import { fillMenuText, loadUiText, MONEY_WINDOW_TEXT, POKEDEX_TEXT, SAVE_INFO, saveInfoLabel } from '../../data/uiText'
 import { maxHp, type PokemonInstance } from '../../engine/pokemon/instance'
 import { useGameLocale } from '../../state/optionsStore'
 import { useSaveStore } from '../../state/saveStore'
@@ -143,7 +143,7 @@ function CardPeek({ data }: { data: PeekData }) {
     <div className={own.peekCol}>
       <BadgeRail badges={badges} size={own.PEEK_BADGE} />
       <span className={own.peekSub}>
-        {data.info[SAVE_INFO.playtime] ?? ''} <span className={own.peekStrong}>{playtime}</span>
+        {saveInfoLabel(data.info[SAVE_INFO.playtime])} <span className={own.peekStrong}>{playtime}</span>
       </span>
     </div>
   )
@@ -156,11 +156,11 @@ function ReportPeek({ data }: { data: PeekData }) {
   const counts = useDexTotals()
   return (
     <div className={own.peekPairs}>
-      <span className={own.peekPair}>{data.info[SAVE_INFO.badges] ?? ''}<span className={own.peekValue}>{badges}</span></span>
+      <span className={own.peekPair}>{saveInfoLabel(data.info[SAVE_INFO.badges])}<span className={own.peekValue}>{badges}</span></span>
       {counts.seen > 0 && (
-        <span className={own.peekPair}>{data.info[SAVE_INFO.pokedex] ?? ''}<span className={own.peekValue}>{counts.seen}</span></span>
+        <span className={own.peekPair}>{saveInfoLabel(data.info[SAVE_INFO.pokedex])}<span className={own.peekValue}>{counts.seen}</span></span>
       )}
-      <span className={own.peekPair}>{data.info[SAVE_INFO.playtime] ?? ''}<span className={own.peekValue}>{playtime}</span></span>
+      <span className={own.peekPair}>{saveInfoLabel(data.info[SAVE_INFO.playtime])}<span className={own.peekValue}>{playtime}</span></span>
     </div>
   )
 }

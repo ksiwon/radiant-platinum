@@ -519,6 +519,14 @@ export const SAVE_INFO = {
   player: 1, badges: 2, pokedex: 3, playtime: 4,
 } as const
 
+/**
+ * 리포트 요약창의 이름표만 남긴다.
+ *
+ * ⚠️ **일본어판은 이름표와 값이 한 줄이다** (`もっているバッジ　{STRVAR_1 50, 2}こ`). 한국어 · 영어판은 값이 5~8번에 따로 있다. 값은 우리가 옆 칸에
+ * 적으므로 자리표부터 뒤를 버린다 — 그대로 그렸더니 자리표가 글자로 나왔다
+ */
+export const saveInfoLabel = (raw: string | undefined): string => (raw ?? '').replace(/\{STRVAR.*$/su, '').trim()
+
 /** 설정 화면 (`options_menu`). 43~48이 항목별 설명이다 */
 export const OPTIONS_TEXT = {
   title: 0,

@@ -11,7 +11,7 @@
 // (`run.mjs:1772`). 배지 줄 · 파티 줄 · 주인공 그림은 `dl` 밖의 `div`/`span`이고 `dd`를 안 쓴다.
 import { useEffect, useState } from 'react'
 import { loadPokedexSort, loadPokeIcons } from '../../data/gameData'
-import { loadUiText, SAVE_INFO } from '../../data/uiText'
+import { loadUiText, SAVE_INFO, saveInfoLabel } from '../../data/uiText'
 import { useAssetImage } from '../../data/providers/useAssetUrl'
 import type { PokeIcons } from '../../data/schema'
 import { fieldScripts } from '../../engine/script/field'
@@ -106,10 +106,10 @@ function useReportFacts(): ReportFacts {
     dex: totals.ready ? totals.seen : sawAny ? null : 0,
     playtime: clock(trainer.playtimeMs),
     labels: {
-      player: labels[SAVE_INFO.player] ?? '',
-      badges: labels[SAVE_INFO.badges] ?? '',
-      pokedex: labels[SAVE_INFO.pokedex] ?? '',
-      playtime: labels[SAVE_INFO.playtime] ?? '',
+      player: saveInfoLabel(labels[SAVE_INFO.player]),
+      badges: saveInfoLabel(labels[SAVE_INFO.badges]),
+      pokedex: saveInfoLabel(labels[SAVE_INFO.pokedex]),
+      playtime: saveInfoLabel(labels[SAVE_INFO.playtime]),
     },
   }
 }

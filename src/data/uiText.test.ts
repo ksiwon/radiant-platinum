@@ -11,7 +11,7 @@ import { bankIndex } from '../import/platinum/textBanks'
 import {
   BAG_MENU, BOX_TEXT, FACTORY_TEXT, fillMenuText, FRONTIER_TEXT, MAILBOX_TEXT, MAIN_MENU, MART_TEXT,
   MOVE_REMINDER_TEXT, OPTIONS_TEXT, PARTY_GIVE, PARTY_MENU_TEXT, partyHeader, POKEDEX_TEXT, SAVE_TEXT, SELL_TEXT,
-  START_MENU, SUMMARY_TEXT, TOWN_MAP_TEXT, UI_BANK, YES_NO,
+  START_MENU, SUMMARY_TEXT, TOWN_MAP_TEXT, UI_BANK, YES_NO, saveInfoLabel,
 } from './uiText'
 import { withData, withDecomp } from './romData.testkit'
 
@@ -410,5 +410,14 @@ maybe('메뉴 개편이 더한 롬 글 자리', () => {
     expect(MOVE_REMINDER_TEXT.tutorOffset).toBe(11)
     expect(MOVE_REMINDER_TEXT.cancel).toBe(32)
     expect(MOVE_REMINDER_TEXT.dashes).toBe(33)
+  })
+})
+
+describe('리포트 요약창의 이름표', () => {
+  it('이름표와 값이 한 줄인 언어에서는 이름표만 남긴다', () => {
+    expect(saveInfoLabel('もっているバッジ\u3000{STRVAR_1 50, 2}こ')).toBe('もっているバッジ')
+    expect(saveInfoLabel('プレイじかん{STRVAR_1 52, 4}：{STRVAR_1 51, 5}')).toBe('プレイじかん')
+    expect(saveInfoLabel('가진 배지')).toBe('가진 배지')
+    expect(saveInfoLabel(undefined)).toBe('')
   })
 })
