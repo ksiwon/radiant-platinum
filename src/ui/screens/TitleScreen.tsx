@@ -26,7 +26,9 @@
 // 온다. 우리가 이름을 새로 짓지 않는다.
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
+import { loadPokedexSort } from '../../data/gameData'
 import { loadUiText, MAIN_MENU } from '../../data/uiText'
+import type { DexLists } from '../../engine/pokemon/dexSort'
 import { readAutosaveDetailed, readReportDetailed, readSaveTimes } from '../../state/report'
 import { refusalWhy } from '../../state/writerLock'
 import { useMenuStore } from '../../state/menuStore'
@@ -34,7 +36,7 @@ import { useSessionStore } from '../../state/sessionStore'
 import { APP_ROOT } from '../../data/assetBase'
 import { useGameLocale } from '../../state/optionsStore'
 import {
-  dexHas, SAVE_VERSION, useSaveStore,
+  SAVE_VERSION, useSaveStore,
   type BackupPreview, type ImportPreview, type SaveData,
 } from '../../state/saveStore'
 import { explainFailure, MAX_PORTABLE_BYTES, PORTABLE_EXT } from '../../state/save/portable'
@@ -48,6 +50,7 @@ import { FLAG_HAS_POKEDEX } from '../../engine/script/vars'
 import { BadgeRail } from '../common/BadgeRail'
 import { KeyHints } from '../common/KeyHints'
 import { bandAt } from '../common/pickBand'
+import { dexCounts } from '../menu/dexCounts'
 import { clampCursor, useMenuKeys } from '../menu/useMenuKeys'
 import { caret, pickBand } from '../theme/window.css'
 import { playSong, warmMenu } from '../../engine/audio/lazy'
@@ -141,7 +144,6 @@ const BugReport = lazy(() =>
 const MoreMenu = lazy(() =>
   import('./MoreMenu').then((m) => ({ default: m.MoreMenu })))
 
-const DEX_MAX = 493
 
 /** 뜨는 창(확인 · 알림)의 폭 */
 const CALLOUT_W = 470
@@ -306,6 +308,13 @@ function TitleMenu() {
   const menuTop = useMenuStore((s) => s.top)
   // 설정의 언어. 타이틀에서 바꾸면 곧바로 그 언어로 다시 그린다
   const locale = useGameLocale()
+  /** 도감 목록 — 전국도감 전의 수를 게임 안과 같게 세려면 신오 목록이 있어야 한다 (`titleSeen`) */
+  const [dexLists, setDexLists] = useState<DexLists | null>(null)
+  useEffect(() => {
+    let alive = true
+    loadPokedexSort(locale).then((s) => { if (alive) setDexLists(s.lists) }, () => { if (alive) setDexLists(null) })
+    return () => { alive = false }
+  }, [locale, importing])
 
   useEffect(() => {
     // 초기 렌더를 방해하지 않도록 유휴 시점에. Safari에는 requestIdleCallback이 없다
@@ -926,10 +935,10 @@ function TitleMenu() {
                   <dd>{clock(report.trainer.playtimeMs)}</dd>
                 </div>
                 {/* ⚠️ **도감을 받기 전에는 이 쌍이 없다** (원작 `main_menu.c:733`). 수는 **본 수**다 (`Pokedex_CountSeen`) */}
-                {hasPokedex(report.flags) && (
+                {hasPokedex(report.flags) && titleSeen(dexLists, report) !== null && (
                   <div className={css.pair}>
                     <dt>{at(MAIN_MENU.dex, '포켓몬 도감')}</dt>
-                    <dd>{countDex(report.pokedex.seen)}마리</dd>
+                    <dd>{titleSeen(dexLists, report)}마리</dd>
                   </div>
                 )}
                 <div className={css.pair}>
@@ -1034,7 +1043,7 @@ function TitleMenu() {
                       {`되찾을 백업 — ${kept.save.trainer.name || '이름 없음'} · `}
                       {`${clock(kept.save.trainer.playtimeMs)} · `}
                       {`배지 ${countBadges(kept.save.badges)}개 · `}
-                      {`도감 ${countDex(kept.save.pokedex.seen)}마리\n`}
+                      {titleSeen(dexLists, kept.save) === null ? '\n' : `도감 ${String(titleSeen(dexLists, kept.save))}마리\n`}
                       {kept.migrated ? '옛 버전에서 만든 백업이라 지금 버전으로 옮겨서 되찾습니다\n' : ''}
                       {hasSave
                         ? `지금 리포트(${report?.trainer.name || '이름 없음'} · `
@@ -1326,11 +1335,14 @@ function clock(ms: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, '0')}`
 }
 
-/** 도감에서 센 수 (`field`는 본 것이든 잡은 것이든 비트필드다). 원작 요약은 **본 수**를 센다 */
-export function countDex(field: Uint8Array): number {
-  let n = 0
-  for (let i = 1; i <= DEX_MAX; i++) if (dexHas(field, i)) n++
-  return n
+/**
+ * 도감의 본 수. 원작 요약은 **본 수**를 센다.
+ *
+ * 게임 안과 같은 셈이다 — 전국도감 전에는 신오 목록 안의 것만 센다(`dexCounts`). 비트를 통째로 세던 동안은 같은 리포트가
+ * 리포트 창에서 17마리, 여기서 19마리였다. 목록은 설치된 자료에서 오므로 아직 없으면 수를 안 말한다(`null`)
+ */
+export function titleSeen(lists: DexLists | null, save: Pick<SaveData, 'pokedex' | 'nationalDex'>): number | null {
+  return lists === null ? null : dexCounts(lists, save.nationalDex, save.pokedex).seen
 }
 
 export function countBadges(mask: number): number {

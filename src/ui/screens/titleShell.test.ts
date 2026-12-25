@@ -244,10 +244,15 @@ describe('타이틀 접근 이름 — 하네스가 이름으로 찾는다', () =
 
 describe('줄 2 요약', () => {
   it('도감 수는 본 수이고, 도감을 받기 전에는 쌍이 없다', async () => {
-    const { countDex, countBadges, hasPokedex } = await import('./TitleScreen')
+    const { titleSeen, countBadges, hasPokedex } = await import('./TitleScreen')
     const seen = new Uint8Array(62)
     seen[0] = 0b101 // 1번 · 3번
-    expect(countDex(seen)).toBe(2)
+    const lists = { sinnoh: [3, 4], national: [1, 2, 3, 4] }
+    const pokedex = { seen, caught: new Uint8Array(62), battled: new Uint8Array(62), unownForms: [] }
+    // 전국도감 전에는 신오 목록 안의 것만 센다 — 게임 안(`dexCounts`)과 같은 수여야 한다
+    expect(titleSeen(lists, { pokedex, nationalDex: false })).toBe(1)
+    expect(titleSeen(lists, { pokedex, nationalDex: true })).toBe(2)
+    expect(titleSeen(null, { pokedex, nationalDex: false })).toBe(null)
     expect(countBadges(0b1010_0001)).toBe(3)
     const flags = new Uint8Array(512)
     expect(hasPokedex(flags)).toBe(false)
@@ -256,8 +261,7 @@ describe('줄 2 요약', () => {
   })
 
   it('요약은 본 수를 읽는다 — 잡은 수가 아니다', () => {
-    expect(titleSource).toContain('countDex(report.pokedex.seen)')
-    expect(titleSource).not.toContain('countDex(report.pokedex.caught)')
+    expect(titleSource).toContain('dexCounts(lists, save.nationalDex, save.pokedex).seen')
   })
 
   it('요약 이름표는 롬 뱅크 550이고 지어낸 이름은 폴백뿐이다', () => {

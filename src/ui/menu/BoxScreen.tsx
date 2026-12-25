@@ -41,6 +41,7 @@ import { ITEM_GRISEOUS_ORB, SPECIES_GIRATINA } from '../../engine/pokemon/form'
 import { mailTypeOfItem } from '../../engine/world/mail'
 import { LocationEvent } from '../../engine/world/journal'
 import { journalPlain } from '../../scene/journal'
+import { dexNumberOf } from './dexCounts'
 import { withHeldItem } from './formChange'
 import { ChoiceMenu } from '../common/ChoiceMenu'
 import type { ChoiceItem } from '../common/ChoiceMenu'
@@ -189,6 +190,7 @@ export function BoxScreen() {
   const mode = useMenuStore((s) => s.boxMode)
   const back = useMenuStore((s) => s.back)
   const party = useSaveStore((s) => s.party)
+  const nationalDex = useSaveStore((s) => s.nationalDex)
   const boxes = useSaveStore((s) => s.boxes)
   const box = useSaveStore((s) => s.currentBox)
   const wallpapers = useSaveStore((s) => s.wallpapers)
@@ -793,6 +795,7 @@ export function BoxScreen() {
             mon={shown}
             name={nameOf(shown)}
             info={shownInfo}
+            dexNumber={species === null ? 0 : dexNumberOf(species.sinnohOf, nationalDex, shown.species)}
             held={heldMon !== null}
             natureName={natureNames[natureOf(shown.pid)] ?? ''}
             itemName={itemNames[shown.heldItem] ?? ''}

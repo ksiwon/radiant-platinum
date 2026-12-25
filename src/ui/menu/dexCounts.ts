@@ -32,6 +32,15 @@ export function dexCounts(
   return { seen, caught }
 }
 
+/**
+ * 화면에 찍을 도감 번호 (`GetDexNumber` · `dexmode_checker.c`). 전국도감을 받기 전에는 신오 번호고, 신오 목록에 없는 종은 0이다.
+ *
+ * 요약 화면과 박스가 같이 쓴다 — 한동안 박스만 늘 전국 번호라 같은 모부기가 001과 387로 갈렸다
+ */
+export function dexNumberOf(sinnohOf: readonly number[], national: boolean, species: number): number {
+  return national ? species : sinnohOf[species] ?? 0
+}
+
 /** 전국도감 끝 번호 (`NATIONAL_DEX_COUNT`) */
 const NATIONAL_DEX_COUNT = 493
 

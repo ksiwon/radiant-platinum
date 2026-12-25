@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { dexList, NO_FILTER } from '../../engine/pokemon/dexSort'
 import { DEX_BYTES, dexHas, dexSet } from '../../engine/pokemon/dex'
 import { DATA, withData } from '../../data/romData.testkit'
-import { dexCounts, nationalDexCompleted } from './dexCounts'
+import { dexCounts, dexNumberOf, nationalDexCompleted } from './dexCounts'
 
 /** 잡은 것은 본 것이기도 하다 — 원작도 잡으면 본 비트를 같이 세운다 */
 function fill(seen: readonly number[], caught: readonly number[]): { seen: Uint8Array, caught: Uint8Array } {
@@ -28,6 +28,22 @@ function screenCounts(lists: Record<string, number[]>, national: boolean, dex: {
     { seen: 0, caught: 0 },
   )
 }
+
+describe('화면에 찍는 도감 번호', () => {
+  // 신오 번호표: 모부기(387) 001 · 피카츄(25) 104
+  const sinnohOf: number[] = []
+  sinnohOf[387] = 1
+  sinnohOf[25] = 104
+
+  it('전국도감 전에는 신오 번호, 받은 뒤에는 전국 번호다', () => {
+    expect(dexNumberOf(sinnohOf, false, 387)).toBe(1)
+    expect(dexNumberOf(sinnohOf, true, 387)).toBe(387)
+  })
+
+  it('신오 목록에 없는 종은 전국도감 전에 0이다', () => {
+    expect(dexNumberOf(sinnohOf, false, 151)).toBe(0)
+  })
+})
 
 describe('dexCounts — 지어낸 목록', () => {
   const lists = { sinnoh: [387, 388, 396, 25], national: [1, 25, 151, 387, 388, 396] }

@@ -19,6 +19,8 @@
 // ⚠️ **보관 시스템은 이 화면을 스스로 띄운다** (`BoxAppMan_InitSummary`). 박스에서 연 요약은
 // 파티가 아니라 **그 박스 서른 칸**을 넘겨 보고, 닫히면 박스 커서가 마지막으로 본 자리로
 // 간다 — 메뉴 스택의 파티 자리(`summarySlot`)로는 박스 마리를 가리킬 수 없어서 `source`로 받는다.
+import { dexNumberOf } from './dexCounts'
+import { useScreenWords } from './screenWords'
 import { followPartyReturn, setPartyReturnSlot, summaryLast } from './partyChoice'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
@@ -527,7 +529,9 @@ function InfoPage(
   { mon, t, trainerName }: { mon: PokemonInstance; t: Tables; trainerName: string },
 ) {
   const info = t.species.of(mon)
-  const dex = t.species.sinnohOf[mon.species] ?? 0
+  // 도감 모드를 따른다 — 전국도감을 받은 뒤에는 전국 번호다 (`window.c`의 `GetDexNumber(dexMode, …)`)
+  const nationalDex = useSaveStore((s) => s.nationalDex)
+  const dex = dexNumberOf(t.species.sinnohOf, nationalDex, mon.species)
   const shiny = isShiny(mon.pid, mon.otId, mon.otSecretId)
   // 알은 타입을 안 보인다 — 속 종족이 샌다
   const types = mon.isEgg ? [] : [...new Set(info?.types ?? [])]

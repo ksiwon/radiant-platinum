@@ -17,23 +17,15 @@ import type { PokeIcons } from '../../data/schema'
 import { fieldScripts } from '../../engine/script/field'
 import { FLAG_HAS_POKEDEX } from '../../engine/script/vars'
 import { useGameLocale } from '../../state/optionsStore'
-import { dexHas, useSaveStore } from '../../state/saveStore'
+import { useSaveStore } from '../../state/saveStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { BadgeRail } from '../common/BadgeRail'
 import { dexCounts } from './dexCounts'
 import { monIconAt } from './pokeIcon'
 import * as own from './saveScreen.css'
 
-/** 전국도감 493종. 본 수를 세는 범위다 */
-const DEX_MAX = 493
 /** 배지 8개 */
 const BADGES = 8
-
-export function countDex(bits: Uint8Array): number {
-  let n = 0
-  for (let id = 1; id <= DEX_MAX; id++) if (dexHas(bits, id)) n++
-  return n
-}
 
 export function countBits(value: number, upTo: number): number {
   let n = 0
@@ -58,7 +50,7 @@ interface ReportFacts {
   badges: number
   badgeCount: number
   /** 본 수. 도감을 받기 전에는 0이고, 0이면 줄째로 안 찍는다 */
-  dex: number
+  dex: number | null
   /** `시:분` */
   playtime: string
   /** 이름표 넷 (`save_info_window` 뱅크 1~4). 안 오면 빈 문자열 */
@@ -69,9 +61,9 @@ interface ReportFacts {
  * 도감의 본 수 · 잡은 수. 도감을 받기 전에는 둘 다 0이다.
  *
  * 카드 · 도감 머리와 같은 셈이다 — 전국도감 전에는 신오 목록 안의 수 (`dexCounts`). 목록이 아직 안 왔으면
- * 비트를 통째로 센 본 수로 때운다(잡은 수는 목록 없이 못 센다)
+ * 0이고 `ready`가 거짓이다 — 비트를 통째로 센 수로 때우면 목록이 오는 순간 다른 수로 바뀐다
  */
-export function useDexTotals(): { seen: number; caught: number } {
+export function useDexTotals(): { seen: number; caught: number; ready: boolean } {
   const locale = useGameLocale()
   const pokedex = useSaveStore((s) => s.pokedex)
   const nationalDex = useSaveStore((s) => s.nationalDex)
@@ -81,9 +73,9 @@ export function useDexTotals(): { seen: number; caught: number } {
     loadPokedexSort(locale).then((s) => { if (alive) setLists(s.lists) }, () => { if (alive) setLists(null) })
     return () => { alive = false }
   }, [locale])
-  if (!fieldScripts.vars.checkFlag(FLAG_HAS_POKEDEX)) return { seen: 0, caught: 0 }
-  if (lists === null) return { seen: countDex(pokedex.seen), caught: 0 }
-  return dexCounts(lists, nationalDex, pokedex)
+  if (!fieldScripts.vars.checkFlag(FLAG_HAS_POKEDEX)) return { seen: 0, caught: 0, ready: true }
+  if (lists === null) return { seen: 0, caught: 0, ready: false }
+  return { ...dexCounts(lists, nationalDex, pokedex), ready: true }
 }
 
 function useReportFacts(): ReportFacts {
@@ -92,7 +84,8 @@ function useReportFacts(): ReportFacts {
   const trainer = useSaveStore((s) => s.trainer)
   const badges = useSaveStore((s) => s.badges)
   const place = useSessionStore((s) => s.zoneName)
-  const dex = useDexTotals().seen
+  const totals = useDexTotals()
+  const sawAny = useSaveStore((s) => s.pokedex.seen.some((bits) => bits !== 0))
 
   useEffect(() => {
     let alive = true
@@ -108,7 +101,8 @@ function useReportFacts(): ReportFacts {
     gender: trainer.gender,
     badges,
     badgeCount: countBits(badges, BADGES),
-    dex,
+    // 목록이 오는 동안은 줄만 세우고 수는 비운다 — 줄이 뒤늦게 끼면 아래 줄이 밀린다
+    dex: totals.ready ? totals.seen : sawAny ? null : 0,
     playtime: clock(trainer.playtimeMs),
     labels: {
       player: labels[SAVE_INFO.player] ?? '주인공',
@@ -163,9 +157,9 @@ export function SaveInfo({ state = 'idle' }: { state?: SheetState }) {
           <dt>{facts.labels.badges}</dt>
           <dd>{facts.badgeCount}개</dd>
           {/* **본 수**다 — 도감을 받기 전에는 0이고, 0이면 줄째로 안 찍는다 (`SaveInfo_Init`의 `Pokedex_CountSeen` · `SaveInfoWindow_PrintText`) */}
-          {facts.dex > 0 && <>
+          {facts.dex !== 0 && <>
             <dt>{facts.labels.pokedex}</dt>
-            <dd>{facts.dex}마리</dd>
+            <dd>{facts.dex === null ? ' ' : words.report.seen(facts.dex)}</dd>
           </>}
           <dt>{facts.labels.playtime}</dt>
           <dd>{facts.playtime}</dd>

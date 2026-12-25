@@ -33,11 +33,13 @@ interface DetailLabels {
 
 export function BoxDetail(
   {
-    mon, name, info, held, natureName, itemName, itemIcons, moveNames, moveTable, labels, docked,
+    mon, name, info, dexNumber, held, natureName, itemName, itemIcons, moveNames, moveTable, labels, docked,
   }: {
     mon: PokemonInstance
     name: string
     info: Species
+    /** 도감 번호 — 전국도감 전이면 신오 번호다. 0이면 그 도감에 없다 (`dexNumberOf`) */
+    dexNumber: number
     /** 지금 손에 든 마리의 상세다 — 이름에 금 밑줄이 선다 */
     held: boolean
     natureName: string
@@ -69,7 +71,8 @@ export function BoxDetail(
                 <GenderMark gender={genderOf(mon.pid, info.genderRatio)} />
                 <span className={own.detailSub}>Lv{mon.level}</span>
               </div>
-              <div className={own.detailSub}>No.{String(mon.species).padStart(3, '0')}</div>
+              {/* 원작 미리보기도 도감 모드를 따르고(`GetDexNumber` · `box_app_manager.c`) 번호가 없으면 줄을 안 그린다 */}
+              {dexNumber > 0 && <div className={own.detailSub}>No.{String(dexNumber).padStart(3, '0')}</div>}
               <div className={own.detailRow}>
                 <span className={own.detailLabel}>{labels.nature}</span>
                 <span>{natureName}</span>
