@@ -25,27 +25,51 @@ function house(): { root: Group, mesh: Mesh, mat: () => MeshStandardMaterial } {
   return { root, mesh, mat: () => mesh.material as MeshStandardMaterial }
 }
 
+/** 그리는가 — 다 지워진 것은 층 표식을 비운다 */
+const drawn = (o: Mesh): boolean => o.layers.mask !== 0
+
 describe('BDSP 흐림 — 건물', () => {
-  it('한 프레임에 `GHOST`로 뛰지 않는다 — `PropFade`의 비율로 다가간다', () => {
-    const { root, mat } = house()
+  it('한 프레임에 사라지지 않는다 — `PropFade`의 비율로 옅어지다가 다 옅어지면 안 그린다', () => {
+    const { root, mesh, mat } = house()
     const fade = fieldFade(root)
     fade.aim(EYE, AIM, true)
     fade.step(FRAME)
-    expect(mat().opacity).toBeCloseTo(1 - (1 - GHOST) * EASE, 6)
+    expect(mat().opacity).toBeCloseTo(1 - EASE, 6)
+    expect(drawn(mesh)).toBe(true)
     for (let i = 0; i < 120; i++) fade.step(FRAME)
-    expect(mat().opacity).toBe(GHOST)
+    // 유령을 안 남긴다 — 25%를 남겼더니 지붕이 화면 아래 절반을 덮었다 (꽃향기마을 상점 · 운하시티 센터)
+    expect(drawn(mesh)).toBe(false)
+    fade.aim(EYE, AIM, false)
+    for (let i = 0; i < 4; i++) fade.step(FRAME)
+    expect(drawn(mesh), '돌아올 때도 옅은 데서 시작한다').toBe(true)
+    expect(mat().opacity).toBeLessThan(0.6)
+    for (let i = 0; i < 120; i++) fade.step(FRAME)
+    expect(mat().opacity).toBe(1)
+  })
+
+  it('집에 딸린 다른 메시는 같이 안 꺼진다 — 저마다 제 상자로 잰다', () => {
+    const { root, mesh } = house()
+    const sign = new Mesh(new BoxGeometry(1, 2, 1), new MeshStandardMaterial({ name: 'M_T_001_Kanban_01' }))
+    sign.position.set(9, 0, 0)
+    mesh.add(sign)
+    const fade = fieldFade(root)
+    fade.aim(EYE, AIM, true)
+    for (let i = 0; i < 120; i++) fade.step(FRAME)
+    expect(drawn(mesh)).toBe(false)
+    expect(drawn(sign)).toBe(true)
+    expect(mesh.visible).toBe(true)
   })
 
   it('⚠️ 오려 낸 재질(MASK)은 문턱도 같은 몫으로 낮춘다 — 안 낮추면 흐림 대신 통째로 사라진다', () => {
-    // 들판시티 서쪽 관문(`M_C_001_BarrierGate_01` · 문턱 0.5)이 불투명도 0.25에서 화소를 다 버려 실내 바닥만 떴다
+    // 문턱 0.5를 그대로 두면 0.5 밑으로 옅어지는 순간 화소가 다 버려져 툭 사라진다
     const { root, mesh, mat } = house()
     ;(mesh.material as MeshStandardMaterial).alphaTest = 0.5
     const fade = fieldFade(root)
     fade.aim(EYE, AIM, true)
-    for (let i = 0; i < 120; i++) fade.step(FRAME)
-    expect(mat().opacity).toBe(GHOST)
-    expect(mat().alphaTest).toBeCloseTo(0.5 * GHOST, 9)
-    // 그림 알파 1인 화소는 남는다: 1 × 0.25 > 0.125
+    for (let i = 0; i < 9; i++) fade.step(FRAME)
+    expect(mat().opacity).toBeLessThan(0.5)
+    expect(mat().alphaTest).toBeCloseTo(0.5 * mat().opacity, 9)
+    // 그림 알파 1인 화소는 남는다
     expect(1 * mat().opacity).toBeGreaterThan(mat().alphaTest)
     fade.aim(new Vector3(30, 9, 30), AIM, true)
     for (let i = 0; i < 240; i++) fade.step(FRAME)
@@ -178,12 +202,12 @@ describe('BDSP 흐림 — 파이프라인 미리 굽기 (`warm`)', () => {
 
 describe('BDSP 흐림 — 땅인지는 이름으로 (I-p04-1)', () => {
   /** 탄광 B1F 석탄 더미만 한 한 벌 (`d01r0102` 노드 3 · 20.3 × 3.0 × 9.1칸) — 카메라와 주인공 사이 */
-  function heap(name: string): { root: Group, mat: () => MeshStandardMaterial } {
+  function heap(name: string): { root: Group, mesh: Mesh, mat: () => MeshStandardMaterial } {
     const root = new Group()
     const mesh = new Mesh(new BoxGeometry(20.3, 3, 9.1), new MeshStandardMaterial({ name }))
     mesh.position.set(0, 1.5, 4)
     root.add(mesh)
-    return { root, mat: () => mesh.material as MeshStandardMaterial }
+    return { root, mesh, mat: () => mesh.material as MeshStandardMaterial }
   }
   const settle = (root: Group): void => {
     const fade = fieldFade(root)
@@ -192,9 +216,9 @@ describe('BDSP 흐림 — 땅인지는 이름으로 (I-p04-1)', () => {
   }
 
   it('16칸보다 넓은 석탄 더미도 흐린다 — 땅이 아니다', () => {
-    const { root, mat } = heap('M_D_001_Coal_01')
+    const { root, mesh } = heap('M_D_001_Coal_01')
     settle(root)
-    expect(mat().opacity).toBe(GHOST)
+    expect(drawn(mesh)).toBe(false)
   })
 
   it('같은 크기의 절벽 · 땅은 안 흐린다 — 발밑이 사라진다', () => {
@@ -301,6 +325,32 @@ describe('BDSP 흐림 — 나무', () => {
     expect(scaleOf(mesh)).toBeCloseTo(0, 6)
   })
 
+  it('밑동의 눈 자국은 제 나무를 따라 줄고 돌아온다 — 다른 낮은 것은 그대로다 (선단시티)', () => {
+    const { root, mesh } = tree()
+    const low = (name: string, x: number): InstancedMesh => {
+      const o = new InstancedMesh(new BoxGeometry(2, 0.4, 2), new MeshStandardMaterial({ name }), 2)
+      o.setMatrixAt(0, new Matrix4().makeTranslation(x, 0, 4))
+      // 짝이 되는 나무가 없는 것은 안 건드린다
+      o.setMatrixAt(1, new Matrix4().makeTranslation(30, 0, 30))
+      root.add(o)
+      return o
+    }
+    const seam = low('M_C_001_TreeSeam_01', 0)
+    const grass = low('M_C_001_GrassSeam_01', 0)
+    const fade = fieldFade(root)
+    fade.aim(EYE, AIM, true)
+    for (let i = 0; i < 30; i++) fade.step(FRAME)
+    expect(scaleOf(seam)).toBeCloseTo(scaleOf(mesh), 6)
+    expect(scaleOf(seam)).toBeLessThan(0.1)
+    expect(scaleOf(grass)).toBe(1)
+    const m = new Matrix4()
+    seam.getMatrixAt(1, m)
+    expect(new Vector3().setFromMatrixScale(m).y).toBe(1)
+    fade.aim(EYE, AIM, false)
+    for (let i = 0; i < 200; i++) fade.step(FRAME)
+    expect(scaleOf(seam)).toBe(1)
+  })
+
   it('비키면 원래 행렬로 그대로 돌아온다', () => {
     const { root, mesh } = tree()
     const before = Float32Array.from(mesh.instanceMatrix.array)
@@ -333,7 +383,7 @@ describe('BDSP 흐림 — 나무', () => {
       for (let i = 0; i < 120; i++) fade.step(FRAME)
       const proxy = mesh.children[0] as Mesh
       expect(proxy, names.join()).toBeInstanceOf(Mesh)
-      expect(((Array.isArray(proxy.material) ? proxy.material[0] : proxy.material) as MeshStandardMaterial).opacity).toBe(GHOST)
+      expect(drawn(proxy)).toBe(false)
       // 인스턴스는 감춰 둔다 — 같은 자리에 두 벌이 겹치지 않게
       expect(scaleOf(mesh)).toBe(0)
       fade.aim(new Vector3(40, 9, 40), AIM, true)

@@ -9,19 +9,21 @@
 //   ⚠️ **계단은 나무가 아니다** — 던전 계단(`M_C_001_DungeonStair_01` 단 테두리 · `M_D_001_Stair_01` 디딤판 · 1.25칸)은 던전 스물아홉
 //   벌에서 인스턴스로 서서 나무 규칙에 걸렸다. 밑동으로 줄면 계단이 파인 자리(밑에 바닥이 없다)가 드러나 무쇠게이트 B1F의 내려가는
 //   계단 두 단 사이와 옆이 검게 뚫렸다(I-p04-8). 땅 이름(`isGround`)이면 인스턴스여도 안 줄인다
-// · **한 번 서는 것**(건물 · 울타리 한 벌)은 흐린다: 상자가 선분에 걸리면 불투명도를 `GHOST`로
+//   나무 밑동을 두른 눈 자국(`_TreeSeam`)은 낮아도 제 나무와 같이 줄인다 — 선단시티에서 나무만 사라지고 둥근 고리가 땅에 남았다
+// · **한 번 서는 것**(건물 · 울타리 한 벌)은 흐려서 지운다: 상자가 선분에 걸리면 불투명도를 0까지 내리고 안 그린다. 25%를 남겼더니
+//   꽃향기마을 상점 · 운하시티 센터 앞에서 유령 지붕이 화면 아래 절반을 붉고 푸르게 덮었다 (`PropFade`의 `GONE`과 같은 규칙)
 // · **바위 뚜껑**(`userData.cap` — 던전 벽 꼭대기의 평평한 면 · `BdspDungeon`의 `paintFills`가 높이마다 떼어 둔다)은 상자가 아니라 **그 면**으로 잰다:
-//   카메라→주인공 선분이 뚜껑 높이를 지나는 자리가 뚜껑 삼각형 위면 흐린다. 뚜껑이 주인공보다 1.5칸 넘게 높을 때만이다(`CAP_CLEAR`)
+//   카메라→주인공 선분이 뚜껑 높이를 지나는 자리가 뚜껑 삼각형 위면 흐린다. 뚜껑이 주인공보다 1.5칸 넘게 높을 때만이다(`CAP_CLEAR`).
+//   뚜껑은 `GHOST`를 남긴다 — 다 지우면 벽 속의 빈 검정이 드러난다
 //
 // ⚠️ **땅 · 절벽인지는 재질 이름으로 가른다** (`isGround`). 크기 상한(예전 16칸)만으로 가르면 탄광 B1F의 석탄 더미
 // (`d01r0102` 노드 3 · 20.3 × 3.0 × 9.1칸)가 「땅」으로 빠져서 3인칭 카메라가 그 속에 들어가 주인공이 안 보였다. 이름이 땅이 아니면
 // 16칸보다 넓어도 흐린다 — 느슨한 상한(`LOOSE`)만 남긴다
 //
 // ⚠️ **목표와 따라가기를 가른다.** 선분 판정은 인스턴스가 지역 하나에 수천이라 세 프레임에 한 번 목표만 정하고(`aim`), 크기와
-// 불투명도는 **매 프레임** 그 목표로 다가간다(`step` — `PropFade`의 `EASE`를 시간으로 늘인 것). 한 번에 바꾸면 집이 툭 반투명이
-// 되고, 0.05 단위로 끊어 20Hz로 고치면 뛸 때(8칸/s) 나무가 다섯 번에 걸쳐 덜컥덜컥 작아졌다.
+// 불투명도는 **매 프레임** 그 목표로 다가간다(`step` — `PropFade`의 `EASE`를 시간으로 늘인 것). 한 번에 바꾸면 집이 툭 사라지고, 0.05 단위로 끊어 20Hz로 고치면 뛸 때(8칸/s) 나무가 다섯 번에 걸쳐 덜컥덜컥 작아졌다.
 //
-// ⚠️ **흐려지기 시작하면 그림자부터 뗀다** — `PropFade`와 같은 규칙이다. 25% 유령 집이 짙은 그림자를 주인공 위에 드리웠다.
+// ⚠️ **흐려지기 시작하면 그림자부터 뗀다** — `PropFade`와 같은 규칙이다. 옅어진 집이 짙은 그림자를 주인공 위에 드리웠다.
 // 다 돌아오면 원래 값으로 되돌린다(빛 줄기처럼 처음부터 안 지던 것은 그대로 안 진다).
 //
 // ⚠️ **1인칭은 안 건드린다.** 눈이 곧 주인공이라 가릴 사이가 없다 — 코앞의 벽이 사라지면 더 이상하다 (`PropFade`와 같은 규칙)
@@ -36,8 +38,12 @@ import { ALWAYS_ASYNC } from './asyncPipelines'
 
 /** 이보다 낮은 인스턴스(풀 · 꽃 · 낮은 돌)는 가릴 일이 없다 (타일) */
 const TALL = 1.2
-/** 흐린 건물의 불투명도 */
+/** 흐린 바위 뚜껑의 불투명도 */
 export const GHOST = 0.25
+/** 이보다 옅어지면 아예 안 그린다 (`PropFade`의 `GONE`) */
+const GONE = 0.03
+/** 나무 밑동을 두른 눈 자국 — 206번도로 위쪽 눈길 · 선단시티의 `M_C_001_TreeSeam_01` 557벌이 나무 557그루와 자리값이 하나씩 같다 */
+const TREE_SEAM = /_TreeSeam/
 /** 선분에서 구까지 봐주는 몫 — 구를 조금 줄여 스치는 것은 그냥 둔다 */
 const SHRINK = 0.75
 /**
@@ -104,6 +110,8 @@ interface Instances {
   goal: Float32Array
   /** 배율이 목표와 다른 인스턴스 — 매 프레임 이것들만 고친다 */
   moving: Set<number>
+  /** 제 목표를 안 세고 나무의 목표를 따르는 것 — 인스턴스마다 `[그 나무가 든 벌, 번호]` (`TREE_SEAM`) */
+  follow?: (readonly [Instances, number] | null)[]
 }
 
 /** `src`는 복제하기 전 재질의 uuid — 같은 재질에서 나온 복제끼리는 셰이더가 같아 미리 굽는 한 벌을 나눈다 (`FieldFade.warm`) */
@@ -130,8 +138,10 @@ interface Solid {
   materials: Material[]
   /** 지금 불투명도 계수 (1이면 원래대로) */
   cur: number
-  /** 다가갈 계수 — 1 또는 `GHOST` */
+  /** 다가갈 계수 — 1 · 0 · 뚜껑이면 `GHOST` */
   goal: number
+  /** 다 지워져 안 그리는 중이면 원래 층 표식. 되돌아올 때 이 값으로 돌린다 */
+  layers: number | null
   /** 원래 그림자를 졌는가 */
   castShadow: boolean
   /** 흐리느라 그림자를 뗐는가 */
@@ -258,6 +268,7 @@ function applyFade(mat: Material, cur: number): void {
 export function fieldFade(root: Object3D): FieldFade {
   root.updateMatrixWorld(true)
   const lists: Instances[] = []
+  const seams: Instances[] = []
   const solids: Solid[] = []
   const buildings: BuildingInstances[] = []
   const m = new Matrix4()
@@ -305,8 +316,9 @@ export function fieldFade(root: Object3D): FieldFade {
         bases.set([v.x, v.y, v.z], i * 3)
         radii[i] = sphere.radius * Math.max(s.x, s.y, s.z) * SHRINK
       }
-      if (!tall) return
-      lists.push({
+      const seam = own.some((x) => TREE_SEAM.test(x.name))
+      if (!tall && !seam) return
+      ;(seam ? seams : lists).push({
         mesh: o, original: Float32Array.from(o.instanceMatrix.array), centers, radii, bases,
         scale: new Float32Array(n).fill(1), goal: new Float32Array(n).fill(1), moving: new Set(),
       })
@@ -333,10 +345,15 @@ export function fieldFade(root: Object3D): FieldFade {
         return c
       })
       o.material = Array.isArray(o.material) ? mats : mats[0]!
-      solids.push({ mesh: o, box, materials: mats, cur: 1, goal: 1, castShadow: o.castShadow, shadowOff: false, cap })
+      solids.push({ mesh: o, box, materials: mats, cur: 1, goal: 1, castShadow: o.castShadow, shadowOff: false, layers: null, cap })
     }
   })
 
+  // 눈 자국마다 제 나무를 찾는다. 자리값이 같은 것이 제 나무다
+  const baseKey = (l: Instances, i: number): string => [0, 1, 2].map((k) => Math.round(l.bases[i * 3 + k]! * 10)).join()
+  const treeAt = new Map<string, readonly [Instances, number]>()
+  if (seams.length > 0) for (const l of lists) for (let i = 0; i < l.radii.length; i++) treeAt.set(baseKey(l, i), [l, i])
+  for (const l of seams) l.follow = Array.from(l.radii, (_, i) => treeAt.get(baseKey(l, i)) ?? null)
 
   /** 정점 배치 — 파이프라인의 정점 버퍼 모양이 같은 형상끼리 한 열쇠다 */
   const layoutOf = (g: BufferGeometry): string => {
@@ -381,7 +398,8 @@ export function fieldFade(root: Object3D): FieldFade {
     bi.mesh.setMatrixAt(i, zero)
     bi.mesh.instanceMatrix.needsUpdate = true
     const sol: Solid = {
-      mesh, box: bi.boxes[i]!, materials: mats, cur: 1, goal: GHOST, castShadow: bi.mesh.castShadow, shadowOff: false, cap: null,
+      mesh, box: bi.boxes[i]!, materials: mats, cur: 1, goal: 0, castShadow: bi.mesh.castShadow, shadowOff: false,
+      layers: null, cap: null,
     }
     solids.push(sol)
     bi.proxies.set(i, sol)
@@ -445,6 +463,15 @@ export function fieldFade(root: Object3D): FieldFade {
           if (k !== l.scale[i]) l.moving.add(i)
         }
       }
+      for (const l of seams) {
+        for (let i = 0; i < l.radii.length; i++) {
+          const tree = l.follow![i]
+          const k = tree ? tree[0].goal[tree[1]]! : 1
+          if (k === l.goal[i]) continue
+          l.goal[i] = k
+          if (k !== l.scale[i]) l.moving.add(i)
+        }
+      }
       ray.subVectors(target, camera)
       const far = ray.length()
       ray.normalize()
@@ -455,7 +482,7 @@ export function fieldFade(root: Object3D): FieldFade {
           const hit = sol.box.containsPoint(camera) ? camera : rayBox(camera, ray, sol.box)
           fade = hit !== null && camera.distanceTo(hit) < far - 0.5
         }
-        sol.goal = fade ? GHOST : 1
+        sol.goal = !fade ? 1 : sol.cap ? GHOST : 0
       }
       if (!third) return
       for (const bi of buildings) {
@@ -469,7 +496,7 @@ export function fieldFade(root: Object3D): FieldFade {
     },
     step(dt) {
       const f = easeStep(dt)
-      for (const l of lists) {
+      for (const l of [...lists, ...seams]) {
         if (l.moving.size === 0) continue
         for (const i of l.moving) {
           const goal = l.goal[i]!
@@ -492,7 +519,12 @@ export function fieldFade(root: Object3D): FieldFade {
         let cur = sol.cur + (sol.goal - sol.cur) * f
         if (Math.abs(sol.goal - cur) < SNAP) cur = sol.goal
         sol.cur = cur
-        for (const mat of sol.materials) applyFade(mat, cur)
+        // 다 옅어지면 재질은 그 자리에 두고 그리기만 멈춘다. ⚠️ `visible`은 자식까지 끄므로 층으로 끈다 — 집에 딸린 다른 메시는
+        // 저마다 제 상자로 가려졌는지를 잰다. 문턱을 0으로 내리지 않는 것은 0이면 셰이더가 갈려 파이프라인을 새로 굽기 때문이다
+        if (cur < GONE) {
+          if (sol.layers === null) { sol.layers = sol.mesh.layers.mask; sol.mesh.layers.mask = 0 }
+        } else if (sol.layers !== null) { sol.mesh.layers.mask = sol.layers; sol.layers = null }
+        for (const mat of sol.materials) applyFade(mat, Math.max(cur, GONE))
         // 다 돌아와야 그림자를 되돌린다 — 원래 안 지던 것은 그대로 안 진다
         if (cur >= 1 && sol.shadowOff) { sol.mesh.castShadow = sol.castShadow; sol.shadowOff = false }
       }
