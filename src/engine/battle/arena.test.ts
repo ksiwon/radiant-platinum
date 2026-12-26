@@ -121,6 +121,16 @@ describe('배틀 무대 고르기', () => {
     expect(arenaFor(header(0), true).caption).toBe('淡水')
   })
 
+  it('바다 맵이라도 뭍에서 싸우면 바다 한가운데에 서지 않는다', () => {
+    // BDSP `MapInfo.BattleBg`가 [뭍, 물 위]로 나눠 적는다 — `海水`는 물 위 칸에만 나온다 (213번도로 = [草むら東側, 海水])
+    expect(arenaFor(header(1), false, 0x02).caption, '풀숲').toBe('草むら')
+    expect(arenaFor(header(1), false, 0x00).caption, '맨땅').toBe('砂浜')
+    expect(arenaFor(header(1), false, 0x21).caption, '모래').toBe('砂浜')
+    expect(arenaFor(header(1), false, null).caption, '격자를 못 받았을 때').toBe('砂浜')
+    // 물 칸 위(다리 등)는 그대로다
+    expect(arenaFor(header(1), false, 0x15).caption).toBe('海水')
+  })
+
   it('하늘은 야외에만 선다', () => {
     // 굴·실내는 BDSP도 `s006`(하늘 없음)을 얹는다
     expect(hasSky(ARENA[0]!)).toBe(true)

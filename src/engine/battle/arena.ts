@@ -28,6 +28,7 @@
 // 같지는 않지만 — DS는 씨폭탄·바위사태, BDSP는 에너지볼·파워젬 — 갈라지는 자리는
 // 같다. 표를 고르고 나서 이 둘로 되짚어 봤고 어긋나는 데가 없었다.
 import type { MapHeader } from '../map/world'
+import { isSurfable } from '../map/zone'
 import { BATTLE_FOV, SHOT_REACH } from './shots'
 import { Terrain, terrainOf, type TerrainId } from './terrain'
 
@@ -183,7 +184,7 @@ export function ceilingFit(tall: number, ceiling: number): number {
 export const ARENA: readonly Arena[] = [
   // 0 PLAIN — 도로 26곳 + 발전소·팔파크. BDSP도 201~224번도로에 이 무대를 쓴다
   { file: 'g001.glb', caption: '草むら', sky: 's001', radius: 12 },
-  // 1 WATER — 213번도로·220·223·230번수로·갈라진 바닷길. 전부 바다다.
+  // 1 WATER — 213번도로·220·223·230번수로·갈라진 바닷길. 전부 바다다. **물 위에서만** 선다 — 뭍은 `landBySea`가 고른다.
   // BDSP는 물 위 배틀을 淡水(458존)와 海水(16존)로 가르는데, 이 다섯은 그 海水 쪽이다
   { file: 'g010.glb', caption: '海水', sky: 's010', radius: 24 },
   // 2 CITY — 도시 열여덟. ⚠️ BDSP의 `汎用背景1~3`이 도시용이지만 **열어 보니
@@ -285,6 +286,17 @@ const ARENA_OF_MAP: Readonly<Record<string, Arena>> = {
 /** 파도타기: 뭍이 바다면 `海水`, 아니면 호수·강이라 `淡水` */
 const FRESH_WATER: Arena = { file: 'g009.glb', caption: '淡水', sky: 's009', radius: 12 }
 
+/**
+ * 배경이 바다인 맵의 **뭍**에서 싸울 때의 무대.
+ *
+ * ⚠️ **`海水`는 물 위 무대다.** BDSP의 `MapInfo`는 존마다 [뭍, 물 위] 둘을 적는데 `海水`(8)는 뒤쪽에만 나온다 — 213번도로는
+ * [草むら東側, 海水], 220·230번수로는 [草むら, 海水], 223번수로는 [砂浜, 海水]다. 원작 DS의 배경은 멀리 보이는 바다 그림이고 발밑은
+ * 땅이라, 그 번호 하나로 무대를 고르면 뭍에서도 바다 한가운데에 섰다. `海水`의 바닥은 깊은 물색(밑색 0.03 안팎)이라 검은 덩어리로 보였다.
+ * 풀숲이면 풀밭(`草むら東側` g067은 설치본에 없어 같은 이름의 g001), 나머지는 바다가 보이는 모래밭이다
+ */
+const landBySea = (terrain: TerrainId): Arena =>
+  terrain === Terrain.GRASS ? ARENA[0]! : ARENA_OF_TERRAIN[terrain === Terrain.WATER ? Terrain.SAND : terrain] ?? ARENA[0]!
+
 /** 표가 가리키는 무대 전부. 미리 굽고, 시험이 파일이 있는지 본다 */
 export const EVERY_ARENA: readonly Arena[] = [
   ...ARENA, ...Object.values(ARENA_OF_TERRAIN), ...Object.values(ARENA_OF_MAP),
@@ -311,6 +323,8 @@ export function arenaFor(
   const name = header?.name ?? ''
   const named = Object.entries(ARENA_OF_MAP).find(([at]) => name.startsWith(at))
   if (named) return named[1]
-  const ground = ARENA_OF_TERRAIN[terrainOf(behavior, bg)]
+  const terrain = terrainOf(behavior, bg)
+  if (bg === WATER && !(behavior !== null && isSurfable(behavior))) return landBySea(terrain)
+  const ground = ARENA_OF_TERRAIN[terrain]
   return ground ?? ARENA[bg] ?? FALLBACK
 }
