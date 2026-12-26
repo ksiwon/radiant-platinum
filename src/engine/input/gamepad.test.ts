@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PAD_NAMES, PadKeys, padCodes } from './gamepad'
+import { PAD_NAMES, PadKeys, padCodes, padFace } from './gamepad'
 import { BINDINGS } from './keys'
 import { controlRows } from './controlLegend'
 
@@ -31,6 +31,10 @@ describe('게임패드', () => {
     expect(keys.step(go, 420)).toEqual([])
     expect(keys.step(new Set(), 500).map((e) => e.type)).toEqual(['keyup', 'keyup'])
     expect(keys.step(new Set(), 520)).toEqual([])
+  })
+
+  it('키 안내의 글자가 같은 일을 하는 단추 이름으로 바뀐다', () => {
+    expect(['Z', 'X', 'C', 'Q', 'E', 'Shift', '↑↓', 'Esc'].map(padFace)).toEqual(['A', 'B', 'Y', 'LB', 'RB', 'RT', '↑↓', 'Esc'])
   })
 
   it('조작 쪽지의 줄마다 패드 이름이 하나씩 있다', () => {

@@ -9,12 +9,13 @@
 // 바꾼 날부터 거짓말이 된다.
 import { useEffect, useMemo, useState } from 'react'
 import { controlRows, LEGEND_TOGGLE } from '../../engine/input/controlLegend'
-import { PAD_NAMES, padConnected } from '../../engine/input/gamepad'
+import { PAD_NAMES } from '../../engine/input/gamepad'
 import { keyLabel } from '../../engine/input/keyNames'
 import { typingInto } from '../../engine/input/keys'
 import { useBattleStore } from '../../state/battleStore'
 import { useMenuStore } from '../../state/menuStore'
 import { useGameLocale } from '../../state/optionsStore'
+import { usePad } from '../common/usePad'
 import * as css from './controlHint.css'
 
 /** 접힌 알약에 적는 말 */
@@ -39,6 +40,7 @@ export function chipLabel(locale: string): string {
 export function ControlHint() {
   const [open, setOpen] = useState(false)
   const locale = useGameLocale()
+  const pad = usePad()
   const rows = useMemo(() => controlRows(locale), [locale])
   // 메뉴·배틀은 저마다 제 안내를 들고 있고 화면도 빽빽하다 — 그때는 비켜 준다
   const busy = useMenuStore((s) => s.stack.length > 0)
@@ -73,7 +75,7 @@ export function ControlHint() {
         <div className={css.panel} role="table" aria-label={TITLE[locale] ?? TITLE.ko}>
           {rows.map((row, i) => (
             <div key={row.what} style={{ display: 'contents' }} role="row">
-              <span className={css.keys} role="cell">{padConnected() ? `${row.keys} · ${PAD_NAMES[i] ?? ''}` : row.keys}</span>
+              <span className={css.keys} role="cell">{pad ? `${row.keys} · ${PAD_NAMES[i] ?? ''}` : row.keys}</span>
               <span className={css.what} role="cell">{row.what}</span>
             </div>
           ))}

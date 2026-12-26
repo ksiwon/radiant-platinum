@@ -3,7 +3,10 @@
 // ⚠️ **문자열은 그대로 둔다.** 화면이 `'Z 결정 · X 닫기'` 한 줄을 넘기고, 여기서 키 토큰만 `<kbd>`로 감싼다.
 // 키캡은 글자 둘레에 여백만 더하므로 `textContent`가 넘긴 문자열과 **한 글자도 안 다르다** —
 // 시험(`menuFootText.test` 등)이 문자열을 맞대는 자리가 안 바뀐다. `splitKeys`가 그 보장을 시험한다.
+// 패드를 꽂은 동안에는 키캡 안의 글자만 패드 단추 이름으로 바뀐다(`padFace`).
 import { Fragment } from 'react'
+import { padFace } from '../../engine/input/gamepad'
+import { usePad } from './usePad'
 import * as css from './parts.css'
 
 /**
@@ -39,12 +42,13 @@ export function KeyHints(
     tone?: 'light' | 'dark'
   },
 ) {
+  const pad = usePad()
   return (
     <>
       {splitKeys(text).map((part, i) => (
         <Fragment key={i}>
           {part.key
-            ? <kbd className={tone === 'dark' ? css.keycapDark : css.keycap}>{part.text}</kbd>
+            ? <kbd className={tone === 'dark' ? css.keycapDark : css.keycap}>{pad ? padFace(part.text) : part.text}</kbd>
             : part.text}
         </Fragment>
       ))}

@@ -259,7 +259,8 @@ export const facts = style({ display: 'grid', gap: GAP.tight, minWidth: 0 })
 export const factsRow = style({
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'baseline',
+  // 분류 딱지는 그림(32px)의 밑이 기준선이라 baseline으로 맞추면 「물리」가 옆 글보다 떠오른다
+  alignItems: 'center',
   columnGap: GAP.wide,
   rowGap: GAP.tight,
 })
