@@ -28,7 +28,7 @@ const HALF = 0.5
 const TRIM_LIFT = 0.01
 
 /** 그 재질이 월드 평면에 펴는 것인가 */
-export const isProjected = (name: string): boolean => Object.hasOwn(PROJECTED, name)
+const isProjected = (name: string): boolean => Object.hasOwn(PROJECTED, name)
 
 /** glb 자리 (x, z)의 glTF UV (위가 0). 펴는 재질이 아니면 `null` */
 export function projectedUv(name: string, x: number, z: number): [number, number] | null {

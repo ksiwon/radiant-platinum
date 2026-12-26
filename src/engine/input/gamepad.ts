@@ -37,7 +37,7 @@ const REPEAT_EVERY = 70
 const REPEATS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'])
 
 /** 읽는 데 쓰는 것만 추린 패드 */
-export interface PadLike {
+interface PadLike {
   readonly buttons: readonly { readonly pressed: boolean }[]
   readonly axes: readonly number[]
 }
@@ -55,7 +55,7 @@ export function padCodes(pad: PadLike): Set<string> {
 }
 
 /** 보낼 키 사건 */
-export interface PadEvent { type: 'keydown' | 'keyup', code: string, repeat: boolean }
+interface PadEvent { type: 'keydown' | 'keyup', code: string, repeat: boolean }
 
 /** 지난번과 견주어 무엇이 눌리고 떼였는가. 방향은 누르고 있으면 되풀이한다 */
 export class PadKeys {

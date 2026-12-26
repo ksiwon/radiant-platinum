@@ -16,7 +16,7 @@ const SLOW = 36
 /** 가장 셀 때의 진하기 — (200 + 479) × 2 */
 export const THUNDER_PEAK = 1358
 
-export interface Thunder {
+interface Thunder {
   stage: 'wait' | 'rise' | 'fall'
   /** 남은 쉬는 틱 */
   wait: number
