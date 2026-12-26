@@ -29,6 +29,31 @@ describe('관문 바닥 떼기', () => {
     expect(floor.position).toEqual(mesh.position)
   })
 
+  it('바닥 밑에 문밖의 땅을 그림까지 이어 깐다 — 디딤판의 투명한 귀로 하늘이 안 비친다', () => {
+    const root = new Group()
+    root.add(gate())
+    // 문(z = 6) 바로 밖의 땅. 그림은 한 칸에 0.5씩 간다
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute([2, 0, 6, 2, 0, 7, 4, 0, 6], 3))
+    g.setAttribute('uv', new Float32BufferAttribute([1, 3, 1, 3.5, 2, 3], 2))
+    g.setIndex([0, 1, 2])
+    const soil = new MeshBasicMaterial()
+    soil.name = 'M_C_001_Ground_01_03'
+    root.add(new Mesh(g, soil))
+    liftGateFloors(root)
+    const under = root.children.filter((o) => o.name === '관문 밑 땅') as Mesh[]
+    expect(under, '북쪽 문밖에는 땅이 없어 남쪽 절반만 깔린다').toHaveLength(1)
+    const at = under[0]!.geometry.getAttribute('position'), uv = under[0]!.geometry.getAttribute('uv')
+    expect([...Array(4).keys()].map((i) => [at.getX(i), at.getZ(i)])).toEqual([[0, 3], [0, 6], [6, 6], [6, 3]])
+    expect(at.getY(0)).toBeLessThan(0)
+    for (let i = 0; i < 4; i++) {
+      expect(uv.getX(i)).toBeCloseTo(at.getX(i) / 2)
+      expect(uv.getY(i)).toBeCloseTo(at.getZ(i) / 2)
+    }
+    expect(under[0]!.material).toBe(soil)
+    expect(under[0]!.userData[GATE_FLOOR], '가릴 때 같이 안 걷힌다').toBe(true)
+  })
+
   it('사본으로 선 관문도 같은 자리에 바닥이 선다', () => {
     const one = gate()
     const many = new InstancedMesh(one.geometry, one.material as MeshBasicMaterial, 2)

@@ -10,6 +10,12 @@
 // BDSP는 같은 부두를 **네 칸 동쪽** (621~627)에 짓고 말뚝 `BlockPale` 둘도 (621, 434·435)에 세웠다 — 원작 칸 617~620은 BDSP 바다라
 // 주인공과 말뚝이 물 위에 섰다. 부두 판(`M_C_001_Pier_01` 1×2칸) 넷을 618~621에 더하고, 서쪽 끝 판(621)을 617로, `BlockPale` 둘을 네 칸 서쪽으로
 // 옮긴다. 그러면 BDSP 말뚝이 원작 말뚝 칸에 서서(`ObjectProps`의 `bakedBollardAt`) 기믹 말뚝을 따로 안 세운다
+//
+// 파이트에리어 북쪽 관문: area012(225번도로)와 area014(파이트에리어)가 같은 관문을 한 채씩 품고, 뒤엣것이 **두 칸 남쪽**이다(안쪽 z 413~421 ·
+// 415~423). BDSP는 지역을 하나만 띄우지만 우리는 둘을 같이 세우므로 벽이 두 겹으로 어긋나 서고, 높이가 같은 바닥끼리 겹쳐 줄무늬가 졌다.
+// 원작 워프 칸(630,413)을 품고 남쪽 문 앞(630,421)까지 땅이 이어지는 area012 것을 남기고 area014 것을 걷는다. 벽 밑 풀(`GrassSeam`)은
+// area014에만 있어 두 칸 북쪽으로 옮겨 남은 관문의 벽에 맞춘다. area014의 땅도 z 410까지 올라와 225번도로 흙길과 남은 관문의 바닥에
+// 같은 높이로 겹치므로 관문 너비만큼 걷는다 — 그 자리는 area012의 땅과 바닥이 빈틈없이 덮는다
 import { InstancedMesh, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three'
 import { keepTriangles } from './dsOverBdsp'
 
@@ -34,7 +40,9 @@ interface LayoutFix {
    * 상자(월드 x0 ≤ x < x1 · z0 ≤ z < z1) 안의 BDSP 그림을 **모두** 걷는다. 여럿 놓인 인스턴스는 놓인 자리로 고르고,
    * 하나뿐인 큰 판(땅 · 절벽)은 상자 안에 한가운데가 든 삼각형만 뺀다. 그 자리를 원작 지형이 통째로 쥘 때 쓴다 (`dsOverBdsp`)
    */
-  cut?: { box: readonly [number, number, number, number] }
+  cut?: { box: readonly [number, number, number, number], /** 이 재질만 걷는다 */ materials?: readonly string[] }
+  /** 상자 안에 놓인 이 재질의 인스턴스를 (dx, dz)만큼 민다 */
+  shift?: { materials: readonly string[], box: readonly [number, number, number, number], by: readonly [number, number] }
 }
 
 /** 지역 이름 → 고칠 것 */
@@ -52,6 +60,9 @@ export const LAYOUT_FIXES: Readonly<Record<string, readonly LayoutFix[]>> = {
     { move: { from: { material: 'M_C_001_Pier_01', x: 621, z: 436 }, to: [617, 436] } },
     { move: { from: { material: 'M_C_001_BlockPale_01', x: 621, z: 435 }, to: [617, 435] } },
     { move: { from: { material: 'M_C_001_BlockPale_01', x: 621, z: 436 }, to: [617, 436] } },
+    { cut: { box: [627, 414, 635, 424], materials: ['M_C_001_BarrierGate_01', 'M_C_001_WindowOuter_01', 'M_C_001_RoomInner_13'] } },
+    { cut: { box: [627, 410, 635, 421], materials: ['M_C_001_Ground_01_01'] } },
+    { shift: { materials: ['M_C_001_GrassSeam_01'], box: [627.4, 415.9, 634.6, 422.6], by: [0, -2] } },
   ],
 }
 
@@ -77,12 +88,12 @@ function find(root: Object3D, at: InstanceAt): { mesh: InstancedMesh, index: num
 }
 
 /** `cut` — 걷은 그림 수를 돌려준다 */
-function cut(root: Object3D, [x0, z0, x1, z1]: readonly [number, number, number, number]): number {
+function cut(root: Object3D, [x0, z0, x1, z1]: readonly [number, number, number, number], only?: readonly string[]): number {
   const inBox = (x: number, z: number): boolean => x >= x0 && x < x1 && z >= z0 && z < z1
   root.updateMatrixWorld(true)
   const toRoot = root.matrixWorld.clone().invert()
   const meshes: Mesh[] = []
-  root.traverse((o) => { if (o instanceof Mesh) meshes.push(o) })
+  root.traverse((o) => { if (o instanceof Mesh && (only === undefined || materialName(o).some((n) => only.includes(n)))) meshes.push(o) })
   const local = new Matrix4()
   const m = new Matrix4()
   const p = new Vector3()
@@ -104,7 +115,8 @@ function cut(root: Object3D, [x0, z0, x1, z1]: readonly [number, number, number,
     const kept = keepTriangles(o.geometry, (a, b, c) => !inBox((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3), local)
     if (kept === o.geometry) continue
     done++
-    if (kept === null) { o.visible = false; continue }
+    // 관문처럼 뒤에 손질하는 것(`liftGateFloors` · `fieldFade`)은 감추기만 하면 다시 선다 — 떼어 낸다
+    if (kept === null) { if (only === undefined) o.visible = false; else o.removeFromParent(); continue }
     o.geometry = kept
     if (o instanceof InstancedMesh) { o.computeBoundingBox(); o.computeBoundingSphere() }
   }
@@ -136,7 +148,25 @@ export function applyLayoutFixes(name: string, root: Object3D): number {
         if (touched) { o.instanceMatrix.needsUpdate = true; o.computeBoundingBox(); o.computeBoundingSphere() }
       })
     }
-    if (fix.cut) done += cut(root, fix.cut.box)
+    if (fix.cut) done += cut(root, fix.cut.box, fix.cut.materials)
+    if (fix.shift) {
+      const { materials: want, box: [x0, z0, x1, z1], by } = fix.shift
+      root.traverse((o) => {
+        if (!(o instanceof InstancedMesh) || !materialName(o).some((n) => want.includes(n))) return
+        let touched = false
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m)
+          const x = m.elements[12]!, z = m.elements[14]!
+          if (x < x0 || x >= x1 || z < z0 || z >= z1) continue
+          m.elements[12] = x + by[0]
+          m.elements[14] = z + by[1]
+          o.setMatrixAt(i, m)
+          touched = true
+          done++
+        }
+        if (touched) { o.instanceMatrix.needsUpdate = true; o.computeBoundingBox(); o.computeBoundingSphere() }
+      })
+    }
     if (fix.move) {
       const hit = find(root, fix.move.from)
       if (hit === null) continue

@@ -7,8 +7,11 @@
 // 바깥이 걷혔을 때 바닥만 덩그러니 남지 않게, 안쪽 벽은 **카메라 쪽 벽**과 나머지로 한 번 더 가른다 — 안에 선 주인공을 가리는 것은
 // 카메라 쪽(남쪽) 벽뿐이라 그것만 걷고 뒤와 옆은 세워 둔다. 관문마다 놓인 방향이 달라 사본(`InstancedMesh`)도 하나씩 따로 세운다
 // (사본으로 두면 `fieldFade`가 나무로 읽어, 카메라가 다가가면 벽이 땅으로 줄었다)
+//
+// 문간 디딤판 그림은 모서리가 둥글어 네 귀가 투명하다. 땅은 관문 둘레에서 딱 끊기므로 그 귀로 하늘(하얀 틈)이 비쳤다. 바닥 밑에 문밖의 땅을
+// 이어 깐다(`layUnder`)
 import {
-  BufferGeometry, InstancedMesh, Matrix4, Mesh, type InstancedBufferAttribute, type Material, type Object3D,
+  BufferAttribute, BufferGeometry, InstancedMesh, Matrix4, Mesh, Vector3, type InstancedBufferAttribute, type Material, type Object3D,
 } from 'three'
 import { worldTriangles } from './bodyLine'
 
@@ -62,6 +65,98 @@ function sides(g: BufferGeometry, matrix: Matrix4): number[][] {
   return [near, rest].filter((x) => x.length > 0)
 }
 
+/** 땅 재질 */
+const GROUND = /_Ground_/
+/** 이어 까는 땅을 바닥보다 이만큼(칸) 내린다 — 같은 높이면 겹쳐 떨린다 */
+const UNDER = 0.015
+/** 문밖 이만큼(칸) 안에 있는 땅만 잇는다 */
+const DOORSTEP = 1.5
+
+/** 문밖의 한 점에서 가장 가까운 땅 삼각형 */
+interface GroundAt { mesh: Mesh, tri: [number, number, number], far: number }
+
+function nearestGround(grounds: readonly Mesh[], x: number, y: number, z: number): GroundAt | null {
+  let best: GroundAt | null = null
+  const v = [new Vector3(), new Vector3(), new Vector3()]
+  for (const mesh of grounds) {
+    const g = mesh.geometry
+    const pos = g.getAttribute('position')
+    const n = g.index?.count ?? pos.count
+    for (let i = 0; i + 2 < n; i += 3) {
+      const tri = [0, 1, 2].map((k) => g.index?.getX(i + k) ?? i + k) as [number, number, number]
+      // 지역 하나의 땅은 삼각형이 수만 개다 — 한 꼭짓점이 멀면 나머지는 안 푼다 (땅 한 장이 네 칸을 안 넘는다)
+      v[0]!.fromBufferAttribute(pos, tri[0]).applyMatrix4(mesh.matrixWorld)
+      if (Math.abs(v[0]!.x - x) > DOORSTEP + 4 || Math.abs(v[0]!.z - z) > DOORSTEP + 4) continue
+      let cx = 0, cz = 0, off = 0
+      tri.forEach((k, j) => {
+        const p = v[j]!.fromBufferAttribute(pos, k).applyMatrix4(mesh.matrixWorld)
+        cx += p.x / 3; cz += p.z / 3; off = Math.max(off, Math.abs(p.y - y))
+      })
+      if (off > 0.2) continue
+      const area = Math.abs((v[1]!.x - v[0]!.x) * (v[2]!.z - v[0]!.z) - (v[1]!.z - v[0]!.z) * (v[2]!.x - v[0]!.x))
+      const far = Math.hypot(cx - x, cz - z)
+      if (area > 1e-4 && far < DOORSTEP && (best === null || far < best.far)) best = { mesh, tri, far }
+    }
+  }
+  return best
+}
+
+/** 그 땅의 그림을 이어서 네모(월드 x0~x1 · z0~z1)를 높이 `y`에 깐다 — 자리마다 달라지는 값(uv 등)은 삼각형의 기울기로 늘린다 */
+function extendGround(at: GroundAt, [x0, z0, x1, z1]: readonly [number, number, number, number], y: number): Mesh {
+  const { mesh, tri } = at
+  const from = mesh.geometry
+  const [a, b, c] = tri.map((k) => new Vector3().fromBufferAttribute(from.getAttribute('position'), k).applyMatrix4(mesh.matrixWorld)) as [Vector3, Vector3, Vector3]
+  const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+  const corners = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]] as const
+  const g = new BufferGeometry()
+  const back = mesh.matrixWorld.clone().invert()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(corners.flatMap(([x, z]) => new Vector3(x, y, z).applyMatrix4(back).toArray())), 3))
+  for (const [name, attr] of Object.entries(from.attributes)) {
+    if (name === 'position') continue
+    const slope = name.startsWith('uv')
+    const out = new Float32Array(corners.length * attr.itemSize)
+    corners.forEach(([x, z], i) => {
+      const u = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d
+      const w = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d
+      for (let k = 0; k < attr.itemSize; k++) {
+        out[i * attr.itemSize + k] = slope
+          ? u * attr.getComponent(tri[0], k) + w * attr.getComponent(tri[1], k) + (1 - u - w) * attr.getComponent(tri[2], k)
+          : attr.getComponent(tri[0], k)
+      }
+    })
+    g.setAttribute(name, new BufferAttribute(out, attr.itemSize))
+  }
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  const patch = new Mesh(g, mesh.material)
+  patch.name = '관문 밑 땅'
+  patch.userData[GATE_FLOOR] = true
+  patch.position.copy(mesh.position)
+  patch.quaternion.copy(mesh.quaternion)
+  patch.scale.copy(mesh.scale)
+  mesh.parent?.add(patch)
+  return patch
+}
+
+/** 바닥 하나(월드 상자) 밑에 두 문의 땅을 반씩 이어 깐다. 문은 긴 쪽의 두 끝에 있다 */
+function layUnder(grounds: readonly Mesh[], floor: BufferGeometry, index: readonly number[], world: Matrix4): void {
+  const pos = floor.getAttribute('position')
+  const p = new Vector3()
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y = Infinity
+  for (const k of index) {
+    p.fromBufferAttribute(pos, k).applyMatrix4(world)
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y = Math.min(y, p.y)
+  }
+  const along = z1 - z0 >= x1 - x0
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2
+  const halves = along
+    ? [{ door: [mx, z0 - 0.3], box: [x0, z0, x1, mz] }, { door: [mx, z1 + 0.3], box: [x0, mz, x1, z1] }] as const
+    : [{ door: [x0 - 0.3, mz], box: [x0, z0, mx, z1] }, { door: [x1 + 0.3, mz], box: [mx, z0, x1, z1] }] as const
+  for (const { door, box } of halves) {
+    const at = nearestGround(grounds, door[0], y, door[1])
+    if (at !== null) extendGround(at, box, y - UNDER)
+  }
+}
+
 /** 바닥을 뗀 안쪽 벽을 관문마다 · 갈래마다 한 벌씩 세우고 원래 것은 뗀다 */
 function standWalls(mesh: Mesh, walls: BufferGeometry): void {
   const at = new Matrix4()
@@ -84,13 +179,25 @@ function standWalls(mesh: Mesh, walls: BufferGeometry): void {
 export function liftGateFloors(root: Object3D): number {
   root.updateMatrixWorld(true)
   const found: Mesh[] = []
+  const grounds: Mesh[] = []
   root.traverse((o) => {
+    if (o instanceof Mesh && !(o instanceof InstancedMesh) && !Array.isArray(o.material) && GROUND.test((o.material as Material).name)) grounds.push(o)
     if (o instanceof Mesh && !Array.isArray(o.material) && INNER.test((o.material as Material).name)) found.push(o)
   })
   let lifted = 0
+  /** 바닥 하나는 재질마다 메시가 따로라 같은 자리가 여러 번 온다 — 땅은 한 번만 깐다 */
+  const laid = new Set<string>()
+  const world = new Matrix4()
   for (const mesh of found) {
     const c = cut(mesh.geometry)
     if (c === null) continue
+    for (let i = 0; i < (mesh instanceof InstancedMesh ? mesh.count : 1); i++) {
+      if (mesh instanceof InstancedMesh) { mesh.getMatrixAt(i, world); world.premultiply(mesh.matrixWorld) } else world.copy(mesh.matrixWorld)
+      const key = [world.elements[12]!, world.elements[14]!].map((v) => v.toFixed(1)).join()
+      if (laid.has(key) || Math.abs(world.determinant()) < 1e-6) continue
+      laid.add(key)
+      layUnder(grounds, mesh.geometry, c.floor, world)
+    }
     const g = part(mesh.geometry, c.floor)
     let floor: Mesh
     if (mesh instanceof InstancedMesh) {
