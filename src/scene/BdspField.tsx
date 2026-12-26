@@ -29,6 +29,7 @@ import { cameraSubject, firstPersonView } from '../engine/actor/camera'
 import { fieldFade, isGround, type FieldFade } from './fieldFade'
 import { bdspLights, type BdspLights } from './bdspLights'
 import { repaintStains } from './roomStains'
+import { projectGround } from './bdspProjection'
 import { disposeTree } from './disposeTree'
 import { useBdspMark } from './bdspReady'
 import { ALWAYS_ASYNC, beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
@@ -518,6 +519,8 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
       if (mine) holdField(name, mine)
     }
   }, [name])
+        // 땅 · 절벽 그림을 월드 평면에 편다 — 재질 이름을 보므로 재질을 갈아 끼우기 전이다
+        projectGround(gltf.scene)
   return built ? <><primitive object={built.scene} visible={!hidden} /><FieldFx root={built.scene} hidden={hidden} /></> : null
 }
 
