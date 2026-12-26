@@ -138,7 +138,7 @@ function wrapped(source: string, name: string): boolean[] {
 
 describe('지연 화면마다 청크 경계가 따로 있다', () => {
   it.each([
-    ['src/ui/screens/TitleScreen.tsx', 5],
+    ['src/ui/screens/TitleScreen.tsx', 6],
     ['src/app/BootGate.tsx', 1],
   ])('%s', (file, expected) => {
     const source = readFileSync(resolve(file), 'utf8')

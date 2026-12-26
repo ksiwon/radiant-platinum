@@ -37,6 +37,7 @@ const GAMES_URL = 'https://siwon.it.kr/games'
 interface Props {
   onOptions: () => void
   onPatchNotes: () => void
+  onDifferences: () => void
   onBugReport: () => void
   /** 안 본 판이 있나 — 「패치노트」 줄에 점을 띄운다 */
   newPatch: boolean
@@ -46,7 +47,7 @@ interface Props {
 }
 
 export function MoreMenu({
-  onOptions, onPatchNotes, onBugReport, newPatch, anchor = null, onClose,
+  onOptions, onPatchNotes, onDifferences, onBugReport, newPatch, anchor = null, onClose,
 }: Props) {
   const [cursor, setCursor] = useState(0)
   const items = useRef<(HTMLElement | null)[]>([])
@@ -58,6 +59,7 @@ export function MoreMenu({
       key: 'patch', label: '패치노트', go: onPatchNotes, dot: newPatch,
       sub: latest === undefined ? '' : `${latest.v} · ${latest.date}`,
     },
+    { key: 'diff', label: '원작과 다른 점', sub: '바꾼 것과 없는 것', go: onDifferences },
     { key: 'bug', label: '버그 제보', sub: '만든 사람에게 곧장 갑니다', go: onBugReport },
     // 링크가 새 탭을 열고, `go`는 「더보기」만 닫는다
     { key: 'more', label: '이런 게임은 어떠세요?', sub: '만든 사람의 게임 모음 · siwon.it.kr/games', href: GAMES_URL, go: onClose },

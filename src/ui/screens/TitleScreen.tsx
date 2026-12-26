@@ -135,6 +135,9 @@ const ImportWizard = lazy(() =>
 const PatchNotes = lazy(() =>
   import('./PatchNotes').then((m) => ({ default: m.PatchNotes })))
 
+/** 원작과 다른 점 (`Differences`) */
+const Differences = lazy(() =>
+  import('./Differences').then((m) => ({ default: m.Differences })))
 /** 버그 제보 — 이 앱이 바깥으로 나가는 유일한 자리다 (`BugReport`) */
 const BugReport = lazy(() =>
   import('./BugReport').then((m) => ({ default: m.BugReport })))
@@ -284,6 +287,7 @@ function TitleMenu() {
   const [importing, setImporting] = useState(false)
   const [showPatch, setShowPatch] = useState(false)
   const [showBug, setShowBug] = useState(false)
+  const [showDiff, setShowDiff] = useState(false)
   const [showMore, setShowMore] = useState(false)
   /** 안 본 판이 있으면 차림표 칸에 점 하나. 한 번 열면 꺼진다 (`patchNotes.ts`) */
   const [newPatch, setNewPatch] = useState(unreadPatch)
@@ -740,7 +744,7 @@ function TitleMenu() {
     setCursor((c) => clampCursor(c, delta, entries.length))
   }
   /** 타이틀 위에 다른 화면이 떠 있다 — 그쪽이 키를 먼저 받는다 */
-  const overlay = menuTop !== null || importing || showPatch || showBug || showMore
+  const overlay = menuTop !== null || importing || showPatch || showBug || showDiff || showMore
   const askingRestore = confirmRestore && kept !== null && kept.kind !== 'none'
   /**
    * 확인 창이 떠 있다 — 키는 그 창의 것이다 (`TitleConfirm`).
@@ -1232,6 +1236,14 @@ function TitleMenu() {
         </ChunkBoundary>
       )}
 
+      {showDiff && (
+        <ChunkBoundary where="원작과 다른 점">
+          <Suspense fallback={null}>
+            <Differences onClose={() => { setShowDiff(false) }} />
+          </Suspense>
+        </ChunkBoundary>
+      )}
+
       {showBug && (
         <ChunkBoundary where="버그 제보">
           <Suspense fallback={null}>
@@ -1250,6 +1262,7 @@ function TitleMenu() {
               anchor={anchorOf('more')}
               onOptions={() => { setShowMore(false); useMenuStore.getState().open('options') }}
               onPatchNotes={() => { setShowMore(false); setShowPatch(true); setNewPatch(false) }}
+              onDifferences={() => { setShowMore(false); setShowDiff(true) }}
               onBugReport={() => { setShowMore(false); setShowBug(true) }}
               onClose={() => { setShowMore(false) }}
             />
