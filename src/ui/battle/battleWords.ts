@@ -17,7 +17,7 @@ export const BATTLE_WORDS: Record<DataLocale, Words> = {
     continue: '계속', preparing: '배틀 준비 중…', leave: '필드로 돌아가기',
     aim: '누구에게?', here: '나와 있다', pickMove: '↑↓ 기술 · Z 결정', pocketKeys: '←→ 주머니 · ',
     throwBall: '던져서 잡는다', escapes: '반드시 도망칠 수 있다', useActive: '나와 있는 포켓몬에게 쓴다',
-    close: 'X 닫기',
+    close: 'X 닫기', facts: ' · C 기술 설명',
   },
   en: {
     bagBlocked: 'Can\'t use items now',
@@ -29,7 +29,7 @@ export const BATTLE_WORDS: Record<DataLocale, Words> = {
     continue: 'Continue', preparing: 'Preparing the battle…', leave: 'Return to the field',
     aim: 'Which target?', here: 'In battle', pickMove: '↑↓ Move · Z Confirm', pocketKeys: '←→ Pocket · ',
     throwBall: 'Throw it to catch', escapes: 'Escape guaranteed', useActive: 'Use on the Pokémon in battle',
-    close: 'X Close',
+    close: 'X Close', facts: ' · C Move info',
   },
   ja: {
     bagBlocked: '今は使えない',
@@ -41,7 +41,7 @@ export const BATTLE_WORDS: Record<DataLocale, Words> = {
     continue: '続ける', preparing: 'バトルの準備中…', leave: 'フィールドに戻る',
     aim: 'だれに？', here: '戦闘に出ている', pickMove: '↑↓ わざ · Z 決定', pocketKeys: '←→ ポケット · ',
     throwBall: '投げて捕まえる', escapes: '必ず逃げられる', useActive: '出ているポケモンに使う',
-    close: 'X 閉じる',
+    close: 'X 閉じる', facts: ' · C わざの説明',
   },
 }
 

@@ -67,6 +67,8 @@ export interface Words {
   useActive: string
   /** 안내 줄에 붙는 「X 닫기」 */
   close: string
+  /** 기술 단의 안내에 붙는 기술 설명 키 */
+  facts: string
 }
 
 /**
@@ -290,7 +292,7 @@ export function YesNo(
 
 /** 기술 네 칸. 원작처럼 타입과 남은 PP를 같이 보여준다 */
 export function MoveMenu(
-  { actions, names, extras, lines, onPick, onBack, doubles = false, targetName, previewOf, onAim }: {
+  { actions, names, extras, lines, onPick, onBack, doubles = false, targetName, previewOf, onAim, onLook }: {
     actions: BattleAction[]
     names: BattleNames | null
     extras: Extras | null
@@ -308,6 +310,8 @@ export function MoveMenu(
      * 상대 판에 금 테두리를 두려는 자리다
      */
     onAim?: (target: number | null) => void
+    /** 커서가 선 기술 번호를 위로 올린다 — 글창이 그 기술의 설명을 편다. 떠나면 null이다 */
+    onLook?: (move: number | null) => void
   },
 ) {
   /**
@@ -366,7 +370,7 @@ export function MoveMenu(
   }
   return (
     <MoveRows
-      rows={rows} names={names} extras={extras} lines={lines} onPick={pick} onBack={onBack}
+      rows={rows} names={names} extras={extras} lines={lines} onPick={pick} onBack={onBack} onLook={onLook}
       // 접힌 줄에는 후보가 하나일 때만 적는다. 여럿이면 자리마다 다르다
       previewOf={(a) => {
         const at = previewOf(a)
@@ -404,7 +408,7 @@ export function PpTail({ now, max, label }: { now: number; max: number; label: s
 const MOVE_SLOTS = 4
 
 function MoveRows(
-  { rows: actions, names, extras, lines, onPick, onBack, previewOf }: {
+  { rows: actions, names, extras, lines, onPick, onBack, previewOf, onLook }: {
     rows: BattleAction[]
     names: BattleNames | null
     extras: Extras | null
@@ -412,12 +416,20 @@ function MoveRows(
     onPick: (a: BattleAction) => void
     onBack: () => void
     previewOf: (a: BattleAction) => MovePreview
+    onLook: ((move: number | null) => void) | undefined
   },
 ) {
   const cursor = useListCursor(actions.length, (i) => {
     const action = actions[i]
     if (action) onPick(action)
   }, onBack)
+  const at = actions[cursor]
+  const looking = at?.type === 'move' ? at.move : null
+  useEffect(() => {
+    if (!onLook) return
+    onLook(looking)
+    return () => { onLook(null) }
+  }, [looking, onLook])
   const ppLabel = romLine(lines, MSG.pp) ?? 'PP'
   const back = romLine(lines, MSG.cancel) ?? '돌아간다'
   return (

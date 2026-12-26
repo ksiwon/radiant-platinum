@@ -53,6 +53,7 @@ import { FieldStrip } from './FieldStrip'
 import { CommandButton } from './CommandButton'
 import { KeyHints } from '../common/KeyHints'
 import { useBattleWords } from './battleWords'
+import { MoveFacts } from '../common/MoveFacts'
 import {
   MoveMenu, RootMenu, SafariMenu, YesNo,
   type Extras, type MenuPage, type MovePreview,
@@ -254,6 +255,9 @@ export function BattleScreen() {
    * 금 테두리를 두려는 자리다 (HUD 꾸러미). 지금은 `MonCard`의 `data-aimed`로만 드러난다
    */
   const [aimTarget, setAimTarget] = useState<number | null>(null)
+  /** 기술 단에서 커서가 선 기술과, 그 설명을 펴 두었는가 (C로 여닫는다). 한 번 펴면 이 배틀 동안 펴져 있다 */
+  const [lookMove, setLookMove] = useState<number | null>(null)
+  const [factsOpen, setFactsOpen] = useState(false)
   /**
    * 기술 배우기가 **글창에 올리는 물음과 상세** (`LearnMove`의 `onSay`). 물음이 글창 줄이다 — 명령 구역은 264 안에서
    * 칸만 맡는다. 새 기술과 커서 칸의 위력 · 명중 · 분류는 글창 안에서 자란다
@@ -500,6 +504,9 @@ export function BattleScreen() {
   // 배틀이 안 열리는 판에서 필드로 나가는 단추 (`loadingBack`). 키로도 누른다
   useMenuKeys({ confirm: close, cancel: close }, phase === 'loading' && trouble !== null)
 
+  // 기술 단에서만 듣는다 — 커서가 기술에 서 있을 때
+  useMenuKeys({ menu: () => { setFactsOpen((on) => !on) } }, lookMove !== null)
+
   const shell = staged ? css.screen : `${css.screen} ${css.fallback}`
 
   if (phase === 'off') return null
@@ -531,6 +538,8 @@ export function BattleScreen() {
    */
   const canBack = script.ask === null && shiftAsk === null && kind !== 'safari'
     && (forced ? !forcedHard : page === 'fight' || (page === 'root' && doubles && atSlot > 0))
+
+  const lookedMove = factsOpen && lookMove !== null ? extras?.move(lookMove) : undefined
 
   // 검은 막은 이 트리 안에 **한 번만** 마운트되어야 한다. loading과 running을
   // 서로 다른 return으로 나누면 그때마다 다시 마운트되어 두 번 깜빡인다
@@ -675,6 +684,7 @@ export function BattleScreen() {
           {/* 고른 기술의 상세(위력 · 명중 · 분류 · 설명)가 글창 안에서 자란다 */}
           {learnSay !== null && script.ask !== null && learnSay.facts !== null
             && <div className={css.logFacts}>{learnSay.facts}</div>}
+          {lookedMove && <div className={css.logFacts}><MoveFacts move={lookedMove} layout="row" /></div>}
           {/* 누름을 기다릴 때만 뜬다 — 연출·게이지 동안은 눌러도 아무 일이 없다. 글 밖 구석에 박힌 삼각이다 */}
           {script.waitingPress && <span className={css.nextArrow} aria-hidden />}
         </div>
@@ -761,6 +771,7 @@ export function BattleScreen() {
                 targetName={(t) => targetLabel(t, atSlot, view, bare)}
                 onBack={() => setPage('root')}
                 onAim={setAimTarget}
+                onLook={setLookMove}
               />
             ) : (
               <RootMenu
@@ -796,7 +807,7 @@ export function BattleScreen() {
               ? (script.skippable || script.waitingPress ? words.skip : '')
               : phase === 'over'
                 ? (ally !== null ? '' : words.next)
-                : words.pick + (canBack ? words.back : '')}
+                : words.pick + (canBack ? words.back : '') + (lookMove !== null ? words.facts : '')}
           />
         </div>
       </div>
