@@ -131,7 +131,8 @@ export async function startVite(port, cache = 'node_modules/.vite-harness', host
 ${log}`)
   }
 
-  const until = Date.now() + 600_000
+  // 다른 일로 붐비는 컴퓨터에서는 의존성 묶기만 10분이 넘는다(2026-12-26 실측) — 그때는 `VITE_WAIT_MS`로 늘려 준다
+  const until = Date.now() + Number(process.env.VITE_WAIT_MS ?? 600_000)
   for (;;) {
     if (dead !== null) throw give(`vite가 죽었다 (${String(dead)})`)
     if (await accepting()) break

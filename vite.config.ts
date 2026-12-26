@@ -17,6 +17,8 @@ const PUBLIC_DIR = resolve(import.meta.dirname, 'public')
 const AUDIT_DIR = resolve(import.meta.dirname, '.audit')
 /** 에이전트 작업 트리가 생기는 자리 — 감시에서 뺀다(`server.watch`). 슬래시로 맞춰 둔다 */
 const CLAUDE_DIR = resolve(import.meta.dirname, '.claude').split('\\').join('/')
+/** 롬 · 디컴프 원본 — 앱은 안 읽는다. 파일이 4만 개가 넘어 감시하면 개발 서버가 그것을 훑느라 첫 요청에 몇 분씩 답을 못 한다 */
+const RAW_DIR = resolve(import.meta.dirname, 'raw').split('\\').join('/')
 
 /**
  * vitest가 이 설정을 읽고 있는가.
@@ -277,7 +279,12 @@ export default defineConfig({
    * `.claude`가 들어 있어 **모든 변경을 놓친다** — 실측(10-11): 작업 트리 서버가 고친 `monModel.ts`를 끝까지 옛것으로 냈다
    */
   server: {
-    watch: { ignored: (path: string) => path.split('\\').join('/').startsWith(`${CLAUDE_DIR}/`) },
+    watch: {
+      ignored: (path: string) => {
+        const at = path.split('\\').join('/')
+        return at.startsWith(`${CLAUDE_DIR}/`) || at === RAW_DIR || at.startsWith(`${RAW_DIR}/`)
+      },
+    },
   },
   plugins: [
     // ⚠️ `pkmnDiet`이 먼저다 — `enforce: 'pre'`로 `resolveId`를 먼저 잡아야
