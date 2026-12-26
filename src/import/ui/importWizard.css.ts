@@ -69,9 +69,18 @@ export const crest = style({
   display: 'flex',
   alignItems: 'baseline',
   justifyContent: 'space-between',
-  gap: GAP.base,
+  flexWrap: 'wrap',
+  gap: `${String(GAP.tight)}px ${String(GAP.base)}px`,
   paddingBottom: GAP.base,
   borderBottom: RULE,
+})
+
+/** 키보드 안내 — 머리 줄 바로 밑. 본문보다 한 단 크다 */
+export const keyboard = style({
+  flex: '0 0 auto',
+  fontSize: TEXT.base,
+  fontWeight: 700,
+  lineHeight: 1.6,
 })
 
 export const crestName = style({
@@ -138,6 +147,9 @@ export const sheet = style({
   flexDirection: 'column',
   gap: GAP.base,
   padding: `${String(GAP.wide)}px ${String(GAP.loose)}px`,
+  // 이 화면은 한국어 한 벌이다. 낱말 가운데에서 줄이 안 꺾이고, 한 줄보다 긴 것(파일 이름 · 원문)만 끊는다
+  wordBreak: 'keep-all',
+  overflowWrap: 'anywhere',
   '@media': { [PHONE]: { height: '100%', overflowY: 'auto', padding: `${String(GAP.wide)}px ${String(GAP.wide)}px` } },
 })
 

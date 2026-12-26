@@ -720,7 +720,9 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   const pct = (v: number): string => `${String(Math.round(Math.max(0, Math.min(1, v)) * 100))}%`
 
   /** 사람이 뭔가를 해야 하는가 — 그러면 환경이 파일 고르기보다 위에 선다 */
-  const envTrouble = !supported || envProblems.length > 0 || gpuWarning !== null || touchOnly
+  const envTrouble = !supported || envProblems.length > 0 || gpuWarning !== null
+  /** 키보드가 없는 기기면 「설치할 수 있습니다」를 안 적는다 — 맨 위의 경고와 말이 어긋난다. 그러고 나서 적을 것이 없으면 구획도 없다 */
+  const envSays = !touchOnly || envTrouble || !caps.directoryPicker || import.meta.env.DEV
 
   /**
    * 환경 확인.
@@ -732,9 +734,11 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     <section className={css.step}>
       <div className={css.stepHead}>
         환경 확인
-        <span className={supported ? css.ok : css.bad}>
-          {supported ? '이 브라우저에서 설치할 수 있습니다' : '이 브라우저에서는 설치할 수 없습니다'}
-        </span>
+        {(!supported || !touchOnly) && (
+          <span className={supported ? css.ok : css.bad}>
+            {supported ? '이 브라우저에서 설치할 수 있습니다' : '이 브라우저에서는 설치할 수 없습니다'}
+          </span>
+        )}
       </div>
       {envProblems.length > 0 && (
         <ul className={`${css.list} ${css.bad}`}>
@@ -748,12 +752,6 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         </div>
       )}
       {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
-      {touchOnly && (
-        <div className={`${css.body} ${css.bad}`}>
-          {'이 게임은 키보드로 조작합니다. 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
-            + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
-        </div>
-      )}
       {import.meta.env.DEV && (
         <div className={css.groups}>
           <Line label="보안 컨텍스트 (HTTPS·localhost)" ok={caps.secure} />
@@ -783,6 +781,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
           <span className={css.crestNote}>비공식 팬 프로젝트 · 비영리</span>
         </header>
 
+        {/* 폰은 이 게임을 못 한다 — 다른 설명을 다 읽고 나서야 알면 늦다. 첫 화면 맨 앞에 선다 */}
+        {touchOnly && (
+          <div className={`${css.keyboard} ${css.bad}`} role="note" data-keyboard-note>
+            {'이 게임은 키보드로 조작합니다. 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
+              + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
+          </div>
+        )}
 
         <div className={css.split}>
           <ScrollPane pane={css.facts} inner={css.factsScroll}>
@@ -982,7 +987,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 )}
               </section>
 
-              {!envTrouble && environment}
+              {!envTrouble && envSays && environment}
 
             </ScrollPane>
 

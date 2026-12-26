@@ -18,6 +18,7 @@ export const box = style({
   fontFamily: vars.font.pixel,
   fontSize: TEXT.small,
   lineHeight: 1.5,
+  wordBreak: 'keep-all',
   zIndex: 100,
   display: 'flex',
   flexDirection: 'column',
