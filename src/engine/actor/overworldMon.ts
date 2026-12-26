@@ -49,5 +49,14 @@ export function overworldMon(name: string): readonly [number, number] | null {
   return MON_BY_NAME[name] ?? null
 }
 
+/**
+ * 필드에 서는 몸들의 파일 이름(`종` · `종-폼`) — 이 몸에만 걷는 동작(`fi20_walk01`)을 굽는다(`import/bdsp/convert`).
+ * 노드 추출기(`tools/extract/bdspPokemon.py`의 `overworld_keys`)도 **이 파일의 두 표를 읽어** 같은 목록을 쓴다
+ */
+export const OVERWORLD_MON_KEYS: ReadonlySet<string> = new Set(
+  [...Object.values(MON_BY_NAME), ...Object.values(MON_BY_GFX)]
+    .map(([species, form]) => form === 0 ? String(species) : `${String(species)}-${String(form)}`),
+)
+
 /** 시험이 표 전체를 훑을 수 있게 이름만 내 준다 */
 export const OVERWORLD_MON_NAMES: readonly string[] = Object.keys(MON_BY_NAME)

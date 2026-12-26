@@ -27,6 +27,7 @@ import { world } from '../engine/map/world'
 import { groundYAt } from './distortion'
 import { addWhenWarm } from './warmPipelines'
 import { TURN_RATE } from './NpcModels'
+import { makeMonWalk, type MonWalk } from './monWalk'
 import { loadMonModel, makeBody, play, type MonBody } from './battle/monModel'
 
 /**
@@ -60,6 +61,8 @@ const FRONT_REACH = 0.5
 interface Slot {
   outer: Group
   body: MonBody | null
+  /** 걸음 (`scene/monWalk`) */
+  walk?: MonWalk
   disposed: boolean
   /** 어느 마리인가 (`번호/모습`). 자리를 뜨면 이 이름의 통으로 돌아간다 */
   kind: string
@@ -173,12 +176,12 @@ export function NpcMonModels({ grid, layer, taken, onStanding }: Props) {
           if (loaded.entry.height > cap) body.root.scale.setScalar(cap / loaded.entry.height)
           // 모델은 +z를 본다. 줄인 뒤의 앞끝이 앞 칸으로 넘어가면 몸을 뒤로 민다
           body.root.updateMatrixWorld(true)
-          const front = new Box3().setFromObject(body.root).max.z
+          const box = new Box3().setFromObject(body.root)
+          const front = box.max.z
           if (front > FRONT_REACH) body.root.position.z -= front - FRONT_REACH
           mine.body = body
-          // 걸어도 서기 동작이다 — 구운 모델에 걷는 클립이 없다. 557벌 전부가
-          // 배틀 클립(ba01·02·10·20·21·30)뿐이라 걸음을 갈아 끼울 것이 없다
           play(body, 'wait')
+          mine.walk = makeMonWalk(body, box.max.z - box.min.z, box.max.y - box.min.y)
           // ⚠️ **붙이기 전에 굽는다.** 포켓몬도 스킨 메시라 한 마리에 정점
           // 프로그램 하나고, 붙는 프레임에서 링크 확인이 100ms 넘게 막는다
           // (`warmPipelines`). 씬 밖에서 구우면 병렬 갈래로 가서 0ms다
@@ -214,6 +217,8 @@ export function NpcMonModels({ grid, layer, taken, onStanding }: Props) {
       }
       slot.outer.visible = true
       if (slot.body !== null) {
+        // 빠르기는 고정 스텝에서 잰 것이다 (`NpcActor.speed`)
+        slot.walk?.update(delta, actor.speed)
         slot.body.mixer.update(delta)
         applyDarkness(slot, actor.darkness ?? 0)
         // ⚠️ **다 구워지길 기다렸다가 가져가면 안 된다.** 이 집합이 모델 붙는

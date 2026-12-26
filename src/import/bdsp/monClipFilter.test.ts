@@ -17,3 +17,14 @@ it('추가 번들에서는 쓰러짐(ba41)만 남기고 대기 둘째 · 공격 
 it('추가 번들이 쓰러짐뿐이면 원래 거르개 그대로', () => {
   expect(monClipFilter(['pm0095_00_00_ba41_down01']).source).toBe('_ba\\d\\d_')
 })
+
+it('필드에 서는 몸은 걷기까지 남기고, 추가 번들의 걷기 둘째는 뺀다', () => {
+  const field = /_(?:ba\d\d|fi20)_/
+  const keep = monClipFilter(['pm0025_00_00_ba41_down01', 'pm0025_00_00_kw11_turnB01'], field)
+  expect(keep.test('pm0025_00_00_fi20_walk01')).toBe(true)
+  expect(keep.test('pm0025_00_00_ba10_waitA01')).toBe(true)
+  expect(keep.test('pm0025_00_00_ba41_down01')).toBe(true)
+  expect(keep.test('pm0025_00_00_fi21_run01')).toBe(false)
+  // 필드에 안 서는 몸은 걷기도 안 싣는다
+  expect(monClipFilter([]).test('pm0001_00_00_fi20_walk01')).toBe(false)
+})

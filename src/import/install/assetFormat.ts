@@ -337,8 +337,11 @@ export const GROUP_FORMAT: Readonly<Record<string, number>> = {
    *
    * 4 — **눈·입이 제 칸을 읽는다** (`_ColorBaseU`). 옛 판은 왼눈이 반쯤 감긴 칸 · 입이 옆 칸을 읽어 얼굴이 일그러지고
    * 슬퍼 보였다(눈 609 · 입 149 재질). glb의 UV 바이트와 구운 눈 그림이 달라진다
+   *
+   * 8 — **필드에 서는 몸 마흔 벌에 걷는 동작(`fi20_walk01`)을 싣는다** (`engine/actor/overworldMon`의 `OVERWORLD_MON_KEYS`). ⚠️ **7도 그대로
+   * 쓴다**(`GROUP_ACCEPTS`) — 없으면 통통 뛰며 걷는다(`scene/monWalk`)
    */
-  monModels: 7,
+  monModels: 8,
   /**
    * 3 — 암컷 몸에도 쓰러짐 동작(`ba41_down01`)을 싣는다 (`monModels` 6과 같은 고침). ⚠️ 1 · 2도 그대로 쓴다(`GROUP_ACCEPTS`)
    *
@@ -544,6 +547,8 @@ const GROUP_ACCEPTS: Readonly<Record<string, readonly number[]>> = {
   // 쓰러짐 동작 (`GROUP_FORMAT.monModels` 6 · `monVariants` 3) — 없으면 맞은 자세로 쓰러진다.
   // ⚠️ `monModels`는 7부터 옛 판을 안 받는다 — 로토무 덩어리와 설치본의 밝은 불꽃 · 연기(54종)를 다시 굽게 한다
   monVariants: [1, 2],
+  // 걷는 동작 (`GROUP_FORMAT.monModels` 8) — 없으면 코드로 걷는 시늉을 한다
+  monModels: [7],
   // 상태 이상 · 날씨 (`GROUP_FORMAT.battleFx` 3) — 없으면 그 연출이 DS 입자로 선다
   battleFx: [2],
   // 서류가방 · 말뚝 (`GROUP_FORMAT.gimmicks` 2) — 없으면 그 일곱 자리에 원작 판때기가 선다

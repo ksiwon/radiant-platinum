@@ -59,6 +59,15 @@ LAST_DEX = 493
 # (등판 셋 · 대기 · 물리 · 특수 · 피격 · 울음)이고, 나머지 다섯은 아미티광장에서
 # 좋아하기·싫어하기, 포핀 먹기, 필드 걷기다 — 애니 데이터의 36%가 거기다
 BATTLE_CLIPS = re.compile(r"_ba\d\d_")
+# 필드에 서는 몸은 걷기(`fi20_walk01`)까지 — 브라우저 변환기의 `FIELD_CLIPS`와 같은 규칙이다
+FIELD_CLIPS = re.compile(r"_(?:ba\d\d|fi20)_")
+
+
+def overworld_keys() -> set[str]:
+    """필드에 서는 몸들. `src/engine/actor/overworldMon.ts`의 두 표를 읽는다 — 목록을 두 군데에 적지 않는다"""
+    text = (ROOT / "src/engine/actor/overworldMon.ts").read_text(encoding="utf-8")
+    pairs = re.findall(r"\[(\d+), (\d+)\]", text)
+    return {key_of(int(d), int(f)) for d, f in pairs}
 
 # 쓰러짐 동작 — 기절 시퀀스(`ee620` · `ee621`)의 `PokemonMotion motion=17`이 트는 `ba41_down01`.
 # 본 번들이 아니라 `battle/animations/<종>_<판>`에 있고, 그 번들의 다른 클립(대기 둘째 · 공격 둘째 ·
@@ -66,25 +75,25 @@ BATTLE_CLIPS = re.compile(r"_ba\d\d_")
 DOWN_CLIP = re.compile(r"_ba41_")
 
 
-def clip_filter(extra_names: list[str]) -> "re.Pattern":
+def clip_filter(extra_names: list[str], base: "re.Pattern" = BATTLE_CLIPS) -> "re.Pattern":
     """본 번들의 배틀 동작 + 추가 번들의 쓰러짐만. 추가 번들에서 쓰러짐이 아닌 이름을 뺀다"""
     drop = [n for n in extra_names if not DOWN_CLIP.search(n)]
     if not drop:
-        return BATTLE_CLIPS
-    return re.compile(f"^(?!(?:{'|'.join(re.escape(n) for n in drop)})$).*{BATTLE_CLIPS.pattern}")
+        return base
+    return re.compile(f"^(?!(?:{'|'.join(re.escape(n) for n in drop)})$).*{base.pattern}")
 
 
-def with_down_clip(name: str, paths: list[Path]) -> tuple[list[Path], "re.Pattern"]:
+def with_down_clip(name: str, paths: list[Path], base: "re.Pattern" = BATTLE_CLIPS) -> tuple[list[Path], "re.Pattern"]:
     """번들 목록 뒤에 추가 동작 번들을 붙이고 클립 거르개를 낸다. 쓰러짐이 없으면 그대로"""
     import UnityPy
     anim = BATTLE / "animations" / re.sub(r"_\d\d$", "", name)
     if not anim.is_file() or anim in paths:
-        return paths, BATTLE_CLIPS
+        return paths, base
     names = [o.read_typetree()["m_Name"] for o in UnityPy.load(str(anim)).objects
              if o.type.name == "AnimationClip"]
     if not any(DOWN_CLIP.search(n) for n in names):
-        return paths, BATTLE_CLIPS
-    return [*paths, anim], clip_filter(names)
+        return paths, base
+    return [*paths, anim], clip_filter(names, base)
 
 # 텍스처 긴 변의 상한. 포켓몬 하나가 512짜리 넉 장을 들고 나오면 glb가 1MB를
 # 넘고, 493종이면 그것만 500MB다. 배틀에서 화면을 채우는 크기가 400픽셀 남짓이라
@@ -158,7 +167,8 @@ def key_of(dex: int, form: int) -> str:
 
 def bake_one(dex: int, form: int, name: str, outdir: Path) -> dict:
     out = outdir / f"{key_of(dex, form)}.glb"
-    paths, clips = with_down_clip(name, trio(name))
+    base = FIELD_CLIPS if key_of(dex, form) in overworld_keys() else BATTLE_CLIPS
+    paths, clips = with_down_clip(name, trio(name), base)
     stat = export(
         paths, out, None, None, None, MAX_TEXTURE, True, MAIN_PROPS,
         clips,
@@ -293,7 +303,9 @@ def write_index(outdir: Path) -> dict:
             # 폼 배율이 없으면 기본 모습 것으로 떨어진다
             "scale": scales.get(scale_key(dex, form), scales.get(scale_key(dex, 0), 1.0)),
         }
-    INDEX.parent.mkdir(parents=True, exist_ok=True)
+    # ⚠️ 목록은 **구운 폴더에** 쓴다 — `-o`로 딴 데 구우면서 `public`의 목록을 두 줄짜리로 덮은 적이 있다
+    index_path = outdir / INDEX.name
+    index_path.parent.mkdir(parents=True, exist_ok=True)
     # ⚠️ **바이트까지 브라우저 변환기와 같아야 한다** (REPAIR §2.2 · `run.mjs` ⑮).
     # 두 자리가 갈렸다:
     #   · 구분자 — 파이썬 기본은 ", "·": "이고 `JSON.stringify`는 빈칸을 안 넣는다
@@ -304,7 +316,7 @@ def write_index(outdir: Path) -> dict:
         return int(v) if isinstance(v, float) and v.is_integer() else v
 
     flat = {k: {kk: like_js(vv) for kk, vv in row.items()} for k, row in index.items()}
-    INDEX.write_text(
+    index_path.write_text(
         json.dumps({"pokemon": flat}, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )

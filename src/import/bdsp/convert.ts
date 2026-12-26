@@ -17,6 +17,7 @@ import {
   breathe, check, json, put, requireBdsp,
   type BdspSource, type ConvertContext, type GroupSpec, type Produced,
 } from '../platinum/convertTypes'
+import { OVERWORLD_MON_KEYS } from '../../engine/actor/overworldMon'
 import { EVERY_ARENA } from '../../engine/battle/arena'
 import { berryPlantNames } from '../../engine/world/berryPlants'
 import { GIMMICK_ANIMATED, GIMMICK_STATIC, gimmickNames } from '../../engine/world/gimmicks'
@@ -104,6 +105,8 @@ const MAX_TEXTURE = 256
 
 /** 배틀에서 쓰는 동작만. 나머지 다섯은 아미티광장·필드용이고 애니 자료의 36%다 */
 const BATTLE_CLIPS = /_ba\d\d_/
+/** 필드에 서는 몸(`OVERWORLD_MON_KEYS`)은 걷기까지. 종마다 하나씩 있고 본 번들(`common`)에 들었다 */
+const FIELD_CLIPS = /_(?:ba\d\d|fi20)_/
 
 /**
  * 쓰러짐 동작 — `PokemonMotion motion=17`(기절 시퀀스 `ee620` · `ee621`)이 트는 `ba41_down01`.
@@ -124,28 +127,28 @@ function monAnimPath(at: Map<string, string>, name: string): string | null {
  * 본 번들의 배틀 동작 + 추가 번들의 쓰러짐만 남기는 거르개. 추가 번들에서 쓰러짐이 아닌 클립 이름을 빼는 꼴이다 —
  * 노드 추출기(`tools/extract/bdspPokemon.py`의 `clip_filter`)와 같은 규칙이다
  */
-export function monClipFilter(extraNames: readonly string[]): RegExp {
+export function monClipFilter(extraNames: readonly string[], base: RegExp = BATTLE_CLIPS): RegExp {
   const drop = extraNames.filter((n) => !DOWN_CLIP.test(n))
-  if (drop.length === 0) return BATTLE_CLIPS
+  if (drop.length === 0) return base
   const esc = (n: string): string => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`^(?!(?:${drop.map(esc).join('|')})$).*${BATTLE_CLIPS.source}`)
+  return new RegExp(`^(?!(?:${drop.map(esc).join('|')})$).*${base.source}`)
 }
 
 /** 종 하나를 굽는 번들들과 클립 거르개 — 본 번들 셋(`monPaths`) 뒤에 추가 동작 번들을 붙인다 */
 async function monSources(
-  src: BdspSource, at: Map<string, string>, name: string, paths: string[],
+  src: BdspSource, at: Map<string, string>, name: string, paths: string[], base: RegExp = BATTLE_CLIPS,
 ): Promise<{ paths: string[], clipFilter: RegExp }> {
   const anim = monAnimPath(at, name)
-  if (anim === null || paths.includes(anim)) return { paths, clipFilter: BATTLE_CLIPS }
+  if (anim === null || paths.includes(anim)) return { paths, clipFilter: base }
   const animEnv = await environmentOf(src, [anim])
-  if (!animEnv) return { paths, clipFilter: BATTLE_CLIPS }
+  if (!animEnv) return { paths, clipFilter: base }
   const names: string[] = []
   for (const e of animEnv.ofType('AnimationClip')) {
     const v = animEnv.readEntry(e) as Props | null
     if (typeof v?.m_Name === 'string') names.push(v.m_Name)
   }
-  if (!names.some((n) => DOWN_CLIP.test(n))) return { paths, clipFilter: BATTLE_CLIPS }
-  return { paths: [...paths, anim], clipFilter: monClipFilter(names) }
+  if (!names.some((n) => DOWN_CLIP.test(n))) return { paths, clipFilter: base }
+  return { paths: [...paths, anim], clipFilter: monClipFilter(names, base) }
 }
 
 /** 포켓몬 셰이더의 알베도 자리. `_MainTex`도 같이 본다 — 몇몇 이펙트 재질이 그쪽이다 */
@@ -656,7 +659,9 @@ async function convertMonModels(ctx: ConvertContext): Promise<Produced> {
     // ⚠️ **번들이 셋으로 갈려 있다.** 배틀 프리팹에 재질·뼈대·동작이 있고 메시와
     // 텍스처는 `pokemons/common` 쪽 번들 둘에 있다. 하나만 열면 "메시가 없다"로
     // 끝나고 그 종이 통째로 빠진다
-    const made = await monSources(src, at, name, monPaths(at, name))
+    // 폼 0은 종 번호 그대로다 — 읽는 쪽이 폼을 모르는 자리가 아직 있다
+    const key = form === 0 ? String(dex) : `${String(dex)}-${String(form)}`
+    const made = await monSources(src, at, name, monPaths(at, name), OVERWORLD_MON_KEYS.has(key) ? FIELD_CLIPS : BATTLE_CLIPS)
     const env = await environmentOf(src, made.paths)
     if (!env) missing.push(name)
     else {
@@ -667,8 +672,6 @@ async function convertMonModels(ctx: ConvertContext): Promise<Produced> {
           clipFilter: made.clipFilter,
           mainProps: MON_MAIN_PROPS,
         })
-        // 폼 0은 종 번호 그대로다 — 읽는 쪽이 폼을 모르는 자리가 아직 있다
-        const key = form === 0 ? String(dex) : `${String(dex)}-${String(form)}`
         const file = `${key}.glb`
         put(ctx, out, `models/pokemon/${file}`, glb)
         index2.push([key, {
