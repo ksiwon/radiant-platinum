@@ -1,8 +1,66 @@
 diff --git a/build/three.webgpu.js b/build/three.webgpu.js
-index 2e490796d4d4aa9479b04a5c46ddbf31cc05b1a1..552ee022deaa33857b626dd4d1fef0bc7897cb4d 100644
+index 2e490796d4d4aa9479b04a5c46ddbf31cc05b1a1..70d9dab380910df903af37732304171d3483a0bd 100644
 --- a/build/three.webgpu.js
 +++ b/build/three.webgpu.js
-@@ -67097,6 +67097,9 @@ class WebGLAttributeUtils {
+@@ -210,6 +210,14 @@ class NodeMaterialObserver {
+ 
+ 			}
+ 
++			// radiant-platinum: instanced meshes can share one observer (see RenderObject.getMaterialCacheKey), so watch their matrices per object
++			if ( object.isInstancedMesh === true ) {
++
++				data.instanceMatrix = object.instanceMatrix;
++				data.instanceMatrixVersion = object.instanceMatrix.version;
++
++			}
++
+ 			if ( renderObject.bundle !== null ) {
+ 
+ 				data.version = renderObject.bundle.version;
+@@ -395,6 +403,17 @@ class NodeMaterialObserver {
+ 
+ 		}
+ 
++		// radiant-platinum: instance matrices (see getRenderObjectData)
++
++		if ( object.isInstancedMesh === true && ( renderObjectData.instanceMatrix !== object.instanceMatrix || renderObjectData.instanceMatrixVersion !== object.instanceMatrix.version ) ) {
++
++			renderObjectData.instanceMatrix = object.instanceMatrix;
++			renderObjectData.instanceMatrixVersion = object.instanceMatrix.version;
++
++			return false;
++
++		}
++
+ 		// material
+ 
+ 		const materialData = this.getMaterialData( renderObject.material );
+@@ -18322,7 +18341,9 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// radiant-platinum: read the matrices through the object being drawn, so meshes with the same slot count can share one shader (see RenderObject.getMaterialCacheKey)
++			const shared = builder.object !== null && builder.object.isInstancedMesh === true && builder.object.instanceMatrix === instanceMatrix;
++			instanceMatrixNode = ( shared ? referenceBuffer( 'instanceMatrix.array', 'mat4', matrixCount ) : buffer( instanceMatrix.array, 'mat4', matrixCount ) ).element( instanceIndex );
+ 
+ 		} else {
+ 
+@@ -30446,7 +30467,12 @@ class RenderObject {
+ 
+ 			// TODO: https://github.com/mrdoob/three.js/pull/29066#issuecomment-2269400850
+ 
+-			cacheKey += object.uuid + ',';
++			// radiant-platinum: plain instanced meshes whose matrices fit a uniform buffer differ only by slot count, so key them by it instead of by mesh
++			// (64 KiB is the WebGPU guaranteed uniform binding size, 16 KiB the WebGL 2 one — above that the matrices become attributes and cannot be shared)
++			const maxSlots = this.renderer.backend.isWebGPUBackend === true ? 1024 : 256;
++			const plain = object.isInstancedMesh === true && object.instanceColor === null && ! object.morphTexture && ! object.isSkinnedMesh && object.instanceMatrix.isStorageInstancedBufferAttribute !== true && object.instanceMatrix.count <= maxSlots;
++
++			cacheKey += ( plain ? 'instances' + object.instanceMatrix.count : object.uuid ) + ',';
+ 
+ 		}
+ 
+@@ -67097,6 +67123,9 @@ class WebGLAttributeUtils {
  		const bufferType = bufferData.bufferType;
  		const updateRanges = attribute.isInterleavedBufferAttribute ? attribute.data.updateRanges : attribute.updateRanges;
  
@@ -12,7 +70,7 @@ index 2e490796d4d4aa9479b04a5c46ddbf31cc05b1a1..552ee022deaa33857b626dd4d1fef0bc
  		gl.bindBuffer( bufferType, bufferData.bufferGPU );
  
  		if ( updateRanges.length === 0 ) {
-@@ -67243,6 +67246,10 @@ class WebGLAttributeUtils {
+@@ -67243,6 +67272,10 @@ class WebGLAttributeUtils {
  
  		const bufferGPU = gl.createBuffer();
  
@@ -24,10 +82,68 @@ index 2e490796d4d4aa9479b04a5c46ddbf31cc05b1a1..552ee022deaa33857b626dd4d1fef0bc
  		gl.bufferData( bufferType, array, usage );
  		gl.bindBuffer( bufferType, null );
 diff --git a/build/three.webgpu.nodes.js b/build/three.webgpu.nodes.js
-index f707acc24f5711fdae065ce920b08435b0869c1b..c47e66afc6b4ce321aaef9d3c2d7431b45fa2f5c 100644
+index f707acc24f5711fdae065ce920b08435b0869c1b..3f221ca4de89461df7aace332278ab2a797a7d68 100644
 --- a/build/three.webgpu.nodes.js
 +++ b/build/three.webgpu.nodes.js
-@@ -67097,6 +67097,9 @@ class WebGLAttributeUtils {
+@@ -210,6 +210,14 @@ class NodeMaterialObserver {
+ 
+ 			}
+ 
++			// radiant-platinum: instanced meshes can share one observer (see RenderObject.getMaterialCacheKey), so watch their matrices per object
++			if ( object.isInstancedMesh === true ) {
++
++				data.instanceMatrix = object.instanceMatrix;
++				data.instanceMatrixVersion = object.instanceMatrix.version;
++
++			}
++
+ 			if ( renderObject.bundle !== null ) {
+ 
+ 				data.version = renderObject.bundle.version;
+@@ -395,6 +403,17 @@ class NodeMaterialObserver {
+ 
+ 		}
+ 
++		// radiant-platinum: instance matrices (see getRenderObjectData)
++
++		if ( object.isInstancedMesh === true && ( renderObjectData.instanceMatrix !== object.instanceMatrix || renderObjectData.instanceMatrixVersion !== object.instanceMatrix.version ) ) {
++
++			renderObjectData.instanceMatrix = object.instanceMatrix;
++			renderObjectData.instanceMatrixVersion = object.instanceMatrix.version;
++
++			return false;
++
++		}
++
+ 		// material
+ 
+ 		const materialData = this.getMaterialData( renderObject.material );
+@@ -18322,7 +18341,9 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// radiant-platinum: read the matrices through the object being drawn, so meshes with the same slot count can share one shader (see RenderObject.getMaterialCacheKey)
++			const shared = builder.object !== null && builder.object.isInstancedMesh === true && builder.object.instanceMatrix === instanceMatrix;
++			instanceMatrixNode = ( shared ? referenceBuffer( 'instanceMatrix.array', 'mat4', matrixCount ) : buffer( instanceMatrix.array, 'mat4', matrixCount ) ).element( instanceIndex );
+ 
+ 		} else {
+ 
+@@ -30446,7 +30467,12 @@ class RenderObject {
+ 
+ 			// TODO: https://github.com/mrdoob/three.js/pull/29066#issuecomment-2269400850
+ 
+-			cacheKey += object.uuid + ',';
++			// radiant-platinum: plain instanced meshes whose matrices fit a uniform buffer differ only by slot count, so key them by it instead of by mesh
++			// (64 KiB is the WebGPU guaranteed uniform binding size, 16 KiB the WebGL 2 one — above that the matrices become attributes and cannot be shared)
++			const maxSlots = this.renderer.backend.isWebGPUBackend === true ? 1024 : 256;
++			const plain = object.isInstancedMesh === true && object.instanceColor === null && ! object.morphTexture && ! object.isSkinnedMesh && object.instanceMatrix.isStorageInstancedBufferAttribute !== true && object.instanceMatrix.count <= maxSlots;
++
++			cacheKey += ( plain ? 'instances' + object.instanceMatrix.count : object.uuid ) + ',';
+ 
+ 		}
+ 
+@@ -67097,6 +67123,9 @@ class WebGLAttributeUtils {
  		const bufferType = bufferData.bufferType;
  		const updateRanges = attribute.isInterleavedBufferAttribute ? attribute.data.updateRanges : attribute.updateRanges;
  
@@ -37,7 +153,7 @@ index f707acc24f5711fdae065ce920b08435b0869c1b..c47e66afc6b4ce321aaef9d3c2d7431b
  		gl.bindBuffer( bufferType, bufferData.bufferGPU );
  
  		if ( updateRanges.length === 0 ) {
-@@ -67243,6 +67246,10 @@ class WebGLAttributeUtils {
+@@ -67243,6 +67272,10 @@ class WebGLAttributeUtils {
  
  		const bufferGPU = gl.createBuffer();
  
@@ -48,6 +164,84 @@ index f707acc24f5711fdae065ce920b08435b0869c1b..c47e66afc6b4ce321aaef9d3c2d7431b
  		gl.bindBuffer( bufferType, bufferGPU );
  		gl.bufferData( bufferType, array, usage );
  		gl.bindBuffer( bufferType, null );
+diff --git a/src/materials/nodes/manager/NodeMaterialObserver.js b/src/materials/nodes/manager/NodeMaterialObserver.js
+index 1f4c2546c937c70f013fec3a0580b66ac501ebbb..72397ecb953999852460dade794be2ac87bc0c05 100644
+--- a/src/materials/nodes/manager/NodeMaterialObserver.js
++++ b/src/materials/nodes/manager/NodeMaterialObserver.js
+@@ -202,6 +202,14 @@ class NodeMaterialObserver {
+ 
+ 			}
+ 
++			// radiant-platinum: instanced meshes can share one observer (see RenderObject.getMaterialCacheKey), so watch their matrices per object
++			if ( object.isInstancedMesh === true ) {
++
++				data.instanceMatrix = object.instanceMatrix;
++				data.instanceMatrixVersion = object.instanceMatrix.version;
++
++			}
++
+ 			if ( renderObject.bundle !== null ) {
+ 
+ 				data.version = renderObject.bundle.version;
+@@ -387,6 +395,17 @@ class NodeMaterialObserver {
+ 
+ 		}
+ 
++		// radiant-platinum: instance matrices (see getRenderObjectData)
++
++		if ( object.isInstancedMesh === true && ( renderObjectData.instanceMatrix !== object.instanceMatrix || renderObjectData.instanceMatrixVersion !== object.instanceMatrix.version ) ) {
++
++			renderObjectData.instanceMatrix = object.instanceMatrix;
++			renderObjectData.instanceMatrixVersion = object.instanceMatrix.version;
++
++			return false;
++
++		}
++
+ 		// material
+ 
+ 		const materialData = this.getMaterialData( renderObject.material );
+diff --git a/src/nodes/accessors/Instance.js b/src/nodes/accessors/Instance.js
+index b89834b9166c75fd946ade24db265bf8c367d244..ffca0a09442613e18f352b61b21fb05b2c9e4236 100644
+--- a/src/nodes/accessors/Instance.js
++++ b/src/nodes/accessors/Instance.js
+@@ -6,6 +6,7 @@ import { positionLocal, positionPrevious } from './Position.js';
+ import { varyingProperty } from '../core/PropertyNode.js';
+ import { instancedBufferAttribute, instancedDynamicBufferAttribute } from './BufferAttributeNode.js';
+ import { buffer } from './BufferNode.js';
++import { referenceBuffer } from './ReferenceNode.js';
+ import { storage } from './StorageBufferNode.js';
+ import { instanceIndex } from '../core/IndexNode.js';
+ 
+@@ -42,7 +43,9 @@ function createInstanceMatrixNode( builder, instanceMatrix ) {
+ 
+ 		if ( uniformBufferSize <= builder.getUniformBufferLimit() ) {
+ 
+-			instanceMatrixNode = buffer( instanceMatrix.array, 'mat4', matrixCount ).element( instanceIndex );
++			// radiant-platinum: read the matrices through the object being drawn, so meshes with the same slot count can share one shader (see RenderObject.getMaterialCacheKey)
++			const shared = builder.object !== null && builder.object.isInstancedMesh === true && builder.object.instanceMatrix === instanceMatrix;
++			instanceMatrixNode = ( shared ? referenceBuffer( 'instanceMatrix.array', 'mat4', matrixCount ) : buffer( instanceMatrix.array, 'mat4', matrixCount ) ).element( instanceIndex );
+ 
+ 		} else {
+ 
+diff --git a/src/renderers/common/RenderObject.js b/src/renderers/common/RenderObject.js
+index c900fa4c9654f8cf3512e96de52a2c1c83e189a6..4ea63c64e4d5fc3b21ea953a2e53f93316647818 100644
+--- a/src/renderers/common/RenderObject.js
++++ b/src/renderers/common/RenderObject.js
+@@ -834,7 +834,12 @@ class RenderObject {
+ 
+ 			// TODO: https://github.com/mrdoob/three.js/pull/29066#issuecomment-2269400850
+ 
+-			cacheKey += object.uuid + ',';
++			// radiant-platinum: plain instanced meshes whose matrices fit a uniform buffer differ only by slot count, so key them by it instead of by mesh
++			// (64 KiB is the WebGPU guaranteed uniform binding size, 16 KiB the WebGL 2 one — above that the matrices become attributes and cannot be shared)
++			const maxSlots = this.renderer.backend.isWebGPUBackend === true ? 1024 : 256;
++			const plain = object.isInstancedMesh === true && object.instanceColor === null && ! object.morphTexture && ! object.isSkinnedMesh && object.instanceMatrix.isStorageInstancedBufferAttribute !== true && object.instanceMatrix.count <= maxSlots;
++
++			cacheKey += ( plain ? 'instances' + object.instanceMatrix.count : object.uuid ) + ',';
+ 
+ 		}
+ 
 diff --git a/src/renderers/webgl-fallback/utils/WebGLAttributeUtils.js b/src/renderers/webgl-fallback/utils/WebGLAttributeUtils.js
 index 5e2cf317c96b239c5b027b3dd73a0c08d75282e0..b35d899164acd11793eb568b08b1d16318b87e16 100644
 --- a/src/renderers/webgl-fallback/utils/WebGLAttributeUtils.js
