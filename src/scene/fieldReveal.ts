@@ -10,6 +10,11 @@ import { InstancedMesh, Mesh, Vector3, type Object3D } from 'three'
 /** 한 프레임에 쓰려는 시간(ms). 앞 프레임이 이보다 길었으면 적게, 짧았으면 많이 켠다 */
 const AIM_MS = 40
 const MOST = 12
+/**
+ * 다 켜기까지의 상한(ms). ⚠️ 몫만 줄이면 느린 기계에서 끝이 안 난다 — 초당 7장인 화면에서 한 장에 한 벌씩 켜면 수백 벌이 1분을
+ * 넘게 덜 선 채로 남았다. 남은 시간에 맞춰 몫의 바닥을 올린다
+ */
+const END_MS = 5_000
 
 export interface Reveal {
   /** 아직 안 켠 수 */
@@ -40,6 +45,7 @@ export function revealGradually(root: Object3D, x: number, z: number, keep: read
   for (const q of queue) q.mesh.visible = false
   let next = 0
   let share = 1
+  let spent = 0
   const show = (n: number): void => {
     for (const end = Math.min(queue.length, next + n); next < end; next++) queue[next]!.mesh.visible = true
   }
@@ -47,7 +53,9 @@ export function revealGradually(root: Object3D, x: number, z: number, keep: read
     left: () => queue.length - next,
     step(ms) {
       share = Math.max(1, Math.min(MOST, ms > AIM_MS ? Math.floor(share / 2) : share + 1))
-      show(share)
+      spent += ms
+      const left = queue.length - next
+      show(Math.max(share, spent >= END_MS ? left : Math.ceil(left * ms / (END_MS - spent + ms))))
     },
     finish() { show(queue.length) },
   }

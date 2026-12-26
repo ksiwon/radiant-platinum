@@ -29,12 +29,22 @@ describe('먼 지역을 조금씩 내보이기', () => {
   })
 
   it('프레임이 길어지면 몫을 줄이고 짧으면 늘린다 · 하나는 꼭 켠다', () => {
-    const { root } = area(200)
+    const { root } = area(60)
     const r = revealGradually(root, 0, 0)
     const took = (ms: number): number => { const was = r.left(); r.step(ms); return was - r.left() }
     const fast = [16, 16, 16, 16, 16, 16].map(took)
     expect(fast.at(-1)!).toBeGreaterThan(fast[0]!)
-    expect([200, 200, 200, 200].map(took).at(-1)).toBe(1)
+    expect([60, 60, 60, 60].map(took).at(-1)).toBe(1)
+  })
+
+  it('화면이 느려도 다섯 초 안에 다 켠다', () => {
+    for (const ms of [16, 60, 150, 1200]) {
+      const { root } = area(900)
+      const r = revealGradually(root, 0, 0)
+      let spent = 0
+      while (r.left() > 0) { r.step(ms); spent += ms }
+      expect(spent, `${ms}ms`).toBeLessThanOrEqual(5_000 + ms)
+    }
   })
 
   it('원래 꺼져 있던 것과 판 표식은 안 건드리고, 마치면 다 켜져 있다', () => {
