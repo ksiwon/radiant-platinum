@@ -395,8 +395,8 @@ export function CreditsScreen() {
         <div className={css.hint} style={{ textShadow: `1px 1px 0 ${vars.scrim.deep}` }}>
           <KeyHints text={maker ? footWords(locale).toTitle : footWords(locale).skip} tone="dark" />
         </div>
-        {/* 화면 전체를 가리는 검정 — 건너뛰기 · 「The End」의 페이드 (글도 같이 꺼진다) */}
-        <div ref={screenDim} className={css.dim} style={{ zIndex: 5 }} aria-hidden />
+        {/* 화면 전체를 가리는 검정 — 건너뛰기 · 「The End」의 페이드 (글도 같이 꺼진다). 시계가 꽉 찬 검정으로 끝나므로 만든 사람 화면에서는 뗀다 */}
+        {!maker && <div ref={screenDim} className={css.dim} style={{ zIndex: 5 }} aria-hidden />}
       </div>
     </div>
   )

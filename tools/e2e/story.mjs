@@ -1392,7 +1392,11 @@ if (ACTS.has('3')) {
     }
     if (!onMaker) throw new Error('크레딧에서 Z를 눌러도 만든 사람 화면으로 안 넘어간다')
     await page.waitForTimeout(1_000)
-    writeFileSync(resolve(OUT, '99-maker.png'), await page.screenshot())
+    const makerPng = await page.screenshot()
+    writeFileSync(resolve(OUT, '99-maker.png'), makerPng)
+    // 마지막 페이드의 검정이 남아 화면이 통째로 까만 채로 이 시험을 지나간 적이 있다 — 그때 색 1, 글이 보이면 700쯤이다
+    const mpix = statsOf(makerPng)
+    if (looksFlat(mpix)) throw new Error(`만든 사람 화면이 비었다 (색 ${mpix.colors})`)
     let backToTitle = false
     const titleBy = Date.now() + 60_000
     let pressed = 0
@@ -1407,7 +1411,7 @@ if (ACTS.has('3')) {
     if (bad.length > 0) throw new Error(`콘솔: ${bad.join(' / ')}`)
     add('③', 'ending', '명예의 전당 → 크레딧 → 만든 사람 → 타이틀', 'PASS',
       `전당 ${(hof / 1000).toFixed(1)}초 · 크레딧까지 ${(credits / 1000).toFixed(1)}초 · `
-      + `크레딧 색 ${cpix.colors} · 타이틀 복귀 ${((Date.now() - t0) / 1000).toFixed(0)}초 · 콘솔 0건`)
+      + `크레딧 색 ${cpix.colors} · 만든 사람 색 ${mpix.colors} · 타이틀 복귀 ${((Date.now() - t0) / 1000).toFixed(0)}초 · 콘솔 0건`)
   } catch (e) {
     add('③', 'ending', '명예의 전당 → 크레딧 → 타이틀', 'FAIL', String(e.message ?? e).slice(0, 300))
   }
