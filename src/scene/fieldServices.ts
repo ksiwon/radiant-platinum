@@ -836,7 +836,7 @@ const services: FieldServices = {
     // 둘째 상대와 동행은 가게가 가른다 (`battleStore.startTrainer`의 `BattleRules`
     // — `Encounter_NewVsTrainer`의 셋 갈래를 그 자리에서 그대로 옮겼다)
     void cutInThenTrainerBattle(trainerID, () => {
-      void useBattleStore.getState().startTrainer(trainerID, { second, partner }).catch((e: unknown) => {
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startTrainer(trainerID, { second, partner })).catch((e: unknown) => {
         // 배틀을 못 열면 스크립트가 영영 기다린다. 진 것으로 놓아준다
         battleResult = 'loss'
         battleMask = 2
@@ -1934,7 +1934,7 @@ const services: FieldServices = {
     // ⚠️ 보통 트레이너전과 딱 하나 다르다 — **급소가 안 난다**
     // (`BATTLE_STATUS_FIRST_BATTLE` → `BtlCmd_CalcCrit`이 `criticalMul = 1`)
     void cutInThenTrainerBattle(trainerID, () => {
-      void useBattleStore.getState().startTrainer(trainerID, { noCrit: true }).catch(() => {
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startTrainer(trainerID, { noCrit: true })).catch(() => {
         battleResult = 'loss'
         battleMask = 2
         waiting = false
@@ -1962,7 +1962,7 @@ const services: FieldServices = {
     const name = fieldScripts.world?.names.counterpart() ?? ''
     const species = counterpartStarter(fieldScripts.vars.get(VAR_PLAYER_STARTER))
     void cutInThenBattle({ trainer: false, foeLevel: 2 }, () => {
-      void useBattleStore.getState().startTutorial({ species, name, gender }).catch(() => {
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startTutorial({ species, name, gender })).catch(() => {
         battleResult = 'loss'
         battleMask = 2
         waiting = false
@@ -1975,7 +1975,7 @@ const services: FieldServices = {
     battleMask = null
     waiting = true
     void cutInThenBattle({ trainer: false, foeLevel: level, foeSpecies: species }, () => {
-      void useBattleStore.getState().startWild({ species, level }).catch(() => {
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startWild({ species, level })).catch(() => {
         battleResult = 'loss'
         battleMask = 2
         waiting = false
@@ -1996,9 +1996,9 @@ const services: FieldServices = {
     waiting = true
     void cutInThenBattle({ trainer: false, foeLevel: level, foeSpecies: species }, () => {
       // 땅도 기라티나 것이다 (`dto->terrain = TERRAIN_GIRATINA` · REPAIR §95)
-      void useBattleStore.getState().startWild({
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startWild({
         species, level, form: GIRATINA_ORIGIN, terrain: Terrain.GIRATINA,
-      })
+      }))
         .catch(() => { battleResult = 'loss'; battleMask = 2; waiting = false })
     })
   },
@@ -2050,7 +2050,7 @@ const services: FieldServices = {
       battleMask = null
       waiting = true
       void cutInThenBattle({ trainer: false, foeLevel: level, foeSpecies: species }, () => {
-        void useBattleStore.getState().startWild({ species, level })
+        void useBattleStore.getState().openForScript(() => useBattleStore.getState().startWild({ species, level }))
           .catch(() => { battleResult = 'loss'; battleMask = 2; waiting = false })
       })
     },
@@ -2063,7 +2063,7 @@ const services: FieldServices = {
     battleMask = null
     waiting = true
     void cutInThenBattle({ trainer: false, foeLevel: level, foeSpecies: species }, () => {
-      void useBattleStore.getState().startWild({ species, level, fateful: true })
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startWild({ species, level, fateful: true }))
         .catch(() => { battleResult = 'loss'; battleMask = 2; waiting = false })
     })
   },
@@ -2083,7 +2083,7 @@ const services: FieldServices = {
     battleMask = null
     waiting = true
     void cutInThenTrainerBattle(enemy1, () => {
-      void useBattleStore.getState().startTrainer(enemy1, { second: enemy2, partner })
+      void useBattleStore.getState().openForScript(() => useBattleStore.getState().startTrainer(enemy1, { second: enemy2, partner }))
         .catch((e: unknown) => {
           battleResult = 'loss'
           battleMask = 2

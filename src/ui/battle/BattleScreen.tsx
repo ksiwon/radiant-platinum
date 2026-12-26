@@ -240,6 +240,9 @@ export function BattleScreen() {
    * 걸리는 것인지 영영 안 오는 것인지 사람도 우리도 몰랐다
    */
   const trouble = useBattleStore((s) => s.error)
+  /** 스크립트가 기다리는 판이면 닫지 않고 다시 연다 (`battleStore.again`) */
+  const scripted = useBattleStore((s) => s.again !== null)
+  const reopen = useBattleStore((s) => s.reopen)
   const safari = useBattleStore((s) => s.safari)
   const safariAct = useBattleStore((s) => s.safariAct)
   // ⚠️ **세이브를 본다.** 배틀 안의 기술 칸(`moveSlotsOf`)이 아니다 — 레벨업으로
@@ -501,8 +504,9 @@ export function BattleScreen() {
     phase !== 'off' && reading && script.ask === null)
   // 배틀이 끝난 뒤의 "계속". 여기만 키 처리가 비어 있어서 마우스로만 닫혔다
   useMenuKeys({ confirm: closeWithFade, cancel: closeWithFade }, phase === 'over' && !reading)
-  // 배틀이 안 열리는 판에서 필드로 나가는 단추 (`loadingBack`). 키로도 누른다
-  useMenuKeys({ confirm: close, cancel: close }, phase === 'loading' && trouble !== null)
+  // 배틀이 안 열리는 판의 단추 (`loadingBack`) — 들판이면 필드로 나가고, 이야기 배틀이면 다시 연다. 키로도 누른다
+  const unstick = scripted ? reopen : close
+  useMenuKeys({ confirm: unstick, cancel: unstick }, phase === 'loading' && trouble !== null)
 
   // 기술 단에서만 듣는다 — 커서가 기술에 서 있을 때
   useMenuKeys({ menu: () => { setFactsOpen((on) => !on) } }, lookMove !== null)
@@ -558,15 +562,15 @@ export function BattleScreen() {
         : <BattleOpenVeil />}
       {/*
         ⚠️ **안 열리는 판에는 나갈 길을 준다.** 무엇을 기다리는지(진단)는 콘솔에만 있고
-        (`battleStore`의 `SLOW_OPEN`), 화면에는 사람이 읽는 말과 필드로 돌아가는 단추가
-        선다 — 단추는 배틀을 닫는 그 길(`close`)이다
+        (`battleStore`의 `SLOW_OPEN`), 화면에는 사람이 읽는 말과 단추가
+        선다 — 배틀을 닫거나(`close`) 이야기 배틀이면 다시 연다(`reopen`)
       */}
       {!sceneReady
         ? (
           <div className={css.loading}>
             <span className={css.loadingText}>{trouble ?? words.preparing}</span>
             {trouble !== null && (
-              <button className={css.loadingBack} onClick={close}>{words.leave}</button>
+              <button className={css.loadingBack} onClick={unstick}>{scripted ? words.reopen : words.leave}</button>
             )}
           </div>
         )

@@ -53,6 +53,8 @@ export interface Words {
   continue: string
   preparing: string
   leave: string
+  /** 이야기 배틀이 안 열릴 때의 단추 — 닫지 않고 다시 연다 */
+  reopen: string
   /** 더블에서 기술의 목표를 고르는 단의 물음 */
   aim: string
   /** 파티 카드의 「이미 나와 있다」 표시 */

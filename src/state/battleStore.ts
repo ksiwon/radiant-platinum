@@ -533,6 +533,17 @@ interface BattleState {
    * **PP는 새로 채운다.** 원작도 잊은 기술의 남은 PP를 물려주지 않는다
    */
   learnMove: (key: string, move: number, forget: number | null) => void
+  /**
+   * 스크립트가 결과를 기다리는 배틀을 다시 여는 길. 들판의 조우면 null이다.
+   *
+   * 스크립트가 연 배틀은 열리기 전에 닫으면 안 된다 — 결과가 없어서 스크립트가 영영 기다린다. 진 것으로 놓아주면 싸우지도 않은
+   * 사람이 전멸한다. 그래서 그런 판은 못 열어도 닫지 않고, 화면이 「필드로 돌아가기」 대신 「다시 열기」를 낸다
+   */
+  again: (() => Promise<void>) | null
+  /** 스크립트가 기다리는 배틀을 연다. `start`는 이 가게의 여는 길 하나다 */
+  openForScript: (start: () => Promise<void>) => Promise<void>
+  /** 안 열리는 판을 처음부터 다시 연다 (`again`). 말이 떠 있을 때(`error`)만 듣는다 — 연타해도 한 번이다 */
+  reopen: () => void
   /** 화면을 닫는다. 결과는 이 시점에 세이브로 넘어간다 */
   close: () => void
 }
@@ -547,6 +558,10 @@ let current: BattleController | null = null
  * 다시 떴다. 기다림마다 이 번호가 그대로인지 보고, 바뀌었으면 손을 뗀다
  */
 let ticket = 0
+/** 다시 여는 중인가 (`reopen`). 자리를 안 비우고 같은 자리에서 새 판을 연다 */
+let reclaiming = false
+/** 새 판이 들어설 수 있는가 */
+const vacant = (get: GetState): boolean => reclaiming || get().phase === 'off'
 /** 이번 배틀에서 한 번이라도 나온 우리 개체의 키. 경험치를 나눠 가질 인원이다 */
 let participants = new Set<string>()
 /**
@@ -749,8 +764,30 @@ export const useBattleStore = create<BattleState>((set, get) => ({
   played: [],
   safari: null,
 
-  startTutorial: async (t) => {
+  again: null,
+
+  openForScript: async (start) => {
     if (get().phase !== 'off') return
+    set({ again: start })
+    await start()
+  },
+
+  reopen: () => {
+    const { again, phase, error } = get()
+    if (again === null || phase !== 'loading' || error === null) return
+    // 앞서 열던 것은 늦게 끝나도 손을 뗀다 (`ticket`)
+    ticket++
+    reclaiming = true
+    try {
+      // 여는 길은 첫 기다림 앞에서 자리를 잡는다 — 그때까지만 `reclaiming`이면 된다
+      again().catch((e: unknown) => { console.error('배틀을 다시 못 열었다', e) })
+    } finally {
+      reclaiming = false
+    }
+  },
+
+  startTutorial: async (t) => {
+    if (!vacant(get)) return
     tutorialAlly = t
     set({ trainerId: null, trainerClass: null, foes: [], partner: null, defeatLines: [], ally: { name: t.name, gender: t.gender } })
     await open(set, get, 'wild', null, null, null, 0, ({ species, pp }) => {
@@ -773,7 +810,7 @@ export const useBattleStore = create<BattleState>((set, get) => ({
     let ally: Awaited<ReturnType<typeof partnerOf>> = null
     let mine: number | null = null
     if (paired) {
-      if (get().phase !== 'off') return
+      if (!vacant(get)) return
       set({ phase: 'loading', sceneReady: false, kind: 'wild', error: null })
       mine = ++ticket
       try {
@@ -897,7 +934,7 @@ export const useBattleStore = create<BattleState>((set, get) => ({
    * 놓아준다
    */
   startTrainer: async (trainerId, options) => {
-    if (get().phase !== 'off') return
+    if (!vacant(get)) return
     set({
       phase: 'loading', sceneReady: false, kind: 'trainer', foeName: null, foeClass: null, foeTrainer: null, prize: 0,
       trainerId, trainerClass: null, foes: [], partner: null, defeatLines: [], downKeys: [],
@@ -1038,6 +1075,7 @@ export const useBattleStore = create<BattleState>((set, get) => ({
       console.error('트레이너전을 못 열었다', e)
       // 이미 닫힌 판이면 그 뒤에 선 것(필드나 다음 판)을 건드리지 않는다
       if (mine !== ticket) return
+      if (get().again !== null) { set({ error: OPEN_FAILED }); return }
       set({ phase: 'off', trainerId: null, trainerClass: null, error: OPEN_FAILED })
       throw e
     }
@@ -2273,7 +2311,7 @@ async function open(
   /** 트레이너가 넷인 판 · 편과 함께 만난 야생 둘 (PARITY §2.2b) */
   multi: MultiSide = {},
 ): Promise<void> {
-  if (claimed === null && get().phase !== 'off') return
+  if (claimed === null && !vacant(get)) return
   set({
     phase: 'loading',
     sceneReady: false,
@@ -2372,15 +2410,6 @@ async function open(
       if (next > 1) team.splice(1, 0, ...team.splice(next, 1))
     }
 
-    // 몇 판 싸웠는가 (PARITY §7.5). ⚠️ **프론티어 판은 안 센다** — 원작의
-    // 기록도 시설 쪽에 따로 있다 (§9.3)
-    if (kind !== 'factory' && tutorialAlly === null) {
-      useSaveStore.setState((st) => ({
-        records: addRecord(st.records,
-          kind === 'wild' ? RECORD_WILD_BATTLES_FOUGHT : RECORD_TRAINER_BATTLES_FOUGHT, 1),
-      }))
-    }
-
     const foe = buildFoe({ species, pp })
     // 상대 쪽 두 파티와 편의 파티도 명부에 싣는다 — 키가 곧 주인이다
     // (`aftermath.ownerOfKey`). 편의 마리는 우리 쪽이라 「상대 」가 안 붙는다
@@ -2436,6 +2465,14 @@ async function open(
     // 심판을 세우는 사이에 닫혔다 — 세운 것을 거두고 손을 뗀다
     if (stale()) { controller.destroy(); return }
     current = controller
+    // 몇 판 싸웠는가 (PARITY §7.5). ⚠️ **프론티어 판은 안 센다** — 원작의
+    // 기록도 시설 쪽에 따로 있다 (§9.3)
+    if (kind !== 'factory' && tutorialAlly === null) {
+      useSaveStore.setState((st) => ({
+        records: addRecord(st.records,
+          kind === 'wild' ? RECORD_WILD_BATTLES_FOUGHT : RECORD_TRAINER_BATTLES_FOUGHT, 1),
+      }))
+    }
     // 첫 등판도 참가자다. 여기서 안 담으면 첫 상대를 쓰러뜨려도 경험치가 안 간다
     // ⚠️ **배회의 첫 체력만 화면 쪽에서 고쳐 준다** (PARITY §6.3).
     //
@@ -2478,6 +2515,7 @@ async function open(
     // 화면에도 이유가 한 줄도 없었다. 이유는 반드시 어딘가에 남는다
     console.error('배틀을 못 열었다', e)
     if (stale()) return
+    if (get().again !== null) { set({ error: OPEN_FAILED }); return }
     set({
       phase: 'off',
       trainerId: null,
@@ -2501,6 +2539,9 @@ useBattleStore.subscribe((now, before) => {
   // 무대·모델도 그 판에 처음 굽는다. 다음부터는 다 캐시라 값이 다른 것을 잰다
   if (now.phase === 'loading' && before.phase === 'off') frameStats.openSpan(SPAN.battle)
   else if (now.phase === 'running' && before.phase === 'loading') frameStats.closeSpan()
+
+  // 열렸거나 닫혔다 — 다시 열 일이 없다
+  if (before.phase === 'loading' && now.phase !== 'loading' && now.again !== null) useBattleStore.setState({ again: null })
 
   const on = now.phase !== 'off'
   if (on !== (before.phase !== 'off')) {
