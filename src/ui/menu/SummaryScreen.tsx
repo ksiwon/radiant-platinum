@@ -64,7 +64,7 @@ import { useRomLines } from '../battle/useRomLines'
 import { GroundShadow } from '../common/GroundShadow'
 import { HpBar } from '../common/HpBar'
 import { GenderMark } from '../common/MonIdentity'
-import { describeMove } from '../common/MoveFacts'
+import { describeMove, wordsOf } from '../common/MoveFacts'
 import { MoveLine } from '../common/MoveLine'
 import { StatTable } from '../common/StatTable'
 import { StatusTag } from '../common/StatusTag'
@@ -721,6 +721,7 @@ function MovesPage(
     onPick: (i: number) => void
   },
 ) {
+  const locale = useGameLocale()
   const lines = useRomLines(PARTY_BANK)
   const none = romLine(lines, PARTY.moveStatNoValue) ?? t.summary[T.noValue] ?? ''
   /**
@@ -804,7 +805,7 @@ function MovesPage(
             <span className={own.factValue}>{data ? accuracyOf(data.accuracy, none) : ''}</span>
           </div>
         </div>
-        <p className={own.moveText}>{chosen ? describeMove(t.moveTexts[chosen.move] ?? '') : ''}</p>
+        <p className={`${own.moveText} ${wordsOf(locale)}`}>{chosen ? describeMove(t.moveTexts[chosen.move] ?? '') : ''}</p>
       </div>
     </>
   )

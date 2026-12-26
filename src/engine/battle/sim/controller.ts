@@ -435,8 +435,13 @@ export class BattleController {
    * 영어 아이디만 주고, 번호로 되돌릴 수 있는 것은 sim을 아는 이 계층뿐이다
    */
   get party(): PartySlot[] {
+    let full: Map<string, number> | null = null
     return partySummary(this.request.p1, {
       moveId: romMove,
+      maxHpOf: (key) => {
+        full ??= new Map(this.session.results('p1').map((r) => [r.key, r.maxHp]))
+        return full.get(key) ?? null
+      },
       hiddenSlot: this.idleSlot,
       // 빈 턴 칸은 **여섯 마리 전원**의 맨 뒤에 붙어 있다 (`choice.hiddenLast`)
       hiddenLast: IDLE_MOVE_ID,

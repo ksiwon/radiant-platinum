@@ -129,16 +129,16 @@ export function PartyCards(
                 <span className={on ? `${css.numbers} ${css.numbersOn}` : css.numbers}>
                   <span>{slot.hp} / {slot.maxHp}</span>
                   {note != null && <span>· {note}</span>}
+                  {best != null && <span className={`${css.push} ${css.hint[best]}`}>{matchLabel(best, locale)}</span>}
                 </span>
               </>
             )}
-            {/* 상태 딱지는 숫자 줄이 아니라 모서리 줄에 선다 — 도구 대상의 「체력 33 회복」이 한 줄을 다 쓴다 */}
-            <span className={css.cornerHint}>
+            {/* 상태 딱지는 아이콘 오른쪽 빈 자리에 선다 — 글줄 밑에 한 줄을 더 두면 띠 창 밖으로 나간다 */}
+            {!egg && (
               <span className={css.cornerTag}>
-                {!egg && <StatusTag status={slot.status} fainted={slot.fainted} />}
+                <StatusTag status={slot.status} fainted={slot.fainted} />
               </span>
-              {best != null && <span className={css.hint[best]}>{matchLabel(best, locale)}</span>}
-            </span>
+            )}
           </button>
         )
       })}

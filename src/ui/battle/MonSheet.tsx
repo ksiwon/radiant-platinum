@@ -19,7 +19,7 @@ import { spriteKey } from '../../engine/pokemon/form'
 import { useGameLocale } from '../../state/optionsStore'
 import { GroundShadow } from '../common/GroundShadow'
 import { GenderMark } from '../common/MonIdentity'
-import { describeMove } from '../common/MoveFacts'
+import { describeMove, wordsOf } from '../common/MoveFacts'
 import { PageTabs } from '../common/PageTabs'
 import { StatusTag } from '../common/StatusTag'
 import { HpBar } from '../common/HpBar'
@@ -117,7 +117,7 @@ export function MonSheet(
           <span className={css.whoLevel}>Lv{level}</span>
         </div>
         <div className={css.chips}>
-          {types.map((t) => <TypeBadge key={t} type={t} name={typeNames[t] ?? ''} />)}
+          {types.map((t) => <TypeBadge key={t} type={t} name={typeNames[t] ?? ''} scale={PIXEL.x1} />)}
         </div>
       </div>
 
@@ -215,7 +215,7 @@ export function MonSheet(
           {shown !== undefined ? (
             <div className={css.block}>
               <div className={css.blockHead}>{shown.name}</div>
-              <p className={css.blockText}>{shown.data === undefined ? '' : describeMove(descriptions[shown.data.id] ?? '')}</p>
+              <p className={`${css.blockText} ${wordsOf(locale)}`}>{shown.data === undefined ? '' : describeMove(descriptions[shown.data.id] ?? '')}</p>
             </div>
           ) : (
             <>
@@ -224,7 +224,7 @@ export function MonSheet(
                   <div className={css.blockHead}>
                     {ability.name}<span className={css.blockLabel}>{summary[SUMMARY.ability] ?? ''}</span>
                   </div>
-                  <p className={css.blockText}>{ability.text}</p>
+                  <p className={`${css.blockText} ${wordsOf(locale)}`}>{ability.text}</p>
                 </div>
               )}
               {item !== undefined && (

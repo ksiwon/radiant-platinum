@@ -48,6 +48,14 @@ describe('교체 화면이 읽는 파티', () => {
     expect(got[0]!.ability).toBe('overgrow')
   })
 
+  it('쓰러진 마리도 최대 체력을 보인다 — 줄에는 「0 fnt」뿐이라 따로 묻는다', () => {
+    const got = partySummary(
+      request([mon({ condition: '0 fnt' }), mon({ ident: 'p1: shinx', condition: '12/30' })]),
+      { maxHpOf: (key) => (key === 'turtwig' ? 113 : 999) },
+    )
+    expect(got.map((s) => [s.hp, s.maxHp, s.fainted])).toEqual([[0, 113, true], [12, 30, false]])
+  })
+
   it('빈 턴 칸은 파티에 안 뜬다', () => {
     // 볼·도망이 턴을 쓰려고 끼워 넣은 기술(`IDLE_MOVE`)이다. 다섯 번째 기술로
     // 뜨면 안 되고, **나와 있는 한 마리에게만** 붙는다
@@ -265,7 +273,7 @@ describe('교체 화면의 배치 (소스에서 다시 빠지지 않게)', () =>
     expect(css_src).toContain('const SHEET_H = 196')
     expect(css_src).toContain('const LINE_TOP = 564')
     expect(css_src).toContain('const LINE_H = 64')
-    expect(css_src).toContain('260px')
+    expect(css_src).toContain('fromTop(260)')
   })
 
   it('칸은 button이고 클릭 한 번이 교체다 — 두 단으로 안 나눈다', () => {
@@ -275,6 +283,18 @@ describe('교체 화면의 배치 (소스에서 다시 빠지지 않게)', () =>
     expect(cards).toContain('if (can) onPick(i)')
     // 이 화면에 「그만둔다」 글을 가진 button이 없다
     expect(screen).not.toContain('그만둔다')
+  })
+
+  it('상태 딱지는 카드 안에, 타입 칩은 앞모습 옆 기둥에 선다', () => {
+    const cards = readFileSync(new URL('./PartyCards.tsx', import.meta.url), 'utf8')
+    // 글줄 밑에 한 줄을 더 두면 띠 창(148) 밖으로 나간다
+    expect(cards).not.toContain('cornerHint')
+    expect(css_src).toMatch(/cornerTag = style\(\{ position: 'absolute'/)
+    // 칩 기둥(-6 ~ 26)과 앞모습(26 ~ 186)이 안 겹친다
+    expect(css_src).toMatch(/gridTemplateColumns: '192px /)
+    expect(css_src).toMatch(/chips = style\(\{[^}]*left: -6,/)
+    expect(css_src).toMatch(/colA = style\(\{[^}]*alignItems: 'flex-end',[^}]*padding: '0 6px 0 0',/)
+    expect(readFileSync(new URL('./MonSheet.tsx', import.meta.url), 'utf8')).toMatch(/types\.map\(.*scale=\{PIXEL\.x1\}/)
   })
 
   it('처음 커서와 롬 93을 쓴다', () => {

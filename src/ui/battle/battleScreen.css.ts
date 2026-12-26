@@ -31,6 +31,12 @@ export const screen = style({
   color: vars.ink.normal,
   userSelect: 'none',
   vars: { '--battle-cmd-h': `${String(HUD.cmdHeight)}px` },
+  // 명령 구역(264) 위에 내 판이 서려면 높이가 500은 있어야 한다. 휴대폰 가로(390 · 360)에서는 판이 화면 위로 잘렸다 — 자리를 따로 짜지 않고
+  // 화면 전체를 줄여 같은 배치를 지킨다
+  '@media': {
+    '(max-height: 499px)': { zoom: 0.78 },
+    '(max-height: 389px)': { zoom: 0.72 },
+  },
   // 위 그늘은 없다 — 판이 불투명하고 맨 글자가 없어졌다. 아래 그늘만 남긴다: 명령 구역의 「돌아간다」 띠가
   // 무대 위에 바로 얹힌다.
   //
@@ -519,7 +525,7 @@ export const log = style({
   position: 'absolute',
   left: HUD.edge,
   bottom: HUD.bottom,
-  width: `min(488px, calc(100vw - ${String(CMD_WIDTH + HUD.edge * 3)}px))`,
+  width: `min(488px, calc(100% - ${String(CMD_WIDTH + HUD.edge * 3)}px))`,
   boxSizing: 'border-box',
   padding: `${GAP.base}px ${GAP.loose}px`,
   cursor: 'pointer',

@@ -7,6 +7,7 @@
 // (`PrintBattleMoveAttributes`) — 한동안 우리가 `> 0`으로 쓰고 「???」를 찍었다. 「필중」 같은 지은 말은
 // 쓰지 않는다 (진화 설계의 「필중」은 기각). 설명의 `\n`은 공백으로 잇는다.
 import { loadUiText } from '../../data/uiText'
+import type { DataLocale } from '../../data/gameData'
 import type { Move } from '../../data/schema'
 import { PARTY, PARTY_BANK } from '../battle/romText'
 import { romLine } from '../battle/romLine'
@@ -29,6 +30,11 @@ export function accuracyText(accuracy: number): string | null {
 /** 설명의 줄바꿈을 공백으로 잇는다 — 창 폭이 줄을 정한다 */
 export function describeMove(raw: string): string {
   return raw.replace(/[\r\f]/g, '\n').replace(/\s*\n\s*/g, ' ').trim()
+}
+
+/** 긴 글에 걸 줄바꿈 규칙 — 한국어만 낱말째로 넘긴다 */
+export function wordsOf(locale: DataLocale): string {
+  return locale === 'ko' ? css.keepWords : ''
 }
 
 /** 기술 설명 뱅크(646). 기술 번호가 곧 줄 번호다. 오기 전에는 빈 배열이다 */
@@ -55,6 +61,7 @@ export function MoveFacts(
     description?: boolean
   },
 ) {
+  const locale = useGameLocale()
   const lines = useRomLines(PARTY_BANK)
   const descriptions = useMoveDescriptions(description)
   const none = romLine(lines, PARTY.moveStatNoValue) ?? '---'
@@ -94,7 +101,7 @@ export function MoveFacts(
             </div>
           </>
         )}
-      {text !== '' && <div className={css.factText}>{text}</div>}
+      {text !== '' && <div className={`${css.factText} ${wordsOf(locale)}`}>{text}</div>}
     </div>
   )
 }

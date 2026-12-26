@@ -272,6 +272,12 @@ export const factValue = style({
   color: vars.ink.strong,
   fontVariantNumeric: 'tabular-nums',
 })
+/**
+ * 한국어 글이 낱말 가운데에서 안 꺾인다. **한국어일 때만 건다** — 일본어는 낱말을 안 띄우므로 이 규칙이 걸리면 줄이 안 나뉜다
+ * (`MoveFacts`의 `wordsOf`)
+ */
+export const keepWords = style({ wordBreak: 'keep-all', overflowWrap: 'anywhere' })
+
 export const factText = style({
   fontSize: TEXT.small,
   color: vars.ink.normal,

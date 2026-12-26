@@ -82,6 +82,8 @@ type MoveResolver = (name: string) => number | null
 
 interface ActionOptions {
   moveId?: MoveResolver
+  /** 그 마리의 최대 체력. 쓰러진 마리의 줄(`0 fnt`)에는 최대치가 안 실린다 */
+  maxHpOf?: (key: string) => number | null
   /**
    * 몇 번째 자리의 명령을 뽑는가 (0·1). 싱글은 0.
    *
@@ -186,11 +188,13 @@ export function partySummary(
     const [gauge, mark] = p.condition.split(' ')
     const [now, max] = (gauge ?? '').split('/')
     const fainted = mark === 'fnt' || Number(now) === 0
+    const key = p.ident.replace(/^p[1-4][a-c]?:\s*/, '')
     return {
       index: i + 1,
-      key: p.ident.replace(/^p[1-4][a-c]?:\s*/, ''),
+      key,
       hp: Number(now) || 0,
-      maxHp: Number(max) || 0,
+      // 쓰러진 마리의 줄은 「0 fnt」라 최대 체력이 없다 — 아는 쪽(시뮬레이터)에 묻는다
+      maxHp: Number(max) || options.maxHpOf?.(key) || 0,
       status: fainted ? null : (mark ?? null),
       active: p.active,
       fainted,

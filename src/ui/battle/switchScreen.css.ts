@@ -24,9 +24,16 @@ const SHEET_TOP = 360
 const SHEET_H = 196
 const LINE_TOP = 564
 const LINE_H = 64
+/**
+ * 위에서 `y`인 자리. 화면이 640보다 낮으면 셋을 통째로 올려 글 창 아래 끝에 12px을 남긴다 — 1024×600에서 글 창이 화면 밑으로
+ * 28px 잘렸다. 200px까지 비워 두는 것은 상대 판 몫인데, 단식의 판은 130px에서 끝난다
+ */
+const fromTop = (y: number): string => `calc(min(${String(RAIL_TOP)}px, 100% - ${String(LINE_TOP + LINE_H + 12 - RAIL_TOP)}px) + ${String(y - RAIL_TOP)}px)`
 
 /** 띠 창 안쪽 여백 — 금 띠와 칸 계산이 같은 값을 쓴다 */
 const RAIL_PAD = 6
+/** 칸 안 글줄 사이 */
+const CARD_GAP = 3
 /** 띠의 칸 수. 파티가 적어도 여섯 자리가 늘 선다 */
 export const RAIL_CELLS = 6
 
@@ -44,8 +51,8 @@ export const sheet = style({
   position: 'absolute',
   inset: 0,
   zIndex: 3,
-  background: `linear-gradient(180deg, transparent 0 ${String(RAIL_TOP - 4)}px, ${vars.scrim.over} ${String(RAIL_TOP - 4)}px,`
-    + ` ${vars.scrim.deep} 260px, ${vars.scrim.deep} 100%)`,
+  background: `linear-gradient(180deg, transparent 0 ${fromTop(RAIL_TOP - 4)}, ${vars.scrim.over} ${fromTop(RAIL_TOP - 4)},`
+    + ` ${vars.scrim.deep} ${fromTop(260)}, ${vars.scrim.deep} 100%)`,
   animation: `${veil} ${TIME.open} ease-out`,
   '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
 })
@@ -55,7 +62,7 @@ export const railSlot = style({
   position: 'absolute',
   left: SIDE,
   right: SIDE,
-  top: RAIL_TOP,
+  top: fromTop(RAIL_TOP),
   height: RAIL_H,
   animation: `${rise} ${TIME.fade} ease-out`,
   '@media': { '(prefers-reduced-motion: reduce)': { animation: 'none' } },
@@ -131,8 +138,8 @@ export const card = style({
   minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
-  gap: 3,
-  padding: '8px 8px 6px',
+  gap: CARD_GAP,
+  padding: '6px 8px 4px',
   border: 'none',
   background: 'none',
   font: 'inherit',
@@ -260,8 +267,8 @@ export const numbers = style({
   minWidth: 0,
   overflow: 'hidden',
 })
-/** 알 칸의 막대 + 숫자 자리 (막대 8 + 간격 3 + 숫자 줄 16) */
-export const eggGap = style({ display: 'block', height: 8 + 3 + 16 })
+/** 알 칸의 막대 + 숫자 자리 (막대 8 + 간격 + 숫자 줄 16) */
+export const eggGap = style({ display: 'block', height: 8 + CARD_GAP + 16 })
 export const numbersOn = style({ color: vars.pick.text })
 export const push = style({ marginLeft: 'auto', display: 'inline-flex' })
 
@@ -279,17 +286,8 @@ export const hint = styleVariants({
   immune: { ...hintBase, color: vars.match.immune },
 })
 
-/** 띠 칸 모서리의 상성 표시 자리 — 없어도 높이를 지켜 칸끼리 글줄이 안 어긋난다 */
-export const cornerHint = style({
-  minHeight: 14,
-  lineHeight: '14px',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 4,
-})
-/** 모서리 줄의 왼쪽 — 상태 딱지 */
-export const cornerTag = style({ display: 'inline-flex', minWidth: 0 })
+/** 상태 딱지 자리 — 아이콘(64) 오른쪽 빈 칸의 아래쪽. 왼쪽 위는 나와 있는 마리의 볼과 글이 쓴다 */
+export const cornerTag = style({ position: 'absolute', right: 8, top: 44, display: 'inline-flex', lineHeight: '14px' })
 
 // ── 신상 창 ───────────────────────────────────────────────────────────────
 
@@ -299,7 +297,7 @@ export const profile = style({
   position: 'absolute',
   left: SIDE,
   right: SIDE,
-  top: SHEET_TOP,
+  top: fromTop(SHEET_TOP),
   height: SHEET_H,
   boxSizing: 'border-box',
   padding: '8px 12px',
@@ -327,8 +325,9 @@ export const colA = style({
   position: 'relative',
   display: 'flex',
   flexDirection: 'column',
-  alignItems: 'center',
-  paddingLeft: 0,
+  alignItems: 'flex-end',
+  // 왼쪽 26px는 타입 칩 기둥(`chips`)이고 나머지가 앞모습 160이다
+  padding: '0 6px 0 0',
 })
 
 /** 앞모습 — 80 × 2 = 160. 정수배라 도트 폭이 고르다 */
@@ -351,6 +350,8 @@ export const who = style({
   alignItems: 'baseline',
   justifyContent: 'center',
   gap: 6,
+  // 앞모습 밑에 가운데로 선다. 이름이 길면 왼쪽(칩 기둥 밑)으로 넓어진다
+  minWidth: 160,
   maxWidth: '100%',
   fontSize: 18,
   fontWeight: 800,
@@ -359,14 +360,13 @@ export const who = style({
 export const whoName = style({ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 export const whoLevel = style({ fontSize: 12, fontWeight: 700, color: vars.ink.dim, fontVariantNumeric: 'tabular-nums' })
 /**
- * 타입 칩 — 앞모습 왼쪽 위 모서리에 세로로 얹는다. 열 높이(창 196 − 안쪽 여백)가 그림 160 + 이름 줄로 이미 차서
- * 칩 줄을 밑에 두면 창 밑으로 삐져나온다. 앞모습 칸(80)의 모서리는 비어 있다
+ * 타입 칩 — 앞모습 왼쪽에 따로 세운 기둥이다 (1배 32 × 16, 기술 줄의 칩과 같다). 열 높이가 그림 160 + 이름 줄로 이미 차서
+ * 밑에 한 줄을 더 둘 자리가 없고, 앞모습에 얹으면 왼쪽을 보는 포켓몬의 얼굴을 덮었다. 창 안쪽 여백 6px까지 나가 그림과 안 겹친다
  */
 export const chips = style({
   position: 'absolute',
-  top: 0,
-  left: 4,
-  zIndex: 1,
+  top: 2,
+  left: -6,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',
@@ -507,7 +507,7 @@ export const line = style({
   position: 'absolute',
   left: SIDE,
   right: SIDE,
-  top: LINE_TOP,
+  top: fromTop(LINE_TOP),
   height: LINE_H,
   boxSizing: 'border-box',
   padding: '0 20px 0 24px',
@@ -524,7 +524,7 @@ export const empty = style({
   position: 'absolute',
   left: SIDE,
   right: SIDE,
-  top: SHEET_TOP,
+  top: fromTop(SHEET_TOP),
   height: SHEET_H,
   display: 'grid',
   placeItems: 'center',
