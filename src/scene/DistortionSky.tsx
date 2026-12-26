@@ -1,16 +1,19 @@
 // 깨어진 세계의 하늘 (PARITY §8.6b · 규칙은 `engine/world/distortionSky` · 그림은 `data/distortionSky.png`)
 //
 // 원작 하늘은 **화면에 붙어 있다** — 배경(BG2)도 구름(OBJ)도 2D 층이라 카메라가 돌아도 안 움직이고, 3D 화면이
-// 그 위에 얹힌다. 그래서 여기도 256×192 캔버스 한 장에 원작 픽셀 그대로 찍고, 그 판을 **카메라 앞 먼 자리**에
+// 그 위에 얹힌다. 그래서 여기도 256×192 자리의 캔버스 한 장에 찍고, 그 판을 **카메라 앞 먼 자리**에
 // 화면을 덮게 세운다. 깊이를 안 쓰고 맨 먼저 그리므로 판·소품·사람이 다 그 위에 선다.
 //
 // 화면비가 4:3이 아니면 **덮는다**(넘치는 쪽을 자른다) — 늘이면 소용돌이가 찌그러진다.
+//
+// 그림은 **두 배로 키워 계단을 깎고**(`scale2x`) 선형으로 읽는다 — 바닥 · 바위와 같은 결이다(`chunkMesh.SMOOTH_SET`). 화면에서
+// 텍셀 하나가 5픽셀이 넘어, 최근접으로 두면 매끈한 사람 뒤에서 하늘만 모눈으로 보였다. 자리 셈은 다 원작 화면 단위다
 //
 // ⚠️ **색은 톤 매핑을 안 탄다.** 원작 팔레트 값을 그대로 보여 주는 판이다 — 톤 매핑을 걸면 어둡기 12단계의
 // 차이가 뭉개진다
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { CanvasTexture, NearestFilter, SRGBColorSpace, Vector3, type Mesh } from 'three'
+import { CanvasTexture, LinearFilter, SRGBColorSpace, Vector3, type Mesh } from 'three'
 import { assets, readJson } from '../data/providers/assetProvider'
 import { decodePng } from '../import/platinum/png'
 import {
@@ -18,11 +21,14 @@ import {
   tintChannel, type CloudState, type SkyKind,
 } from '../engine/world/distortionSky'
 import { worldState } from '../state/worldState'
+import { scale2x } from './chunkMesh'
 import { distortionFloor } from './distortionCore'
 import { arrivalSky } from './distortionGiratina'
 
 const W = 256
 const H = 192
+/** 그림을 키우는 배 — 그림표의 자리와 화면 자리에 똑같이 곱한다 */
+const UP = 2
 /** 판을 세우는 거리 — 카메라 먼 끝(200)보다 조금 앞 */
 const DIST = 180
 /** 한 프레임에 따라잡는 틱의 끝 — 탭이 오래 숨었다 돌아와도 한꺼번에 돌지 않는다 */
@@ -61,10 +67,12 @@ function tintSheet(art: SkyArt, level: number): HTMLCanvasElement {
       out[at + 3] = art.pixels[at + 3]!
     }
   }
+  const big = scale2x(new Uint8Array(out.buffer), width, height, 'clamp', 'clamp')
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.getContext('2d')?.putImageData(new ImageData(out, width, height), 0, 0)
+  canvas.width = width * UP
+  canvas.height = height * UP
+  canvas.getContext('2d')?.putImageData(
+    new ImageData(new Uint8ClampedArray(big.buffer), width * UP, height * UP), 0, 0)
   art.tinted.set(level, canvas)
   return canvas
 }
@@ -92,13 +100,13 @@ export function DistortionSky({ mapId, progress }: { mapId: number, progress: ()
 
   const { canvas, texture } = useMemo(() => {
     const c = document.createElement('canvas')
-    c.width = W
-    c.height = H
+    c.width = W * UP
+    c.height = H * UP
     const t = new CanvasTexture(c)
     t.name = 'distortion-sky'
     t.colorSpace = SRGBColorSpace
-    t.magFilter = NearestFilter
-    t.minFilter = NearestFilter
+    t.magFilter = LinearFilter
+    t.minFilter = LinearFilter
     t.generateMipmaps = false
     return { canvas: c, texture: t }
   }, [])
@@ -128,20 +136,19 @@ export function DistortionSky({ mapId, progress }: { mapId: number, progress: ()
     const sheet = tintSheet(art, level)
     const ctx = canvas.getContext('2d')
     if (ctx === null) return
-    ctx.imageSmoothingEnabled = false
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.setTransform(UP, 0, 0, UP, 0, 0)
     const [sx, sy, sw, sh] = art.sheet.sky
-    ctx.drawImage(sheet, sx, sy, sw, sh, 0, 0, W, H)
+    ctx.drawImage(sheet, sx * UP, sy * UP, sw * UP, sh * UP, 0, 0, W, H)
     for (const [i, c] of sky.clouds.entries()) {
       const pose = cloudPose(i, c)
       const r = art.sheet.clouds[pose.res]
       if (r === undefined) continue
       const [rx, ry, rw, rh, ox, oy] = r
       // 셀 원점을 둘레로 돌리고 키운다 — 화면 y가 아래라 양의 각이 시계 방향이다 (`MTX_Rot22`)
-      ctx.setTransform(1, 0, 0, 1, pose.x, pose.y)
+      ctx.setTransform(UP, 0, 0, UP, pose.x * UP, pose.y * UP)
       ctx.rotate((pose.deg * Math.PI) / 180)
       ctx.scale(pose.scale, pose.scale)
-      ctx.drawImage(sheet, rx, ry, rw, rh, -ox, -oy, rw, rh)
+      ctx.drawImage(sheet, rx * UP, ry * UP, rw * UP, rh * UP, -ox, -oy, rw, rh)
     }
     texture.needsUpdate = true
 

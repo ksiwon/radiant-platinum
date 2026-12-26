@@ -10,11 +10,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, FrontSide, MeshBasicMaterial, MeshLambertMaterial, Texture,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, FrontSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial,
+  NearestFilter, Texture,
   type Material,
 } from 'three'
 import {
-  castsShadow, dropMaterial, ownMap, releaseSplit, sliceTexture, softAlpha, splitShadow, unlitMaterial,
+  castsShadow, dropMaterial, insetEdges, ownMap, releaseSplit, sliceTexture, softAlpha, splitShadow, unlitMaterial,
   type TexSheet,
 } from './chunkMesh'
 import { DEPTH_SLOPE, PROP_DEPTH_BASE, featureTree, keptOverBdsp, materialsFor, propPriority } from './ChunkModels'
@@ -427,6 +428,31 @@ describe('도트를 키운다 — 계단만 깎고 색은 안 만든다', () => 
   })
 })
 
+// 깨어진 세계만 도트의 모서리를 푼다 (`TexSheet.smooth` · `SMOOTH_SET`)
+describe('모서리를 푸는 그림 — 더 키우고 선형으로 읽는다', () => {
+  const item = { tex: 't', pal: 'p', x: 0, y: 0, w: 32, h: 32 }
+  /** 왼쪽 절반은 붉은색, 오른쪽 절반은 투명한 자홍 */
+  const half = (): TexSheet => {
+    const pixels = new Uint8ClampedArray(32 * 32 * 4)
+    for (let i = 0; i < 32 * 32; i++) pixels.set(i % 32 < 16 ? [200, 40, 40, 255] : [255, 0, 255, 0], i * 4)
+    return { width: 32, height: 32, items: [], pixels, smooth: true }
+  }
+
+  it('짧은 변이 256이 되고 확대는 선형이다. 다른 묶음은 최근접 그대로다', () => {
+    const soft = sliceTexture(half(), item, 0)
+    expect((soft.image as { width: number }).width).toBe(256)
+    expect(soft.magFilter).toBe(LinearFilter)
+    expect(sliceTexture({ ...half(), smooth: false }, item, 0).magFilter).toBe(NearestFilter)
+  })
+
+  it('⚠️ 오려 낸 가장자리에 투명 칸의 색이 안 번진다', () => {
+    const data = (sliceTexture(half(), item, 0).image as { data: Uint8Array }).data
+    const at = (x: number): number[] => [...data.subarray((256 * 100 + x) * 4, (256 * 100 + x) * 4 + 4)]
+    expect(at(127), '불투명한 끝 칸').toEqual([200, 40, 40, 255])
+    expect(at(128), '바로 옆 투명 칸은 색만 이웃을 따른다').toEqual([200, 40, 40, 0])
+  })
+})
+
 describe('빛을 안 받는 사본 (`unlitMaterial`) — 들판 체육관 물바닥', () => {
   it('그림 · 섞기 · 깊이 · 우선순위를 그대로 옮기고 빛과 안개만 뺀다', () => {
     const map = new DataTexture(new Uint8Array([107, 214, 255, 182]), 1, 1)
@@ -554,6 +580,37 @@ withData('props/index.json', 'props/26.bin', 'props/26.png')('실제 자료 — 
     expect(featureTree(999_999, {
       geometry, materials: [{ tex: 'x', pal: 'x_pl', rep: 0, a: 31, f: 2 }], groups: [[0, 0, 3]],
     }, null)).toBeNull()
+  })
+})
+
+describe('선형으로 읽는 그림의 끝줄 (`insetEdges`)', () => {
+  const sheet = (smooth: boolean): TexSheet => ({
+    width: 64, height: 64, pixels: new Uint8ClampedArray(64 * 64 * 4), smooth,
+    items: [{ tex: 'floor', pal: 'floor_pl', x: 0, y: 0, w: 64, h: 64 }],
+  })
+  /** 한 장을 딱 맞춰 깐 판(0~1)과 두 번 되풀이하는 판(1~3) */
+  const mesh = () => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 1, 0.3, 3, 0.3, 3, 0.7]), 2))
+    geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6])
+    return { geometry, materials: [{ tex: 'floor', pal: 'floor_pl', rep: 3, a: 31, f: 2 }], groups: [[0, 0, 9]] as [number, number, number][] }
+  }
+  const uvOf = (m: ReturnType<typeof mesh>): number[] => [...m.geometry.getAttribute('uv').array]
+
+  it('끝에 닿은 자리만 반 텍셀 안으로 들인다 — 64px 그림은 256px로 키워 읽는다', () => {
+    const m = mesh(), half = 0.5 / 256
+    insetEdges(m, sheet(true))
+    const want = [half, half, 1 - half, half, 1 - half, 1 - half, half, 1 - half, 1 + half, 0.3, 3 - half, 0.3, 3 - half, 0.7]
+    uvOf(m).forEach((v, i) => { expect(v).toBeCloseTo(want[i]!, 6) })
+    const once = uvOf(m)
+    insetEdges(m, sheet(true))
+    expect(uvOf(m)).toEqual(once)
+  })
+
+  it('도트 그대로 읽는 묶음은 안 건드린다', () => {
+    const m = mesh(), was = uvOf(m)
+    insetEdges(m, sheet(false))
+    expect(uvOf(m)).toEqual(was)
   })
 })
 

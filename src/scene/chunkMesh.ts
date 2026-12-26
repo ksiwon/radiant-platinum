@@ -8,7 +8,7 @@
 // 그대로 샘플링할 수 없으므로 **받은 뒤 잘라서** 각각 텍스처로 만든다.
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide,
-  FrontSide, LinearMipmapLinearFilter, MeshBasicMaterial, MeshLambertMaterial, MirroredRepeatWrapping,
+  FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, MeshLambertMaterial, MirroredRepeatWrapping,
   NearestFilter, RepeatWrapping, SRGBColorSpace, type Material, type Texture,
 } from 'three'
 import { assets, readJson } from '../data/providers/assetProvider'
@@ -54,6 +54,8 @@ export interface TexSheet {
   height: number
   items: SheetItem[]
   pixels: Uint8ClampedArray
+  /** 도트의 모서리를 풀어서 그릴 그림인가 (`sliceTexture` · `SMOOTH_SET`) */
+  smooth?: boolean
 }
 
 const chunkCache = new Map<number, Promise<ChunkMesh>>()
@@ -447,7 +449,7 @@ export function loadDistortionPropSheet(kind: number): Promise<TexSheet | null> 
     .then(async (idx) => {
       const info = idx.sheets[kind]
       if (!info) return null
-      return sheetFrom(`data/distortionProps/${String(kind)}.png`, info)
+      return { ...await sheetFrom(`data/distortionProps/${String(kind)}.png`, info), smooth: true }
     })
     .catch((e: unknown) => {
     // 지울 것은 **이 프로미스**다 — 늦게 깨진 앞엣것이 그 사이에 생긴
@@ -670,6 +672,14 @@ export function loadTexNames(): Promise<readonly TexNames[]> {
   return texNames
 }
 
+/**
+ * 깨어진 세계의 그림 묶음 — 여기만 도트의 모서리를 푼다.
+ *
+ * 다른 지역은 땅과 건물이 BDSP 그림이라 원작 도트가 화면에 거의 안 나온다. 깨어진 세계는 BDSP에 없어 바닥 · 바위 · 하늘이 다
+ * 원작 그림인데, 256px 바닥 한 장이 화면 가득 늘어나 텍셀 하나가 4~6픽셀이고 그 위에 매끈한 주인공이 서서 따로 놀았다
+ */
+const SMOOTH_SET = 73
+
 /** 영역 텍스처 한 장. 받은 뒤 조각내야 하므로 픽셀까지 들고 온다 */
 export function loadTexSheet(set: number): Promise<TexSheet> {
   const hit = sheetCache.get(set)
@@ -687,6 +697,7 @@ export function loadTexSheet(set: number): Promise<TexSheet> {
       height: got.height,
       items: info.items.map(([tex, pal, x, y, w, h]) => ({ tex, pal, x, y, w, h })),
       pixels: got.pixels,
+      smooth: set === SMOOTH_SET,
     }
   }).catch((e: unknown) => {
     // 지울 것은 **이 프로미스**다 — 늦게 깨진 앞엣것이 그 사이에 생긴
@@ -807,6 +818,84 @@ const TOO_THIN = 4
 /** 키운 뒤 넘지 않을 화소 수 (256×256). 긴 변이 긴 띠가 터지는 것을 막는다 */
 const MAX_PIXELS = 256 * 256
 
+/** 모서리를 푸는 그림(`TexSheet.smooth`)은 더 키운다 — 짧은 변과 화소 수의 끝 */
+const SMOOTH_SHORT = 256
+const SMOOTH_PIXELS = 1024 * 1024
+
+/**
+ * 투명한 칸에 **이웃한 불투명 칸의 색**을 채운다 (알파는 0 그대로).
+ *
+ * 선형 보간은 투명한 칸의 색까지 섞는다. 4세대 그림의 색 0은 대개 검정이나 자홍이라, 그냥 섞으면 오려 낸 가장자리에 그 색의
+ * 테두리가 돈다
+ */
+function bleedEdges(px: Uint8Array, w: number, h: number, wrapX: WrapMode, wrapY: WrapMode): void {
+  const from = new Uint8Array(px)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const at = (y * w + x) * 4
+      if (from[at + 3] !== 0) continue
+      let n = 0, r = 0, g = 0, b = 0
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const o = (wrapCoord(y + dy, h, wrapY) * w + wrapCoord(x + dx, w, wrapX)) * 4
+          if (from[o + 3] === 0) continue
+          n++; r += from[o]!; g += from[o + 1]!; b += from[o + 2]!
+        }
+      }
+      if (n === 0) continue
+      px[at] = r / n; px[at + 1] = g / n; px[at + 2] = b / n
+    }
+  }
+}
+
+/** `sliceTexture`가 그림을 키운 배율 — 짧은 변이 넉넉해질 때까지 두 배씩 */
+function upscaleOf(w: number, h: number, smooth: boolean): number {
+  const short = smooth ? SMOOTH_SHORT : WANT_SHORT
+  const most = smooth ? SMOOTH_PIXELS : MAX_PIXELS
+  let up = 1
+  while (Math.min(w, h) * up >= TOO_THIN && Math.min(w, h) * up < short && w * h * up * up <= most / 4) up *= 2
+  return up
+}
+
+const insetDone = new WeakSet<BufferGeometry>()
+
+/**
+ * 그림 끝에 딱 맞춘 UV를 반 텍셀 안으로 들인다 — 선형으로 읽는 묶음(`TexSheet.smooth`)만.
+ *
+ * 되풀이하는 그림을 선형으로 읽으면 끝줄은 **반대편 끝줄**과 반씩 섞인다. 이어 붙는 무늬는 티가 안 나지만, 한 장을 딱 맞춰 깐
+ * 판(깨어진 세계의 수정 무늬)은 가장자리에 엉뚱한 색 줄이 돌고 바닥 판 사이에 금이 갔다. 삼각형마다 어느 쪽이 안인지 보고 민다
+ */
+export function insetEdges(mesh: ChunkMesh, sheet: TexSheet | null): void {
+  if (sheet?.smooth !== true || insetDone.has(mesh.geometry)) return
+  insetDone.add(mesh.geometry)
+  const uv = mesh.geometry.getAttribute('uv') as BufferAttribute | undefined
+  const index = mesh.geometry.index
+  if (uv === undefined || index === null) return
+  const at = uv.array as Float32Array
+  for (const [m, start, count] of mesh.groups) {
+    const spec = mesh.materials[m]
+    const item = spec && sheet.items.find((s) => s.tex === spec.tex && s.pal === (spec.pal ?? ''))
+    if (!item) continue
+    const up = upscaleOf(item.w, item.h, true)
+    for (const [axis, size] of [[0, item.w * up], [1, item.h * up]] as const) {
+      const half = 0.5 / size
+      for (let i = start; i + 2 < start + count; i += 3) {
+        const v = [0, 1, 2].map((k) => index.getX(i + k) * 2 + axis)
+        const now = v.map((o) => at[o]!)
+        const lo = Math.min(...now), hi = Math.max(...now)
+        if (hi - lo < half * 4) continue
+        v.forEach((o, k) => {
+          const u = now[k]!, edge = Math.round(u)
+          if (Math.abs(u - edge) > half / 2) return
+          if (u - lo < half) at[o] = edge + half
+          else if (hi - u < half) at[o] = edge - half
+        })
+      }
+    }
+  }
+  uv.needsUpdate = true
+}
+
 /**
  * 시트에서 텍스처 하나를 잘라 낸다.
  *
@@ -827,10 +916,12 @@ export function sliceTexture(sheet: TexSheet, item: SheetItem, rep: number): Tex
   let out = cut, w = item.w, h = item.h
   // 짧은 변이 `WANT_SHORT`가 될 때까지만 — 16×16은 ×4, 32×32는 ×2, 64×64는 그대로다.
   // ⚠️ **긴 변도 막는다.** 8×256 같은 띠를 짧은 변 기준으로 키우면 64×2048이 된다
-  while (Math.min(w, h) >= TOO_THIN && Math.min(w, h) < WANT_SHORT && w * h <= MAX_PIXELS / 4) {
+  const smooth = sheet.smooth === true
+  for (let up = upscaleOf(w, h, smooth); up > 1; up /= 2) {
     out = scale2x(out, w, h, wrapX, wrapY)
     w *= 2; h *= 2
   }
+  if (smooth) bleedEdges(out, w, h, wrapX, wrapY)
   const texture = new DataTexture(out, w, h)
   // 이름은 **GPU 라벨로 그대로 간다** — three가 `texture.name`을 쓴다
   // (`WebGPUTextureUtils`). 안 붙이면 드라이버 오류가 `unlabeled`라고만 말해서
@@ -839,7 +930,8 @@ export function sliceTexture(sheet: TexSheet, item: SheetItem, rep: number): Tex
   texture.colorSpace = SRGBColorSpace
   texture.wrapS = wrap((rep & 1) !== 0, (rep & 4) !== 0)
   texture.wrapT = wrap((rep & 2) !== 0, (rep & 8) !== 0)
-  texture.magFilter = NearestFilter
+  // 모서리를 푸는 그림은 계단을 깎은 뒤 선형으로 읽는다 — 키운 만큼 섞이는 폭이 좁아 흐려지지 않는다
+  texture.magFilter = smooth ? LinearFilter : NearestFilter
   texture.minFilter = LinearMipmapLinearFilter
   texture.generateMipmaps = true
   texture.anisotropy = 4

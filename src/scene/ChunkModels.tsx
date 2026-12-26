@@ -14,7 +14,7 @@ import {
 } from 'three'
 import type { MapGrid } from '../engine/map/grid'
 import {
-  dropMaterial,
+  dropMaterial, insetEdges,
   loadChunkMesh, loadPropMesh, loadPropSheet, loadTexNames, loadTexSheet, makeMaterial, ownMap, sliceTexture,
   releaseSplit,
   splitShadow,
@@ -286,6 +286,7 @@ export function materialsFor(
   /** 깊이 우선순위의 층 — 땅(`depthPriority`)인가, 땅보다 늘 앞서는 건물 · 소품(`propPriority`)인가 */
   layer: DepthLayer = 'land',
 ): Material[] {
+  insetEdges(mesh, sheet)
   return mesh.materials.map((spec, i) => {
     const twoSided = cutout[i] === true
     const borrow = spec.tex === null || sheet?.items.some(

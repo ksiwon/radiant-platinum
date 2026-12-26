@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DoubleSide, FrontSide, MeshBasicMaterial, type DataTexture, type Material } from 'three'
 import {
-  dropMaterial,
+  dropMaterial, insetEdges,
   loadDistortionPropMesh, loadDistortionPropOffsets, loadDistortionPropSheet, ownMap,
   sliceTexture, softAlpha,
   type ChunkMesh, type TexSheet,
@@ -34,6 +34,7 @@ interface LoadedProp {
  * 앞엣것의 색으로 그려진다
  */
 export function propMaterials(mesh: ChunkMesh, sheet: TexSheet | null): Material[] {
+  insetEdges(mesh, sheet)
   const cache = new Map<string, Material>()
   return mesh.materials.map((spec) => {
     const key = `${spec.tex ?? ''}/${spec.pal ?? ''}/${String(spec.rep)}/${String(spec.a)}/${String(spec.f)}`
