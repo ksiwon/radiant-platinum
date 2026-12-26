@@ -9,6 +9,7 @@
 // 바꾼 날부터 거짓말이 된다.
 import { useEffect, useMemo, useState } from 'react'
 import { controlRows, LEGEND_TOGGLE } from '../../engine/input/controlLegend'
+import { PAD_NAMES, padConnected } from '../../engine/input/gamepad'
 import { keyLabel } from '../../engine/input/keyNames'
 import { typingInto } from '../../engine/input/keys'
 import { useBattleStore } from '../../state/battleStore'
@@ -70,9 +71,9 @@ export function ControlHint() {
       </button>
       {open && (
         <div className={css.panel} role="table" aria-label={TITLE[locale] ?? TITLE.ko}>
-          {rows.map((row) => (
+          {rows.map((row, i) => (
             <div key={row.what} style={{ display: 'contents' }} role="row">
-              <span className={css.keys} role="cell">{row.keys}</span>
+              <span className={css.keys} role="cell">{padConnected() ? `${row.keys} · ${PAD_NAMES[i] ?? ''}` : row.keys}</span>
               <span className={css.what} role="cell">{row.what}</span>
             </div>
           ))}

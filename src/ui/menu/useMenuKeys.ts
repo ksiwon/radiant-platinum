@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react'
 import { menuBeep, playMenuSfx } from '../../engine/audio/lazy'
 import type { SfxName } from '../../engine/audio/sfx'
+import { isPadEvent } from '../../engine/input/gamepad'
 import { BINDINGS, typingInto } from '../../engine/input/keys'
 
 /**
@@ -127,7 +128,7 @@ export function useMenuKeys(handlers: MenuKeys, enabled = true, moveSfx?: SfxNam
       if (typingInto(e.target)) return
       // Ctrl · Alt · ⌘ 조합은 브라우저의 것이다 — Ctrl+D(북마크) · Alt+←(뒤로 가기)를 메뉴가 가로채면 안 된다
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (pilotOnly && e.isTrusted) { e.preventDefault(); e.stopPropagation(); return }
+      if (pilotOnly && (e.isTrusted || isPadEvent(e))) { e.preventDefault(); e.stopPropagation(); return }
       const action = CODES[e.code]
       if (action === undefined) return
       const fn = ref.current[action]

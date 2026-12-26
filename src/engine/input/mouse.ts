@@ -10,6 +10,7 @@
 // 포인터를 가둔다(Pointer Lock). 안 가두면 커서가 창 밖으로 나가는 순간 시선이
 // 멎고, 화면 가장자리에서 더 못 돈다.
 import { worldState } from '../../state/worldState'
+import { setPadLook } from './gamepad'
 import { isUiCaptured } from './keyboard'
 
 /**
@@ -58,6 +59,15 @@ export function exitLook(): void {
   if (document.pointerLockElement !== null) document.exitPointerLock()
 }
 
+/** 패드의 오른쪽 막대로 시선을 돌린다. 막대를 끝까지 밀면 1초에 이만큼(라디안) */
+const PAD_TURN = 2.6
+function turnLook(x: number, y: number): void {
+  const cam = worldState.camera
+  if (!active || isUiCaptured() || cam.mode !== 'first') return
+  cam.yaw += x * PAD_TURN
+  cam.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, cam.pitch - y * PAD_TURN * 0.7))
+}
+
 function onMove(e: MouseEvent): void {
   if (!isLooking() || !active || isUiCaptured()) return
   const cam = worldState.camera
@@ -98,10 +108,12 @@ export function attachMouse(target: HTMLElement, setView: (mode: 0 | 1) => void)
   document.addEventListener('mousemove', move)
   target.addEventListener('wheel', wheel, { passive: false })
   target.addEventListener('pointerdown', down)
+  setPadLook(turnLook)
   return () => {
     document.removeEventListener('mousemove', move)
     target.removeEventListener('wheel', wheel)
     target.removeEventListener('pointerdown', down)
+    setPadLook(null)
     element = null
   }
 }

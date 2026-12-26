@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { BootGate } from './app/BootGate'
 import { registerOffline } from './app/offline'
+import { attachGamepad } from './engine/input/gamepad'
 import { startWriterLock } from './state/writerLock'
 import { ChunkBoundary } from './ui/screens/ChunkBoundary'
 
@@ -13,6 +14,8 @@ import { ChunkBoundary } from './ui/screens/ChunkBoundary'
 // 새로 고치면 필드의 진행이 말없이 사라진다 (PLAN §4.6)
 // 같은 저장소를 쓰는 탭이 둘이면 먼저 뜬 쪽만 쓴다 — 락이 없는 환경에서는 아무 일도 안 한다 (`state/writerLock`)
 startWriterLock()
+// 패드는 타이틀에서부터 쓴다 — 꽂힌 뒤에만 돈다
+attachGamepad()
 
 createRoot(document.getElementById('root')!).render(
   <ChunkBoundary where="앱" outermost>
