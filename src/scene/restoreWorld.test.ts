@@ -65,6 +65,18 @@ describe('한 복원은 목적지에 한 번만 들어선다', () => {
   })
 })
 
+describe('덮개는 되살리기 전부터 덮는다', () => {
+  it('확인 지점으로 들어선 판은 되살리지 않아도 덮개를 걷고, 늦게 온 앞 요청이 다시 안 건드린다', () => {
+    const store = useRestoreStore.getState()
+    store.release()
+    expect(useRestoreStore.getState().phase, '아직 아무것도 안 섰다').toBe('idle')
+    const before = useRestoreStore.getState().generation
+    store.openAsIs()
+    expect(useRestoreStore.getState().phase).toBe('ready')
+    expect(useRestoreStore.getState().generation).toBeGreaterThan(before)
+  })
+})
+
 describe('격자를 못 받으면 실패로 선다', () => {
   it('기본 스폰을 공개하지 않고 잠금을 유지한다', async () => {
     const settle = vi.fn()

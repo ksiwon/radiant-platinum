@@ -16,7 +16,7 @@ import {
   disarmWarp, isOutdoors, mapById, scriptBridge, standableSpot, walkOutOfDoor, warpsOf, world,
 } from '../engine/map/world'
 import { coverScreen, fadeDone, resetFade, startFade } from '../engine/script/fade'
-import { restoreRetry } from '../state/restoreStore'
+import { restoreRetry, useRestoreStore } from '../state/restoreStore'
 import { legacyGymSpot, restoreGroundY, startRestore } from './restoreWorld'
 import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
 import { coverHoldsTerrain, dropResumeCover, holdResumeCover, subscribeCover } from './resumeCover'
@@ -686,11 +686,15 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
     // 자리를 기본 스폰과 세이브 자리로 **두 번 덮는다** (`useDevWarp.moved`의
     // 실측). 다시 도는 것(`back !== null`)은 다르다: 정리에서 격자를 비웠으므로
     // 반드시 다시 세워야 한다
-    if (back === null && devWarp.moved()) return () => { forget() }
+    if (back === null && devWarp.moved()) {
+      useRestoreStore.getState().openAsIs()
+      return () => { forget() }
+    }
     // 시험용 확인 지점으로 들어온 판이면 세이브 자리를 안 들른다 — 곧
     // `devWarp.tick`이 목적지로 옮긴다. 그때까지 설 자리는 있어야 한다
     if (back === null && devWarp.claimed()) {
       enter(initial, spawn.map, spawn.x, spawn.z, 0)
+      useRestoreStore.getState().openAsIs()
       return () => { forget() }
     }
 

@@ -24,6 +24,13 @@ import { PICKED, WINDOW, WINDOW_SMALL, scrim } from '../theme/window.css'
  */
 export const over = style([scrim, { zIndex: 90, background: vars.scrim.black }])
 
+/**
+ * 기다리는 동안의 덮개. **밝아지며 나타나지 않는다** — `scrim`의 0.2초 나타나기 동안 뒤의 빈 무대가 비쳤다.
+ * `coverAbove`는 땅이 다 서기를 기다리는 동안 스크립트 막(`fadeOverlay` 300) 위에 선다
+ */
+export const cover = style([over, { animation: 'none' }])
+export const coverAbove = style([cover, { zIndex: 301 }])
+
 export const panel = style({
   ...WINDOW,
   display: 'flex',

@@ -14,6 +14,7 @@ import { useSessionStore } from '../state/sessionStore'
 import { RECOVERY_TIMEOUT_MS, useRendererStore } from '../state/rendererStore'
 import { SceneBoundary } from '../ui/screens/SceneBoundary'
 import { ChunkBoundary } from '../ui/screens/ChunkBoundary'
+import { WorldCover } from '../ui/screens/WorldCover'
 import { markMap, markMenu, markScene } from './sceneMark'
 import { armRecoveryTimeout } from './recoveryTimer'
 import { isReadOnlyTab, subscribeWriter } from '../state/writerLock'
@@ -202,7 +203,8 @@ export function App() {
             path="/play"
             element={
               <ChunkBoundary where="필드 화면">
-                <Suspense fallback={null}>
+                {/* 누른 순간부터 덮는다 — 조각을 받는 동안 뒤의 빈 무대가 비친다 (`ui/screens/RestoreScreen`) */}
+                <Suspense fallback={<WorldCover />}>
                   <PlayRoute />
                 </Suspense>
               </ChunkBoundary>

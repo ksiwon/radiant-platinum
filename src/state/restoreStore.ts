@@ -58,6 +58,8 @@ interface RestoreState {
    * 아무도 없는 화면에 `ready`를 쓴다
    */
   release: () => void
+  /** 되살릴 자리가 없이 들어섰다 (시험용 확인 지점). 덮개를 걷는다 — `idle`은 아직 아무것도 안 섰다는 뜻이라 덮인다 */
+  openAsIs: () => void
 }
 
 /** 잠금은 한 곳에서만 쓴다 — 상태와 입력 게이트가 어긋날 자리를 안 만든다 */
@@ -95,6 +97,11 @@ export const useRestoreStore = create<RestoreState>((set, get) => ({
   release: () => {
     lock(false, 'idle')
     set({ phase: 'idle', generation: get().generation + 1, reason: null })
+  },
+
+  openAsIs: () => {
+    lock(false, 'ready')
+    set({ phase: 'ready', generation: get().generation + 1, reason: null })
   },
 }))
 

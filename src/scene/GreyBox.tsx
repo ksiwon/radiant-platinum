@@ -10,7 +10,7 @@ for (let i = 0; i < 24; i++) {
   OBSTACLES.push([Math.cos(angle) * r, 0.75, Math.sin(angle) * r])
 }
 
-// 캐릭터 모델 로딩 중에만 쓰이는 Suspense 폴백.
+// 캐릭터 모델 로딩 중에만 쓰이는 Suspense 폴백. 자리만 쥐고 **그리지는 않는다** — 사람 대신 노란 알약이 서 있으면 고장으로 보인다.
 // 그룹 원점은 발밑(y=0) — 실제 모델과 동일한 기준이라 드라이버가 오프셋을 몰라도 된다.
 export function PlayerCapsule() {
   const groupRef = useRef<Group>(null)
@@ -27,7 +27,7 @@ export function PlayerCapsule() {
 
   return (
     <group ref={groupRef}>
-      <mesh position={[0, 0.9, 0]}>
+      <mesh position={[0, 0.9, 0]} visible={false}>
         <capsuleGeometry args={[0.4, 1.0, 8, 16]} />
         <meshStandardMaterial color="#e8b04b" emissive="#3a2c12" />
       </mesh>

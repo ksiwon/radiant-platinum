@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fadeAlpha, resetFade, screenFade, tickFade } from '../engine/script/fade'
 import { fieldScripts } from '../engine/script/field'
 import { fieldTaskRunning } from './fieldTask'
-import { coverHoldsTerrain, dropResumeCover, holdResumeCover, skipCoveredDraw, subscribeCover } from './resumeCover'
+import { coverHoldsTerrain, dropResumeCover, holdResumeCover, resumeCoverUp, skipCoveredDraw, subscribeCover, subscribeCoverUp } from './resumeCover'
 
 /** 굽기가 끝나는 순간을 시험이 정한다 */
 const bake = vi.hoisted(() => ({ done: [] as (() => void)[], landed: null as (() => boolean) | null }))
@@ -32,6 +32,19 @@ describe('이어하기의 검은 덮개', () => {
     expect(fadeAlpha()).toBe(1)
     for (let i = 0; i < 18; i++) tickFade()
     expect(fadeAlpha()).toBe(0)
+  })
+
+  it('글이 있는 덮개는 땅이 서서 밝아지기 시작할 때 걷힌다 — 서고 걷힌 것을 한 번씩 알린다', async () => {
+    const seen: boolean[] = []
+    const stop = subscribeCoverUp(() => { seen.push(resumeCoverUp()) })
+    holdResumeCover(() => true)
+    holdResumeCover(() => true)
+    expect(seen).toEqual([true])
+    bake.done.shift()
+    await settle()
+    expect(seen).toEqual([true, false])
+    expect(fadeAlpha(), '걷힌 그 순간 검은 막은 아직 다 덮고 있다').toBe(1)
+    stop()
   })
 
   it('지형만 서고 스크립트 값이 안 왔으면 아직 다 선 것이 아니다 — 사람이 덜 서 있다', () => {

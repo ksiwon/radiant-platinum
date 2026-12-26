@@ -32,12 +32,13 @@ import { CutInOverlay } from '../ui/field/CutInOverlay'
 import { MenuLayer } from '../ui/menu/MenuLayer'
 import { PoketchWidget } from '../ui/poketch/PoketchWidget'
 import { RestoreScreen } from '../ui/screens/RestoreScreen'
+import { WorldCover } from '../ui/screens/WorldCover'
 import { holdsGame, resolveColdEntry } from './coldEntry'
 
 /**
  * `/play`의 문지기. 판을 든 채 넘어왔으면(타이틀 · 오프닝) 곧바로 필드를 그리고, 문서가 여기서 새로 떴으면 저장소를 먼저 본다.
  *
- * ⚠️ **판정이 끝나기 전에는 아무것도 안 그린다.** 무대(`mountStage`) · 단계(`setPhase('overworld')` — 자동 저장이 이것에
+ * ⚠️ **판정이 끝나기 전에는 덮개 한 장만 그린다.** 무대(`mountStage`) · 단계(`setPhase('overworld')` — 자동 저장이 이것에
  * 걸린다, `app/App`) · 플레이 시계 · 키는 전부 `PlayField` 안에 있다. 그래서 필드가 서는 시점에는 늘 판이 부어져 있고,
  * 필드가 자리를 읽는 자리(`scene/MapStreamer`의 복원)가 리포트보다 먼저 도는 일이 없다.
  *
@@ -62,7 +63,7 @@ export function PlayRoute() {
     return () => { alive = false }
   }, [entered, navigate])
 
-  return entered ? <PlayField /> : null
+  return entered ? <PlayField /> : <WorldCover />
 }
 
 function PlayField() {

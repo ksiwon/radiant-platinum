@@ -12,9 +12,21 @@ import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
 
 let generation = 0
 let up = false
+const upListeners = new Set<() => void>()
+function setUp(on: boolean): void {
+  if (up === on) return
+  up = on
+  for (const l of upListeners) l()
+}
 
 /** 덮개가 쥐고 있는가. 그동안은 발도 메뉴도 스크립트도 묶인다 (`fieldTaskRunning` · `FieldServices.taskUp`) */
 export const resumeCoverUp = (): boolean => up
+
+/** 덮개가 서고 걷힐 때 불린다 (`ui/screens/RestoreScreen`의 `useSyncExternalStore`) */
+export function subscribeCoverUp(listener: () => void): () => void {
+  upListeners.add(listener)
+  return () => { upListeners.delete(listener) }
+}
 
 /**
  * 덮개 밑에서 **BDSP 층이 설 때까지** 원작 지형을 접고 그리기도 멈추는 상한(ms).
@@ -69,21 +81,21 @@ export function skipCoveredDraw(now: number): boolean {
 export function holdResumeCover(landed: () => boolean, waiting: () => boolean = () => false): void {
   awaiting = waiting
   const mine = ++generation
-  up = true
+  setUp(true)
   setHolding(true)
   coverScreen()
   beginAsyncPipelines()
   void settleAsyncPipelines(() => fieldScripts.varsReady && landed()).then(() => {
     if (mine !== generation) return
-    up = false
     setHolding(false)
     startFade(6, 3, 1, 0)
+    setUp(false)
   })
 }
 
 /** 맵을 떠난다 — 늦게 오는 밝아지기가 다음 화면을 건드리지 않게 한다 */
 export function dropResumeCover(): void {
   generation++
-  up = false
+  setUp(false)
   setHolding(false)
 }
