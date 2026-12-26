@@ -61,7 +61,7 @@ export const LAYOUT_FIXES: Readonly<Record<string, readonly LayoutFix[]>> = {
     { move: { from: { material: 'M_C_001_BlockPale_01', x: 621, z: 435 }, to: [617, 435] } },
     { move: { from: { material: 'M_C_001_BlockPale_01', x: 621, z: 436 }, to: [617, 436] } },
     { cut: { box: [627, 414, 635, 424], materials: ['M_C_001_BarrierGate_01', 'M_C_001_WindowOuter_01', 'M_C_001_RoomInner_13'] } },
-    { cut: { box: [627, 410, 635, 421], materials: ['M_C_001_Ground_01_01'] } },
+    { cut: { box: [627, 410, 635, 421], materials: ['M_C_001_Ground_01_01', 'M_C_001_Ground_01_05'] } },
     { shift: { materials: ['M_C_001_GrassSeam_01'], box: [627.4, 415.9, 634.6, 422.6], by: [0, -2] } },
   ],
 }
