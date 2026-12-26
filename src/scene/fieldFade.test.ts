@@ -242,6 +242,9 @@ describe('BDSP 흐림 — 땅인지는 이름으로 (I-p04-1)', () => {
     const m = (name: string): MeshStandardMaterial => new MeshStandardMaterial({ name })
     expect(isGround([m('M_D_026_Floor_01'), m('M_D_028_Wall_01')])).toBe(true)
     expect(isGround([m('M_D_053_Ceil_01_C')])).toBe(true)
+    // 관문 안의 바닥 — 관문이 걷혀도 남는다. 집 안쪽의 다른 `RoomInner`는 집과 같이 걷힌다
+    expect(isGround([m('M_C_001_RoomInner_13')])).toBe(true)
+    expect(isGround([m('M_C_001_RoomInner_01')])).toBe(false)
     expect(isGround([m('M_C_001_DungeonStair_01'), m('M_D_001_Stair_01')])).toBe(true)
     expect(isGround([m('M_C_001_Ground_05_01'), m('M_D_001_Coal_01')])).toBe(false)
     expect(isGround([m('M_D_048_Handrail_01')])).toBe(false)
