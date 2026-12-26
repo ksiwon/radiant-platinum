@@ -1068,7 +1068,7 @@ type CameraPreset = {
 **액션 매핑 레이어를 사이에 둔다.** 엔진은 `Action`(move / confirm / cancel / menu / run)만 알고 디바이스를 모른다. 매 tick에 키보드 상태 + 게임패드 폴링 + 터치 상태를 하나의 `InputState`로 합성해 `worldState.input`에 쓴다.
 
 - **키보드**: `KeyboardEvent.code`(물리 키) 기준 — 한/영 전환·키보드 레이아웃 무관
-- **게임패드는 폴링이다.** `navigator.getGamepads()`를 fixedUpdate에서 읽는다. `gamepadconnected/disconnected`는 연결 감지에만 사용. 이벤트 기반 API 제안(rawgamepadchange)은 아직 origin-trial 단계 — 무시한다. Firefox의 비표준 매핑 케이스는 `mapping === 'standard'` 확인으로 방어
+- **게임패드는 폴링이다.** `gamepadconnected`로 꽂힌 것을 안 뒤에만 `navigator.getGamepads()`를 프레임마다 읽어, 같은 일을 하는 **키 사건으로 바꿔 창에 흘린다**(`engine/input/gamepad`) — 필드 · 메뉴 · 배틀 · 타이틀이 저마다 키를 들으므로 패드용 길을 따로 안 낸다. 오른쪽 막대는 1인칭 시선이다. 이벤트 기반 API 제안(rawgamepadchange)은 아직 origin-trial 단계 — 무시한다. Firefox의 비표준 매핑 케이스는 `mapping === 'standard'` 확인으로 방어
 - **키 리맵**: "키 입력 대기" 캡처 → `event.code` 저장. 표시 라벨은 `navigator.keyboard.getLayoutMap()`(Chromium 전용 — 폴백 필수). 기본값 복원 버튼 제공, Escape는 취소로 예약
 - **터치**: 자유 이동은 가상 스틱(nipplejs `mode: 'static'`), 클래식 그리드 모드는 고정 D-pad + A/B 버튼 직접 구현(pointer events + `touch-action: none`). 스틱 입력 → 8방향 양자화 로직은 클래식 토글(§6.1)과 공유
 - 접근성 연결 고리: 액션 매핑이 있으면 키 리맵은 공짜다 (§12.1)
@@ -1922,7 +1922,7 @@ WebGPU 엔트리는 TSL 노드 시스템과 전체 NodeMaterial 라이브러리�
 
 #### 실기 기준선 — **아직 안 받았다**
 
-⚠️ **헤드리스로는 못 잰다.** 헤드리스 크로미움이 WebGPU 장치를 못 만들어 렌더러가 WebGL2/SwiftShader(소프트웨어 래스터라이저)로 내려앉는다 — `pnpm shot`이 FPS 4~5를 찍는 것이 그 까닭이고, 그 수는 사용자 기계의 수가 아니다 (DEPLOY.md). 그래서 **사람이 제 기계에서 읽어 주기 전까지 이 표는 빈다.**
+⚠️ **개발 기계의 헤드리스가 내는 수는 여기 안 적는다.** 헤드리스도 WebGPU로 돌지만(§15.2 · `tools/gpuFlags.mjs`) 그것은 그 기계의 내장 GPU 값이다. **사람이 제 기계에서 읽어 주기 전까지 이 표는 빈다.**
 
 받는 법: 개발 서버에서 얼마쯤 걸어 다닌 뒤 콘솔에서 `pt.perf()`. 켠 직후의 로딩을 빼고 재려면 `pt.perfReset()` 먼저.
 
@@ -2441,21 +2441,12 @@ PNG를 남긴다. 확인 지점 목록은 **돌고 있는 페이지에서 받는
 `preserveDrawingBuffer: false`라 프레임이 끝나면 버퍼가 빈다 — 화면이 멀쩡한데
 통계만 "색 1 · 밝기 0"이 나왔다. 그래서 **찍은 PNG를 편다.**
 
-⚠️ **WebGPU는 없다.** 헤드리스 크로미움에 `navigator.gpu`가 없어서 앱이
-WebGL2로 폴백한다. 네 설정으로 재 봤고(기본 · SwiftShader 고정 · GPU 강제 ·
-Vulkan) 어느 쪽도 어댑터를 안 준다. 배치·모델·텍스처는 그대로지만
-**프레임률은 여기서 재면 안 된다** — 실기가 쓰는 경로가 아니다.
+**헤드리스에서도 WebGPU가 돈다.** 깃발 한 벌이 `tools/gpuFlags.mjs`에 있고 `shot` · `look` · `story` · `e2e`가 같이 쓴다.
+막고 있던 것은 둘이었다 — `about:blank`에는 `navigator.gpu`가 안 뜨고(보안 컨텍스트가 아니다), 번들 크로미움이 제 `dxil.dll`을 못 열어
+`requestDevice`가 죽는다(`--disable-dawn-features=use_dxc`로 피한다). 프레임률은 그 기계의 내장 GPU 값이라 같은 기계의 전후를 견줄 때만 쓴다.
 
-⚠️ **그 폴백이 얼마나 느린지는 ANGLE 백엔드가 정한다.** `shot.mjs`는
-`--use-angle=swiftshader`로 못 박혀 있어서 소프트웨어로 돌고, 960×640에서
-4~7 FPS다. 스크립트가 프레임에 묶여 있어 컷신 하나가 몇 분씩 걸리므로 —
-201번 도로 컷신이 느린 것을 "멈춘 것"으로 읽을 뻔했다 — **320×214로 몰고
-찍기 직전에만 960×640으로 키운다**(픽셀 9분의 1).
-
-`--use-angle=d3d11 --enable-gpu`를 주면 같은 헤드리스가 진짜 GPU를 잡는다
-(실측 6FPS → 60FPS, Intel Arc 140V). 플레이해서 닿아야 하는 시험은 그쪽으로
-돈다 (DEPLOY.md §5의 ㉖). 그래도 WebGL2인 것은 같으므로 성능 판정은 여전히
-실기의 `PerfOverlay`가 임자다.
+⚠️ **소프트웨어 래스터라이저(`--use-angle=swiftshader`)로 못 박으면 4~7 FPS다.** 스크립트가 프레임에 묶여 있어 컷신 하나가 몇 분씩
+걸린다 — 201번 도로 컷신이 느린 것을 "멈춘 것"으로 읽을 뻔했다.
 
 다만 **삼각형과 드로우콜은 잰다** — `--perf`가 `PerfOverlay`와 같은 값을 찍는다.
 무엇을 GPU에 올렸느냐는 백엔드가 아니라 우리가 정한 것이라 소프트웨어 렌더러에서도
@@ -2510,11 +2501,8 @@ Vulkan) 어느 쪽도 어댑터를 안 준다. 배치·모델·텍스처는 그�
 그리고 있었다)과 소리 뭉치다. `boundary:post`가 `index.html`이 적어 둔 것을
 gzip해서 직접 재고, `app/initialChunk.test.ts`가 그 둘이 다시 들어오는 것을 막는다.
 
-⚠️ **삼각형과 드로우콜은 헤드리스에서 재고, 프레임률은 못 잰다.** 헤드리스
-크롬에는 WebGPU 어댑터가 없어 WebGL2로 떨어진다 — 무엇을 GPU에 올렸느냐는
-우리가 정한 값이라 그대로지만 **프레임 시간은 다른 경로의 것**이다.
-ANGLE을 SwiftShader로 두면 같은 자리에서 5~8fps, D3D11로 주면 60fps가 찍힌다.
-어느 쪽도 실기 값이 아니므로 프레임률은 실제 브라우저의 `PerfOverlay`로 본다.
+⚠️ **삼각형과 드로우콜은 헤드리스에서 재고, 프레임률은 같은 기계의 전후로만 견준다.** 무엇을 GPU에 올렸느냐는 우리가 정한 값이라
+어디서 재도 같지만 프레임 시간은 그 기계의 것이다(§15.2). 사용자 기계의 값은 실제 브라우저의 `PerfOverlay`로 본다.
 
 ### 16.2 ① 미구현 — 큰 것부터
 
@@ -3014,8 +3002,7 @@ WebGL2 폴백을 따로 봐야 하는데, 창 하나에 드는 물이 최대 864
 흰 하늘 위에서도 읽히면서 판으로는 안 읽힌다. 세로선 하나가 "여기가 글이 나오는
 자리"를 대신한다.
 
-⚠️ **찍어서 보고 말한다** (`pnpm shot`, §15.2). 다만 헤드리스는 WebGL2 폴백이라
-배치·모델은 같아도 성능은 여기서 재면 안 되고, **보기 좋은지는 여전히 사람이
+⚠️ **찍어서 보고 말한다** (`pnpm shot`, §15.2). **보기 좋은지는 여전히 사람이
 봐야 한다.**
 
 #### 메뉴 창 — 창은 화면이 아니다

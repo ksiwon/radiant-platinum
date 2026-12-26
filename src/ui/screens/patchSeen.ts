@@ -5,7 +5,7 @@
 // `NOTES[0]`과 같은지는 `patchLog.test`가 지킨다
 
 /** 지금 판 — `NOTES[0]`의 판 이름과 날짜 */
-export const LATEST = { v: 'v1.3.17', date: '2026-12-25' } as const
+export const LATEST = { v: 'v1.3.18', date: '2026-12-26' } as const
 
 export const VERSION: string = LATEST.v
 
