@@ -4,8 +4,9 @@
 // 덮개를 영영 붙든다
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  bdspReady, bdspSettled, bdspVersion, DRAWN_FRAMES, expectBdsp, forgetBdsp, markBdspFailed, markBdspReady,
+  bdspCloseSettled, bdspReady, bdspSettled, bdspVersion, DRAWN_FRAMES, expectBdsp, forgetBdsp, markBdspFailed, markBdspReady,
   resetBdspReady, subscribeBdsp,
+  bdspAwaited, noteBdspAttached,
 } from './bdspReady'
 
 afterEach(() => { resetBdspReady() })
@@ -25,6 +26,20 @@ describe('BDSP 준비 표', () => {
     markBdspReady('area002')
     expect(bdspSettled()).toBe(true)
     expect(bdspReady('area002')).toBe(true)
+  })
+
+  it('덮개는 가까운 것만 기다린다 — 먼 지역은 덮개가 걷힌 뒤에 선다', () => {
+    expectBdsp(['area007', 'area004', 'area008'], ['area007', 'area004'])
+    markBdspReady('area007')
+    expect(bdspCloseSettled()).toBe(false)
+    markBdspReady('area004')
+    expect(bdspCloseSettled()).toBe(true)
+    expect(bdspSettled(), '재는 쪽은 먼 것까지 기다린다').toBe(false)
+  })
+
+  it('가까운 것을 따로 안 주면 전부 기다린다 — 방 · 던전', () => {
+    expectBdsp(['c01r0101'])
+    expect(bdspCloseSettled()).toBe(false)
   })
 
   it('실패도 섰다로 센다 — 못 받은 glb가 덮개를 붙들지 않는다', () => {
@@ -62,6 +77,21 @@ describe('BDSP 준비 표', () => {
     markBdspReady('area002')
     expect(calls).toBe(2)
     expect(bdspVersion() - v0).toBe(3)
+  })
+
+  it('덮개가 기다리는 것이 하나라도 붙거나 실패하면 그리기 시작한다', () => {
+    expectBdsp(['area001', 'area002', 'area003'], ['area001', 'area002'])
+    expect(bdspAwaited()).toBe(true)
+    noteBdspAttached('area003')
+    expect(bdspAwaited(), '먼 지역은 안 센다').toBe(true)
+    noteBdspAttached('area002')
+    expect(bdspAwaited()).toBe(false)
+    forgetBdsp('area002')
+    expect(bdspAwaited(), '뗀 것은 다시 기다린다').toBe(true)
+    markBdspFailed('area001')
+    expect(bdspAwaited()).toBe(false)
+    expectBdsp([])
+    expect(bdspAwaited(), '기다릴 것이 없으면 바로 그린다').toBe(false)
   })
 
   it('붙은 프레임에는 안 적는다 — 한 번 그린 뒤다', () => {

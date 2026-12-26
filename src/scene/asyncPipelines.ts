@@ -14,6 +14,7 @@
 //
 // ⚠️ **three의 속을 감싼다.** `_pipelines`와 두 메서드가 없으면(판이 바뀌면) 아무것도 안 하고 경고만 남긴다 — 그때는 예전처럼 동기로 굽는다
 import type { WebGPURenderer } from 'three/webgpu'
+import { perfSnapshot } from './sceneRefs'
 
 interface PipelinesLike {
   getForRender(renderObject: unknown, promises?: Promise<unknown>[] | null): unknown
@@ -97,6 +98,8 @@ export async function settleAsyncPipelines(landed: () => boolean, capMs = 12_000
   const t0 = performance.now()
   let compiled = 0
   let quiet = 0
+  /** 마지막으로 센 때까지 나간 그림 수. 덮개 밑에서는 프레임마다 그리지 않는다(`skipCoveredDraw`) — 안 그린 프레임은 조용해도 뜻이 없다 */
+  let drawn = perfSnapshot.frames
   /** 시한에 걸려 놔두고 나온 묶음 — 이것이 다 구워질 때까지 비동기 갈래를 안 끈다 */
   let leftBaking: Promise<unknown> | null = null
   while (performance.now() - t0 < capMs) {
@@ -120,7 +123,8 @@ export async function settleAsyncPipelines(landed: () => boolean, capMs = 12_000
       continue
     }
     if (state.inflight > 0) { quiet = 0; continue }
-    if (landed()) quiet++
+    if (landed() && (perfSnapshot.frames === 0 || perfSnapshot.frames !== drawn)) quiet++
+    drawn = perfSnapshot.frames
     if (quiet >= 2) break
   }
   // ⚠️ **놔둔 묶음이 다 구워질 때까지 비동기 갈래를 쥔다.** 시한에 바로 끄면 그 사이 처음 그려지는 재질이 동기로 구워지는데, GPU

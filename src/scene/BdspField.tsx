@@ -11,7 +11,7 @@
 // ⚠️ **떼어도 곧바로 버리지 않는다** (`held`). 집에 들어가면 지역이 다 떨어지는데, 버리면 나올 때마다 20~36MB짜리 지역 glb를
 // 처음부터 다시 받고 풀었다 — 덮개가 걷힌 뒤 마을이 몇 초 비었다. 뗀 지역은 `HELD`벌까지 쥐었다가 다시 붙이고, 밀려날 때만
 // 버린다(`disposeTree` — 40b5d6b의 규칙: 쥐고 있는 것은 이 `HELD`벌로 묶인다)
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
@@ -31,7 +31,7 @@ import { bdspLights, type BdspLights } from './bdspLights'
 import { repaintStains } from './roomStains'
 import { projectGround } from './bdspProjection'
 import { disposeTree } from './disposeTree'
-import { useBdspMark } from './bdspReady'
+import { bdspFailed, bdspReady, bdspVersion, noteBdspAttached, subscribeBdsp, useBdspMark } from './bdspReady'
 import { ALWAYS_ASYNC, beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
 import { SEA_LEVEL, seaRects } from './seaApron'
 import { trackWater, untrackWater } from './waterLevel'
@@ -43,6 +43,9 @@ import { applyVariants, variantNodes, type VariantNode } from './fieldVariants'
 import { fieldScripts } from '../engine/script/field'
 import { DAY } from './fx/sky'
 import { applyLayoutFixes } from './bdspLayoutFixes'
+import { splitInstances } from './instanceCells'
+import { liftGateFloors } from './gateFloor'
+import { revealGradually, type Reveal } from './fieldReveal'
 import { hideTreesOnPath } from './treesOnPath'
 import { loadedGrid } from './worldData'
 
@@ -102,6 +105,22 @@ export function nearestFirst(fields: readonly FieldEntry[], names: readonly stri
 }
 
 /**
+ * 이보다 가까운(칸) 지역만 덮개가 기다리고, 먼 지역은 가까운 것이 다 선 **뒤에** 받기 시작한다.
+ *
+ * 야외 이어하기는 둘레 지역 넷 안팎(벌마다 11~29MB)을 한꺼번에 받고 풀고 구웠다. 넷이 서로 밀어 발밑 지역까지 늦게 서고, 덮개는 넷을
+ * 다 기다리다 시한(12초)에 걷혔다. 60칸이면 낮 안개(38~130칸)에 4분의 1쯤 잠겨 있어, 그 너머가 뒤에 서도 튀어나오는 느낌이 적다
+ */
+export const CLOSE_REACH = 60
+
+/** 가까운 지역들 — 맨 앞(발밑)은 아무리 멀어도 든다. `near`는 거리순이다 (`nearestFirst`) */
+export function closeFields(fields: readonly FieldEntry[], near: readonly string[], x: number, z: number): string[] {
+  return near.filter((n, i) => {
+    const f = fields.find((e) => e.name === n)
+    return i === 0 || (f !== undefined && boxDistance(f.box, x, z) <= CLOSE_REACH)
+  })
+}
+
+/**
  * 지역 하나의 파이프라인을 기다리는 상한 — 넘으면 남은 것은 동기로 굽는다 (`asyncPipelines`).
  *
  * ⚠️ 세우는 거리가 안개 끝(`reachFor` · 낮 140칸)이 되자 213번도로에서 지역 여섯을 한 번에 세우며 GPU 프로세스가 20초 넘게
@@ -111,12 +130,16 @@ export function nearestFirst(fields: readonly FieldEntry[], names: readonly stri
  */
 const FIELD_COMPILE_CAP_MS = 8_000
 
+/** 세울 지역과 그중 가까운 것 */
+interface Picked { near: readonly string[], close: readonly string[] }
+const NO_FIELDS: Picked = { near: [], close: [] }
+
 /**
  * 지금 세울 지역 이름들 — 바깥(행렬 0)에서 플레이어 둘레에 걸리는 것. 반 초마다 다시 본다(걷는 동안 지역 경계를 넘는다)
  */
-export function useBdspFields(outdoor: boolean): { fields: readonly FieldEntry[], near: readonly string[] } {
+export function useBdspFields(outdoor: boolean): { fields: readonly FieldEntry[] } & Picked {
   const [fields, setFields] = useState<readonly FieldEntry[]>([])
-  const [near, setNear] = useState<readonly string[]>([])
+  const [picked, setPicked] = useState(NO_FIELDS)
   const scene = useThree((s) => s.scene)
   useEffect(() => {
     let alive = true
@@ -124,26 +147,27 @@ export function useBdspFields(outdoor: boolean): { fields: readonly FieldEntry[]
     return () => { alive = false }
   }, [])
   useEffect(() => {
-    if (!outdoor || fields.length === 0) { setNear([]); return }
+    if (!outdoor || fields.length === 0) { setPicked(NO_FIELDS); return }
     const pick = (): void => {
       const p = worldState.player.position
       // 안개는 `MapStreamer`가 시간대 · 날씨로 매 프레임 맞춘다 — 그 값을 그대로 읽는다. 아직 없으면 낮 안개
       const fog = scene.fog as { far?: number } | null
       const reach = reachFor(fog?.far ?? DAY.fogFar)
-      setNear((was) => {
-        const want = pickFields(fields, p.x, p.z, reach, was)
+      setPicked((was) => {
+        const want = pickFields(fields, p.x, p.z, reach, was.near)
         // 가까운 지역부터 붙인다 — 먼저 붙인 것이 먼저 풀린다.
         // ⚠️ **집합이 같아도 거리순은 다시 맞춘다.** 맨 앞(`bdspShowing`이 보는 열쇠)이 「가장 가까운 지역」이어야 하는데, 집합이 안
         // 바뀌면 처음 줄 세운 채 남아 걷다가 이웃 지역이 더 가까워져도 앞이 안 바뀌었다. 순서가 같으면 같은 배열을 돌려준다
         const sorted = nearestFirst(fields, want, p.x, p.z)
-        return sorted.join() === was.join() ? was : sorted
+        const close = closeFields(fields, sorted, p.x, p.z)
+        return sorted.join() === was.near.join() && close.join() === was.close.join() ? was : { near: sorted, close }
       })
     }
     pick()
     const id = setInterval(pick, 500)
     return () => { clearInterval(id) }
   }, [outdoor, fields, scene])
-  return { fields, near }
+  return { fields, ...picked }
 }
 
 /**
@@ -410,6 +434,10 @@ function build(scene: Group, animations: readonly AnimationClip[] = [], name = '
   // 원작 걷는 칸에 선 나무 · 바위를 걷는다 (`treesOnPath`) — 지역 glb는 월드 좌표라 오버월드 격자로 고른다
   const overworld = loadedGrid(0)
   if (overworld) hideTreesOnPath(scene, overworld)
+  // 관문이 걷혀도 바닥은 남긴다 — 흐림(`fieldFade`)보다 먼저
+  liftGateFloors(scene)
+  // 사본의 자리를 다 고친 뒤, 묶음을 쥐는 것들(흐림 · 문 · 간판)보다 먼저 나눈다
+  splitInstances(scene)
   scene.traverse((o) => {
     if (!(o instanceof Mesh)) return
     o.receiveShadow = true
@@ -437,9 +465,16 @@ function build(scene: Group, animations: readonly AnimationClip[] = [], name = '
   return { scene, fade, lights, low: lowestGround(scene), variants, motion: liveMotion(scene, animations) }
 }
 
-function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
+/** 지역 하나. `wait`면 받기를 미루고, `far`면 붙은 뒤 조금씩 내보인다 (`fieldReveal`) */
+function FieldArea({ name, hidden, wait, far }: { name: string, hidden: boolean, wait: boolean, far: boolean }) {
   const [built, setBuilt] = useState<Built | null>(null)
+  /** 받기 시작했는가. 한 번 시작하면 `wait`가 다시 서도 안 멈춘다 — 걷다가 새 지역이 가까워져도 먼 지역은 그대로 서 있다 */
+  const [started, setStarted] = useState(!wait)
+  if (!wait && !started) setStarted(true)
   const [failed, setFailed] = useState(false)
+  const reveal = useRef<Reveal | null>(null)
+  const gradual = useRef(far)
+  useEffect(() => { gradual.current = far }, [far])
   /**
    * 제 파이프라인이 다 구워졌는가. ⚠️ **붙은 것만으로 「섰다」고 적지 않는다** — 비동기로 굽는 동안은 붙어 있어도 안 그려진다.
    * 붙자마자 적었더니 워프 덮개가 일찍 걷혀 story가 땅 없는 연고시티(삼각형 12.9k)를 쟀다
@@ -454,6 +489,7 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
   useFrame(({ camera }, dt) => {
     const b = built
     if (!b) return
+    reveal.current?.step(dt * 1000)
     // 목표는 세 프레임에 한 번 — 인스턴스가 지역 하나에 수천이다. 따라가기는 매 프레임이다 (`fieldFade`)
     if ((tick.current++ % 3) === 0) {
       b.lights.update(worldState.time.gameHour)
@@ -470,6 +506,7 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
     b.motion.update(dt, camera.getWorldPosition(eye.current))
   })
   useEffect(() => {
+    if (!started) return
     let alive = true
     let mine: Built | null = takeField(name)
     let release: (() => void)[] = []
@@ -478,6 +515,7 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
       applyVariants(b.variants, storyFlag)
       release = [holdBdspDoors(b.scene), holdBdspSigns(b.scene)]
       if (b.low !== null) standingGround.set(name, b.low)
+      noteBdspAttached(name)
       setBuilt(b)
     }
     // 쥐어 둔 벌은 이미 구워 그렸던 것이다
@@ -491,6 +529,8 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
         if (!alive) { untrackWater(gltf.scene); disposeTree(gltf.scene); return }
         // 재질이 합쳐지기 전에 칠한다 — 봉신마을 건물의 무늬 없는 뒷벽
         repaintStains(gltf.scene, name)
+        // 땅 · 절벽 그림을 월드 평면에 편다 — 재질 이름을 보므로 재질을 갈아 끼우기 전이다
+        projectGround(gltf.scene)
         const b = build(gltf.scene, gltf.animations, name)
         mine = b
         // ⚠️ **제 파이프라인은 비동기로 굽는다** (`asyncPipelines`). 덮개가 걷힌 뒤에 서는 지역이 첫 프레임에 동기로 구우면 GPU
@@ -498,8 +538,11 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
         // ⚠️ **씬에 붙은 뒤부터 센다.** 붙기(`setBuilt`)는 다음 커밋에 일어나서, 그 전에 조용한 두 프레임을 세면 한 번도 안 그려진
         // 채로 「구웠다」가 된다
         beginAsyncPipelines()
+        const p = worldState.player.position
+        const slow = gradual.current ? revealGradually(b.scene, p.x, p.z, b.variants.map((v) => v.object)) : null
+        reveal.current = slow
         attach(b)
-        await settleAsyncPipelines(() => b.scene.parent !== null, FIELD_COMPILE_CAP_MS)
+        await settleAsyncPipelines(() => b.scene.parent !== null && (slow?.left() ?? 0) === 0, FIELD_COMPILE_CAP_MS)
         if (alive) {
           setWarm(true)
           // 흐림의 파이프라인은 지역이 다 선 **뒤에** 비동기로 미리 굽는다 — 덮개를 기다리게 하지 않고, 처음 건물 앞에 설 때 동기로 안 굽게
@@ -515,12 +558,12 @@ function FieldArea({ name, hidden }: { name: string, hidden: boolean }) {
     return () => {
       alive = false
       for (const r of release) r()
+      reveal.current?.finish()
+      reveal.current = null
       standingGround.delete(name)
       if (mine) holdField(name, mine)
     }
-  }, [name])
-        // 땅 · 절벽 그림을 월드 평면에 편다 — 재질 이름을 보므로 재질을 갈아 끼우기 전이다
-        projectGround(gltf.scene)
+  }, [name, started])
   return built ? <><primitive object={built.scene} visible={!hidden} /><FieldFx root={built.scene} hidden={hidden} /></> : null
 }
 
@@ -640,11 +683,18 @@ function FogFloor() {
 
 /**
  * 걷는 동안 지역이 바뀌면 그 자리에서 갈아 끼운다 — 목록이 곧 세울 것이다 (`useBdspFields`).
- * `hidden`이면 선 지역을 다 접는다 — 한 지역이 실패해 원작 땅이 서는 동안(`bdspDegraded`) 이웃 BDSP와 겹쳐 그려지지 않게
+ * `hidden`이면 선 지역을 다 접는다 — 한 지역이 실패해 원작 땅이 서는 동안(`bdspDegraded`) 이웃 BDSP와 겹쳐 그려지지 않게.
+ * 먼 지역은 `close`가 다 선 뒤에 받기 시작한다 (`CLOSE_REACH`)
  */
-export function BdspField({ near, hidden = false }: { near: readonly string[], hidden?: boolean }) {
+export function BdspField({ near, close = near, hidden = false }: {
+  near: readonly string[], close?: readonly string[], hidden?: boolean,
+}) {
+  useSyncExternalStore(subscribeBdsp, bdspVersion)
+  const first = close.every((n) => bdspReady(n) || bdspFailed(n))
   return <>
-    {near.map((n) => <FieldArea key={n} name={n} hidden={hidden} />)}
+    {near.map((n, i) => (
+      <FieldArea key={n} name={n} hidden={hidden} wait={!first && !close.includes(n)} far={i > 0 && first} />
+    ))}
     {near.length > 0 && <FogFloor />}
     {near.length > 0 && <SeaApron />}
   </>

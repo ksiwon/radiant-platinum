@@ -5,7 +5,7 @@ import { BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeomet
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import {
   FOG_FLOOR_DROP, fogFloorY, lowestGround,
-  boxDistance, FOLIAGE_NORMAL, foliageMaterial, HELD, heldFields, holdField, isFoliage, isLightShaft, liveFoliage, liveWater, WATER_SINK,
+  boxDistance, CLOSE_REACH, closeFields, FOLIAGE_NORMAL, foliageMaterial, HELD, heldFields, holdField, isFoliage, isLightShaft, liveFoliage, liveWater, WATER_SINK,
   nearestFirst, pickFields, reachFor, takeField, WATER_LOOKS, WATER_METALNESS, WATER_ROUGHNESS, waterLookOf, waterMaterial,
 } from './BdspField'
 import { DAY } from './fx/sky'
@@ -60,6 +60,17 @@ describe('지역을 붙이는 차례', () => {
     expect(nearestFirst(fields, ['area004', 'area007', 'area008'], 646, 813)).toEqual(['area007', 'area004', 'area008'])
   })
 
+  it('덮개가 기다리는 것은 가까운 지역뿐이다 — 맨 앞은 멀어도 든다', () => {
+    const fields = [
+      { name: 'area007', box: [384, 672, 734, 872] as const },
+      { name: 'area013', box: [670, 672, 780, 801] as const },
+      { name: 'area004', box: [384, 672, 584, 872] as const },
+    ]
+    const near = ['area007', 'area013', 'area004']
+    expect(closeFields(fields, near, 646, 813)).toEqual(['area007', 'area013'])
+    expect(boxDistance(fields[2]!.box, 646, 813)).toBeGreaterThan(CLOSE_REACH)
+    expect(closeFields(fields, ['area004'], 900, 813)).toEqual(['area004'])
+  })
 })
 
 describe('뗀 지역 쥐기', () => {

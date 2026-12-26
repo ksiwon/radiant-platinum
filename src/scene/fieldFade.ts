@@ -35,6 +35,7 @@ import { EASE } from './PropFade'
 import { markSeeThrough } from './fx/seeThrough'
 import { isDoorLeaf } from './DoorAnimations'
 import { ALWAYS_ASYNC } from './asyncPipelines'
+import { GATE_FLOOR } from './gateFloor'
 
 /** 이보다 낮은 인스턴스(풀 · 꽃 · 낮은 돌)는 가릴 일이 없다 (타일) */
 const TALL = 1.2
@@ -64,13 +65,12 @@ const CAP_CELL = 2
  * 재질 이름의 갈래다(`M_C_001_Ground_05_01` · `M_D_001C_Cliff_01_01N` · `M_D_026_Floor_01` · `M_D_053_Ceil_01_C` · `M_D_028_Wall_01`).
  * 위 다섯에 더해 같은 노릇을 하는 갈래를 실측으로 넣었다 — 16칸 넘는 한 벌짜리를 다 훑어 이름을 보았다(`LOOSE`의 근거와 같은 판):
  * 굽도리 벽 `ComWall` · 바위 윗면 `RockTop` · 못가 흙 `Pond`(`PondSoil` · `PondGrass`) · 계단 `Stair` · `DungeonStair` · 눈 덮개 `SnowCover` ·
- * 길턱 `Curb` · 물 `Water` · `Sea` · 굴 벽화 `Mural`(돌아가는 동굴의 벽 전체가 한 벌이다) · 바닥 그늘 `RootShadow`.
- * 관문 안의 바닥과 낮은 벽(`RoomInner_13`)도 땅이다 — 관문 밑에는 땅이 없어서, 문 앞에 서서 관문이 걷히면 그 자리가 하얀 구멍이었다(213번도로)
+ * 길턱 `Curb` · 물 `Water` · `Sea` · 굴 벽화 `Mural`(돌아가는 동굴의 벽 전체가 한 벌이다) · 바닥 그늘 `RootShadow`
  */
 export function isGround(materials: readonly Material[]): boolean {
   return materials.length > 0 && materials.every((m) => GROUND.test(m.name))
 }
-const GROUND = /_(Ground|Cliff|Floor|Ceil|Wall|ComWall|RockTop|Pond|Stair|OutStair|DungeonStair|SnowCover|Curb|Water|Sea|Mural|RootShadow|RoomInner_13)/
+const GROUND = /_(Ground|Cliff|Floor|Ceil|Wall|ComWall|RockTop|Pond|Stair|OutStair|DungeonStair|SnowCover|Curb|Water|Sea|Mural|RootShadow)/
 
 /**
  * 건물인가 — 같은 메시가 한 지역에 두 번 넘게 서면 인스턴스로 구워지므로(`import/bdsp/field.ts`) 나무와 같은 길로 온다.
@@ -276,6 +276,8 @@ export function fieldFade(root: Object3D): FieldFade {
   const v = new Vector3()
   const s = new Vector3()
   root.traverse((o) => {
+    // 관문 밑에는 땅이 없다 — 관문이 걷혀도 바닥은 남긴다 (`gateFloor`)
+    if (o.userData[GATE_FLOOR] === true) return
     if (o instanceof InstancedMesh) {
       const own = (Array.isArray(o.material) ? o.material : [o.material]) as Material[]
       // 문짝 · 계단처럼 밟는 것은 나무가 아니다 — 줄면 그 자리가 뚫린다. 사본으로 선 건물도 나무가 아니다 (`isBuilding`)

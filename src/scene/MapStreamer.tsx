@@ -19,9 +19,9 @@ import { coverScreen, fadeDone, resetFade, startFade } from '../engine/script/fa
 import { restoreRetry } from '../state/restoreStore'
 import { legacyGymSpot, restoreGroundY, startRestore } from './restoreWorld'
 import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
-import { dropResumeCover, holdResumeCover } from './resumeCover'
+import { coverHoldsTerrain, dropResumeCover, holdResumeCover, subscribeCover } from './resumeCover'
 import { bdspDegraded, bdspShowing, bdspWanted, terrainLanded } from './terrainMark'
-import { bdspVersion, expectBdsp, subscribeBdsp } from './bdspReady'
+import { bdspAwaited, bdspVersion, expectBdsp, subscribeBdsp } from './bdspReady'
 import { arriveAt } from './pokecenter'
 import { music } from '../engine/audio/music'
 import { SFX } from '../engine/audio/sfx'
@@ -388,11 +388,14 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
   }, [roomMatrix, room])
   const dungeon = useBdspDungeon(mapId)
   const outdoor = mapById(mapId)?.matrix === 0
-  const { near: fieldsNear } = useBdspFields(outdoor)
+  const { near: fieldsNear, close: fieldsClose } = useBdspFields(outdoor)
   /** 지금 그려야 할 BDSP 층의 열쇠 — 방 · 던전 · 둘레 지역. 워프 덮개가 이것들이 서기를 기다린다 (`terrainLanded`) */
   const bdspKeys = useMemo(
     () => bdspWanted(room, dungeon, outdoor ? fieldsNear : []), [room, dungeon, outdoor, fieldsNear])
-  useEffect(() => { expectBdsp(bdspKeys) }, [bdspKeys])
+  /** 그중 덮개가 기다리는 것 — 안개 속 먼 지역은 덮개가 걷힌 뒤에 선다 (`CLOSE_REACH`) */
+  const coverKeys = useMemo(
+    () => bdspWanted(room, dungeon, outdoor ? fieldsClose : []), [room, dungeon, outdoor, fieldsClose])
+  useEffect(() => { expectBdsp(bdspKeys, coverKeys) }, [bdspKeys, coverKeys])
   // 비우는 것은 떠날 때 한 번이다 — 남겨 두면 다음 마운트 전까지 덮개가 이 맵의 열쇠를 기다린다
   useEffect(() => () => { expectBdsp([]) }, [])
   // 서기 표(`bdspReady`)가 바뀔 때마다 다시 그린다 — 아래가 그 표를 읽는다
@@ -401,9 +404,12 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
    * BDSP가 그림을 쥐는가 — **맨 앞 열쇠**(방 · 던전, 야외면 가장 가까운 지역)가 **실제로 서서 그려졌을 때만** 참이다
    * (`bdspShowing`). 받는 동안은 원작 그림이 그대로 선다 — 이름만 정해졌을 때 숨기면 205번도로가 하늘과 사람만 남았다.
    * 열쇠 하나라도 실패했으면 거짓이고 BDSP 지역은 접힌다(`bdspDegraded`) — 원작 땅과 이웃 BDSP가 겹쳐 그려지지 않는다
+   *
+   * 이어하기 덮개 밑에서는 서기 전부터 숨긴다 (`coverHoldsTerrain`) — 안 보일 원작 지형을 굽느라 덮개가 길어졌다
    */
-  const bdspDraws = bdspShowing(bdspKeys)
+  const holding = useSyncExternalStore(subscribeCover, coverHoldsTerrain)
   const bdspDown = bdspDegraded(bdspKeys)
+  const bdspDraws = bdspShowing(bdspKeys) || (holding && bdspKeys.length > 0 && !bdspDown)
 
   /** 맵 헤더 id → 표시용 지역명. 집 내부는 그 마을 이름을 그대로 쓴다 */
   /** 이 맵의 텍스처 묶음. 영역 표가 아직 없으면 0번으로 뜬다 */
@@ -721,7 +727,7 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
         // ⚠️ **워프와 같이 덮개 밑에서 굽고 밝힌다** (REPAIR §8 · 위 워프 갈래). 이어하기는 이 길을 안 타서 파이프라인이
         // 첫 프레임에 동기로 섰다 — 지역을 안개 끝(`reachFor`)까지 세우게 된 뒤 213번도로 리포트를 열면 GPU 프로세스가
         // 20초 넘게 멎었다(자바스크립트는 그동안 idle · `.audit/probe/saveFreeze.mjs` · 파이프라인 367)
-        holdResumeCover(terrainLanded)
+        holdResumeCover(terrainLanded, bdspAwaited)
       },
     })
     return () => {
@@ -1518,7 +1524,7 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
       />
       {/* 바깥은 BDSP 지역이 선다 — 원작 좌표 그대로다 (`BdspField`) */}
       <WorldFx />
-      {outdoor && <BdspField near={fieldsNear} hidden={bdspDown} />}
+      {outdoor && <BdspField near={fieldsNear} close={fieldsClose} hidden={bdspDown} />}
       {/* 실내는 BDSP 방이 있으면 그것이 선다 — 원작 칸 좌표 그대로다 (`BdspRoom`) */}
       {room !== null && <BdspRoom key={`${room}@${String(mapId)}`} name={room} mapId={mapId} />}
       {/* 던전(호수 · 숲 · 동굴 · 탑)도 BDSP가 있으면 그것이 선다 — 방과 같은 자리다 (`BdspDungeon`) */}

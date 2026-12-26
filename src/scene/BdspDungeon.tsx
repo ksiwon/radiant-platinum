@@ -26,6 +26,7 @@ import { assets } from '../data/providers/assetProvider'
 import { firstPersonView } from '../engine/actor/camera'
 import type { MatrixMeta } from '../engine/map/grid'
 import { mapById, world } from '../engine/map/world'
+import { splitInstances } from './instanceCells'
 import { hideTreesOnPath } from './treesOnPath'
 import { worldState } from '../state/worldState'
 import { hideDevices, roomFor } from './BdspRoom'
@@ -38,8 +39,8 @@ import { liveWater, lowestGround } from './BdspField'
 import { liveMotion, liveMotionMaterials, type BdspMotion } from './bdspMotion'
 import { FieldFx } from './FieldFx'
 import { setDungeonLow } from './OuterFloor'
-import { holdBdspDoors } from './DoorAnimations'
 import { projectGround } from './bdspProjection'
+import { holdBdspDoors } from './DoorAnimations'
 import { holdBdspSigns } from './ObjectProps'
 
 const ROOT = 'models/dungeon'
@@ -788,9 +789,9 @@ export function BdspDungeon({ name }: { name: string }) {
         built = root
         const ceilings = dressDungeon(root)
         const own = liftOwnSky(root)
-        paintFills(root)
         // 월드 평면에 펴는 재질이 먼저다 — 메움 면 고치기(`paintFills`)는 그 뒤에도 성긴 것만 손댄다
         projectGround(root)
+        paintFills(root)
         // 덮개는 원점에 선 채로 잰다 — `root` 안 좌표다. 흐림이 가리는 것으로 세지 않게 흐림 뒤에 붙인다.
         // 제 하늘이 있는 던전은 안 덮는다 — 덮으면 그 하늘이 1인칭에서 안 보인다
         const kind = own.length > 0 ? null : coverKind(mapById(world.mapId))
@@ -799,6 +800,7 @@ export function BdspDungeon({ name }: { name: string }) {
         root.position.set(origin.x, DUNGEON_LIFT[name] ?? 0, origin.z)
         // 원작 걷는 칸에 선 나무 · 바위를 걷는다 (`treesOnPath`) — 놓인 뒤라야 월드 좌표가 격자 칸이다
         if (world.grid) hideTreesOnPath(root, world.grid)
+        splitInstances(root, [...ceilings, ...own])
         devices.current = { map: world.mapId, hidden: hideDevices(root, world.mapId) }
         liveWater(root)
         // 흐르는 그림 · 바람 흔들림 (`bdspMotion`) — 물 뒤 · 흐림 앞

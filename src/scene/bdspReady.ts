@@ -21,6 +21,8 @@ type Status = 'ready' | 'failed'
 
 const status = new Map<string, Status>()
 let wanted: readonly string[] = []
+/** 그중 덮개가 기다릴 것 — 먼 지역은 빠진다 (`expectBdsp`) */
+let close: readonly string[] = []
 let version = 0
 const listeners = new Set<() => void>()
 
@@ -29,11 +31,18 @@ function changed(): void {
   for (const l of listeners) l()
 }
 
-/** 지금 그려야 할 BDSP 열쇠들을 알린다. 비우면 기다릴 것이 없다 */
-export function expectBdsp(keys: readonly string[]): void {
+/**
+ * 지금 그려야 할 BDSP 열쇠들을 알린다. 비우면 기다릴 것이 없다.
+ *
+ * `cover`는 그중 **덮개가 걷히기 전에 서야 하는 것**이다 — 안 주면 전부다. 안개 속 먼 지역까지 기다리면 이어하기 덮개가 시한을
+ * 다 쓴다 (`BdspField`의 `CLOSE_REACH`)
+ */
+export function expectBdsp(keys: readonly string[], cover: readonly string[] = keys): void {
   const next = [...new Set(keys)].sort()
-  if (next.join() === wanted.join()) return
+  const near = [...new Set(cover)].sort()
+  if (next.join() === wanted.join() && near.join() === close.join()) return
   wanted = next
+  close = near
   changed()
 }
 
@@ -53,6 +62,7 @@ export function markBdspFailed(key: string): void {
 
 /** 그 씬을 뗐다. 다시 붙으면 다시 표시해야 한다 */
 export function forgetBdsp(key: string): void {
+  attached.delete(key)
   if (!status.has(key)) return
   status.delete(key)
   changed()
@@ -61,6 +71,24 @@ export function forgetBdsp(key: string): void {
 /** 알린 열쇠가 다 섰거나 실패했는가 */
 export function bdspSettled(): boolean {
   return wanted.every((k) => status.has(k))
+}
+
+/** 씬에 붙은 것 — 아직 다 안 구워졌어도 든다 */
+const attached = new Set<string>()
+
+/** 그 씬이 붙었다. 다 구워져 섰는지는 `markBdspReady`가 적는다 */
+export function noteBdspAttached(key: string): void {
+  attached.add(key)
+}
+
+/** 덮개가 기다리는 것이 있는데 **하나도 안 붙었는가** — 그동안은 그려 봐야 구울 것이 없다 (`skipCoveredDraw`) */
+export function bdspAwaited(): boolean {
+  return close.length > 0 && close.every((k) => !attached.has(k) && !status.has(k))
+}
+
+/** 덮개가 기다리는 열쇠가 다 섰거나 실패했는가 */
+export function bdspCloseSettled(): boolean {
+  return close.every((k) => status.has(k))
 }
 
 /** 이 열쇠의 씬이 서서 그려지고 있는가 (실패는 아니다) */
@@ -108,6 +136,8 @@ export function useBdspMark(key: string, attached: boolean, failed: boolean): vo
 /** 시험이 판을 비운다 */
 export function resetBdspReady(): void {
   status.clear()
+  attached.clear()
   wanted = []
+  close = []
   changed()
 }

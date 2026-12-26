@@ -553,7 +553,7 @@ async function settle() {
     // ⚠️ **붙기가 끝난 뒤에도 화면은 한참 안 돈다** (`LIVE_FRAMES` 머리말).
     // 붙는 것만 보고 넘어가면 그 다음에 하는 일이 전부 **멎은 화면 위에서**
     // 벌어진다 — 걷기가 거기서 떨어졌다
-    if (same >= 3 && tri > 0) {
+    if (same >= 3 && tri > 0 && await bdspStood()) {
       live = await frameLoopLive()
       if (live) return { tri, draws: p?.drawCalls ?? 0, backend: p?.backend ?? '?' }
       continue
@@ -565,6 +565,14 @@ async function settle() {
     tri: p?.triangles ?? 0, draws: p?.drawCalls ?? 0, backend: p?.backend ?? '?',
     slow: true, dead: !live,
   }
+}
+
+/**
+ * 둘레 지역이 **먼 것까지** 다 섰는가. 덮개는 가까운 지역만 기다리고(`BdspField`의 `CLOSE_REACH`) 먼 지역은 그 뒤에 받기 시작한다 —
+ * 그 사이 삼각형 수가 잠깐 멎은 것을 「다 붙었다」로 읽지 않게 한다
+ */
+async function bdspStood() {
+  return await page.evaluate(async () => (await import('/src/scene/bdspReady.ts')).bdspSettled())
 }
 
 /**

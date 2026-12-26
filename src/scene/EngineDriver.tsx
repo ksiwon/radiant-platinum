@@ -29,6 +29,7 @@ import { vsSeekerFrame } from './vsSeeker'
 import { fishingSystem } from './fishingSystem'
 import { berryWateringSystem } from './berryPatches'
 import { stepTram } from './safari'
+import { skipCoveredDraw } from './resumeCover'
 import { markBackend, markTile } from '../app/sceneMark'
 import { worldState } from '../state/worldState'
 import { useRendererStore } from '../state/rendererStore'
@@ -405,6 +406,7 @@ export function EngineDriver({ bloom: useBloom = true }: { bloom?: boolean }) {
     // 오류 경계가 못 잡는다** — `useFrame`은 렌더 단계가 아니라 R3F의 루프에서
     // 불리기 때문이다. 안 잡으면 루프째 서서 화면이 멎고 입력만 산다
     if (crashed.current) return
+    if (skipCoveredDraw(performance.now())) return
     try {
       if (postRef.current?.render() !== true) state.gl.render(state.scene, state.camera)
       // 메뉴 창 구멍 안의 3D 포켓몬 — 구멍이 없으면 바로 돌아온다. 터져도 이 안에서 삼킨다 (`monViewportPass`)

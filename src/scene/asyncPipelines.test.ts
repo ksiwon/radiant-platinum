@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WebGPURenderer } from 'three/webgpu'
 import { asyncPipelinesState, beginAsyncPipelines, installAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
+import { perfSnapshot } from './sceneRefs'
 
 /** three의 `Pipelines`가 받는 꼴만 흉내 낸다 — 배열을 받으면 비동기로 굽는다 */
 function fakeRenderer() {
@@ -63,6 +64,23 @@ describe('맵을 갈아 끼우는 동안만 파이프라인을 비동기로 굽�
     finish()
     await new Promise((r) => setTimeout(r, 20))
     expect(asyncPipelinesState()).toMatchObject({ on: false, pending: 0, inflight: 0 })
+  })
+
+  it('안 그린 프레임은 조용해도 안 센다 — 덮개 밑에서는 드문드문 그린다', async () => {
+    const { renderer } = fakeRenderer()
+    installAsyncPipelines(renderer)
+    const was = perfSnapshot.frames
+    perfSnapshot.frames = 5
+    let done = false
+    beginAsyncPipelines()
+    const wait = settleAsyncPipelines(() => true, 5_000).then(() => { done = true })
+    await new Promise((r) => setTimeout(r, 150))
+    perfSnapshot.frames = 6
+    await new Promise((r) => setTimeout(r, 80))
+    expect(done, '한 장으로는 모자란다').toBe(false)
+    perfSnapshot.frames = 7
+    await wait
+    perfSnapshot.frames = was
   })
 
   it('둘이 겹쳐 켜면 먼저 끝난 쪽이 끄지 않는다 — 덮개와 늦게 서는 지역', async () => {
