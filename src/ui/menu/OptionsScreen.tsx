@@ -31,12 +31,13 @@ import { verifyEverything } from '../../app/integrityWatch'
 import { groupLabel } from '../../import/install/groupLabels'
 import { KeyHints } from '../common/KeyHints'
 import { MessageDock } from '../common/MessageDock'
+import { ScrollKnob } from '../common/ScrollKnob'
 import { ValueStrip } from '../common/ValueStrip'
 import { YesNo } from '../common/YesNo'
 import { pointerMoved } from '../pointerMoved'
 import { OptionsPreview, type ChangeLine } from './OptionsPreview'
 import {
-  changedRows, groupTitle, isValueRow, pickLang, ROW_GROUPS, ROW_ORDER, snapshotOf, stepRow,
+  changedRows, groupTitle, isValueRow, pickLang, ROW_GROUPS, ROW_ORDER, scrollFor, snapshotOf, stepRow,
   type OptionKey, type RowKey,
 } from './optionsRows'
 import { menuIcon } from './menuIcon'
@@ -324,10 +325,32 @@ export function OptionsScreen() {
   // 금 띠 자리 — 줄 높이와 묶음 머리 높이를 믿지 않고 DOM에서 잰다
   const rowEls = useRef<(HTMLDivElement | null)[]>([])
   const [bandTop, setBandTop] = useState(0)
+  // 창이 낮으면 목록만 밀린다 — 고른 줄이 따라 보이고, 스크롤 표시가 읽을 위치를 안다
+  const listEl = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState({ top: 0, height: 0, total: 0 })
+  const syncView = (): void => {
+    const el = listEl.current
+    if (el === null) return
+    setView((v) => (v.top === el.scrollTop && v.height === el.clientHeight && v.total === el.scrollHeight
+      ? v : { top: el.scrollTop, height: el.clientHeight, total: el.scrollHeight }))
+  }
   useLayoutEffect(() => {
-    const el = rowEls.current[cursor]
-    if (el) setBandTop(el.offsetTop)
+    const seat = (): void => {
+      const el = rowEls.current[cursor], list = listEl.current
+      if (!el || !list) return
+      setBandTop(el.offsetTop)
+      // 묶음의 첫 줄이면 그 머리까지 보인다
+      const head = el.previousElementSibling instanceof HTMLElement && el.previousElementSibling.className === own.groupHead
+        ? el.previousElementSibling : el
+      list.scrollTop = scrollFor(list.scrollTop, list.clientHeight, head.offsetTop, el.offsetTop + el.offsetHeight, own.LIST_FADE)
+      syncView()
+    }
+    seat()
+    window.addEventListener('resize', seat)
+    return () => { window.removeEventListener('resize', seat) }
   }, [cursor, text, langs.length, confirming])
+
+  const cut = view.total > view.height + 1
 
   const changed = changedRows(opened.current, options)
 
@@ -461,12 +484,20 @@ export function OptionsScreen() {
       )}
     >
       <div className={own.body}>
-        <div className={own.list}>
-          {/* 금 띠 하나 — 줄이 아니라 줄 밖의 요소다. 고정 목록이라 미끄러진다 (SYSTEM §0 L5) */}
+        <div className={own.pane}>
+        <div
+          ref={listEl}
+          className={cut ? `${own.list} ${own.listCut}` : own.list}
+          onScroll={syncView}
+        >
+          {/*
+            금 띠 하나 — 줄이 아니라 줄 밖의 요소다. 고정 목록이라 미끄러진다 (SYSTEM §0 L5).
+            목록이 밀리는 창에서는 다른 스크롤 목록처럼 즉시 옮겨 간다 — 미는 것과 겹쳐 두 번 움직인다
+          */}
           <span
             className={own.band}
             aria-hidden
-            style={{ transform: `translateY(${String(bandTop)}px)` }}
+            style={{ transform: `translateY(${String(bandTop)}px)`, ...(cut ? { transition: 'none' } : {}) }}
           >
             <span className={own.bandCaret} />
           </span>
@@ -549,6 +580,10 @@ export function OptionsScreen() {
               })}
             </Fragment>
           ))}
+        </div>
+        <span className={own.knobSlot}>
+          {cut && <ScrollKnob at={view.top} visible={view.height} total={view.total} />}
+        </span>
         </div>
       </div>
       {asking && (

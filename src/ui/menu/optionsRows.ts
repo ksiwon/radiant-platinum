@@ -20,6 +20,16 @@ export const ROW_GROUPS: readonly { id: GroupId, keys: readonly RowKey[] }[] = [
 /** 위에서 아래로 늘어놓은 줄 차례 — 커서 번호가 이 차례다 */
 export const ROW_ORDER: readonly RowKey[] = ROW_GROUPS.flatMap((g) => g.keys)
 
+/**
+ * 고른 줄(`top`~`bottom`)이 보이는 스크롤 자리. 이미 보이면 그대로 두고, 아니면 모자란 만큼만 민다.
+ * `edge`는 목록 끝을 옅게 하는 폭 — 고른 줄이 그 안에 걸치지 않는다
+ */
+export function scrollFor(at: number, height: number, top: number, bottom: number, edge: number): number {
+  if (top - edge < at) return Math.max(0, top - edge)
+  if (bottom + edge > at + height) return bottom + edge - height
+  return at
+}
+
 /** 값이 있는 줄인가 (←→로 바꾼다). 행동 줄은 값 열이 비고 Z로 누른다 */
 export function isValueRow(key: RowKey): key is OptionKey {
   return key !== 'verify' && key !== 'reset' && key !== 'close'

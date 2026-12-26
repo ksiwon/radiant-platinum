@@ -221,3 +221,20 @@ describe('닫을 때 묻는다 (결정)', () => {
     expect(reset).toMatch(/initial=\{1\}/)
   })
 })
+
+// 낮은 창(1024×600)에서 줄과 아래 설명 글이 겹쳤다 — 목록이 줄지 않아 띠 위로 넘쳤다
+describe('다 안 들어가는 창에서 목록이 따라 밀린다', () => {
+  it('보이는 줄이면 그대로 두고, 밖이면 모자란 만큼만 민다', () => {
+    expect(rows.scrollFor(0, 280, 28, 60, 6)).toBe(0)
+    expect(rows.scrollFor(0, 280, 404, 436, 6)).toBe(162)
+    expect(rows.scrollFor(162, 280, 0, 60, 6), '끝에서 감겨 첫 줄로').toBe(0)
+    expect(rows.scrollFor(162, 280, 120, 152, 6)).toBe(114)
+  })
+  it('목록 칸은 줄어들고 넘치면 밀린다', () => {
+    const css = readFileSync(new URL('./optionsScreen.css.ts', import.meta.url), 'utf8')
+    const list = css.slice(css.indexOf('export const list = style('), css.indexOf('export const LIST_FADE'))
+    expect(list).toMatch(/minHeight: 0/)
+    expect(list).toMatch(/overflowY: 'auto'/)
+    expect(list).not.toMatch(/flex: '0 0/)
+  })
+})

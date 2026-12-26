@@ -30,17 +30,38 @@ export const body = style({
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  padding: `${GAP.small}px ${GAP.wide}px ${GAP.base}px`,
+  padding: `${GAP.small}px ${GAP.wide}px ${GAP.tight}px`,
 })
 
+/**
+ * 목록과 스크롤 표시를 담는 칸. 열한 줄과 묶음 머리 셋은 424px라 1024×600 창에는 다 안 들어간다 —
+ * 창이 낮으면 **목록만** 밀리고 아래 띠는 제자리에 선다
+ */
+export const pane = style({ position: 'relative', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' })
+
 /** 줄 목록 칸 — 띠가 이 안에서 미끄러진다. 줄 자리는 DOM에서 재서 준다(묶음 머리 높이를 믿지 않는다) */
-export const list = style({ position: 'relative', flex: '0 0 auto' })
+export const list = style({
+  position: 'relative',
+  flex: '0 1 auto',
+  minHeight: 0,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  scrollbarWidth: 'none',
+  selectors: { '&::-webkit-scrollbar': { display: 'none' } },
+})
+/** 다 안 들어갈 때만 위아래 끝을 옅게 한다 (`parts.scrollList`와 같은 6px) */
+export const LIST_FADE = 6
+export const listCut = style({
+  maskImage: `linear-gradient(transparent 0, black ${LIST_FADE}px, black calc(100% - ${LIST_FADE}px), transparent 100%)`,
+})
+/** 스크롤 표시 자리 — 띠와 안 겹치게 본문 오른쪽 여백에 선다 */
+export const knobSlot = style({ position: 'absolute', top: 0, bottom: 0, right: -(GAP.small + 4), width: 6 })
 
 export const band = pickBand.y
 export const bandCaret = caret
 
 /** 묶음 머리 — 글 + 남은 폭 실선 (`sectionHead`). 높이를 못 박는다 */
-export const groupHead = style([sectionHead, { margin: `${GAP.tight}px 0 0`, height: 24 }])
+export const groupHead = style([sectionHead, { margin: `${GAP.tight}px 0 0`, height: 20 }])
 
 export const row = style({
   position: 'relative',
