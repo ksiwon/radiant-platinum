@@ -532,11 +532,26 @@ async function warpTo(cp) {
   await page.waitForTimeout(150)
   await row.click()
   await page.waitForURL('**/play', { timeout: 60_000 })
-  await page.waitForFunction(async (want) => {
+  await waitAsync(async (want) => {
     const m = await import('/src/engine/map/world.ts')
     return m.world.mapId === want
-  }, cp.map, { timeout: 90_000 })
+  }, cp.map, 90_000)
   await page.waitForSelector('canvas', { timeout: 120_000 })
+}
+
+/**
+ * 비동기 판정식이 참이 될 때까지 기다린다.
+ *
+ * ⚠️ **`page.waitForFunction`은 비동기 판정식을 안 기다린다** — 약속 객체를 참으로 읽고 곧바로 통과한다(`stageProbe.mjs`의
+ * `waitTerrain`에 잰 값이 있다). 그래서 맵이 바뀌기도 전에 재기 시작했다. 201번도로 밤은 3D 지형이 붙기
+ * 전의 원작 지형을 재고 삼각형 0.6k로 통과했다(고친 뒤 1,440k · 2026-12-26)
+ */
+async function waitAsync(ask, arg, capMs) {
+  const till = Date.now() + capMs
+  while (!await page.evaluate(ask, arg)) {
+    if (Date.now() > till) throw new Error(`${String(capMs / 1000)}초 안에 안 왔다: ${String(ask).replace(/\s+/g, ' ').slice(0, 120)}`)
+    await page.waitForTimeout(100)
+  }
 }
 
 /**
@@ -972,18 +987,24 @@ if (ACTS.has('2')) {
         // 실측(`.audit/probe/battleStream.mjs`) — 뛰어들고 나서 `running`까지:
         //   `gym8` 7.9초 · `elite` 3.7초. 그 사이를 안 기다리고 잰 값이
         //   `gym8` 삼각형 0.6k · `elite` 0.6k였다
-        await page.waitForFunction(async () => {
-          const m = await import('/src/state/battleStore.ts')
-          const p = m.useBattleStore.getState().phase
-          return p === 'running' || p === 'over'
-        }, null, { timeout: 60_000 }).catch(() => { /* 안 열리면 아래에서 떨어진다 */ })
+        //
+        // ⚠️ **여는 동안의 프레임은 판정하지 않되 버리지 않는다.** 뛰어든 때부터 배틀이 돌고 붙기가 멎을 때까지의 제일 긴 프레임과
+        // 걸린 시간을 표에 적는다 — 배틀을 여는 것이 느려지면 여기서 보인다
+        const open = await frameWindow(page, 0, async () => {
+          await waitAsync(async () => {
+            const m = await import('/src/state/battleStore.ts')
+            const p = m.useBattleStore.getState().phase
+            return p === 'running' || p === 'over'
+          }, null, 60_000).catch(() => { /* 안 열리면 아래에서 떨어진다 */ })
+          extra.battleReady = await settle()
+        })
+        extra.battleOpen = { ms: Date.now() - t0 - arrived, worst: Math.max(load.worst ?? 0, open.worst ?? 0), window: open }
         // ⚠️ **돌기 시작해도 세계는 계속 붙는다.** `Stage`가 배틀 밑에
         // `WorldLoader`를 그대로 두므로(`scene/Stage.tsx`) 신오 청크·소품·사람이
         // 배틀 위에 겹쳐 계속 도착한다 — 같은 실측에서 `running` 뒤로도
         // `gym8`이 7.9→11.7초 동안 78.1k에서 90.4k로, `elite`가 3.7→4.4초 동안
         // 139.3k로 올랐다. **1.5초를 못 박지 않고** 다른 장면과 같은 잣대로
-        // 붙기가 멎은 것을 보고 넘어간다
-        extra.battleReady = await settle()
+        // 붙기가 멎은 것을 보고 넘어간다 (위 `settle`)
       }
 
       // 뛰어든 자리에서 곧바로 컷신이 도는 장면이 있다. 끝까지 밀어 준다 —
@@ -1253,6 +1274,7 @@ if (ACTS.has('2')) {
         + `${fps} · 색 ${pix.colors}`
         + (cp.battle !== null
           ? ` · 배틀 ${extra.battle?.ended ? '끝났다' : `${extra.battle?.taps ?? 0}번 눌렀다`}`
+            + ` · 여는 데 ${(extra.battleOpen.ms / 1000).toFixed(1)}초 그동안 제일 긴 프레임 ${String(Math.round(extra.battleOpen.worst))}ms`
           : ` · ${walk.why ?? (walk.encounter === true ? `걷다 야생을 만났다 (칸 ${walk.from})`
             : walk.moved ? `걷기 ${walk.from}→${walk.to}` : '못 걸었다')}`)
         + (onArrive.taps + afterWalk.taps > 0
