@@ -169,7 +169,7 @@ export async function scanBdsp(dir: DirSource): Promise<BdspScan> {
   if (empty.length > 0) {
     return {
       ok: false, reason: 'empty-groups', root, groups,
-      why: `색인은 있는데 번들이 없는 묶음이 있습니다 — ${empty.map((g) => g.name).join(' · ')}. `
+      why: `색인은 있는데 번들이 없는 묶음이 있습니다: ${empty.map((g) => g.name).join(', ')}. `
         + '추출이 중간에 끊겼을 수 있습니다.',
     }
   }

@@ -151,7 +151,7 @@ const CALLOUT_W = 470
 const NOTICE_MS = 6000
 
 /** 저장소가 약속을 거부했을 때의 알림 — 단추가 말없이 안 먹는 것으로 보이지 않게 (REPAIR §181) */
-const STORAGE_DEAD = '브라우저 저장소를 읽지 못했습니다 — 탭을 닫았다가 다시 열어 주세요'
+const STORAGE_DEAD = '브라우저 저장소를 읽지 못했습니다. 탭을 닫았다가 다시 열어 주세요'
 
 /**
  * 리포트보다 **더 최근인** 자동 저장의 사정 (`scene/autosave`).
@@ -205,14 +205,14 @@ export function newConfirmText(held: {
 }): string {
   const line = (g: HeldGame): string => `${g.name || '이름 없음'} · ${clock(g.playtimeMs)}`
   if (held.report !== null) {
-    return `하던 모험이 있습니다 — ${line(held.report)}\n`
+    return `하던 모험이 있습니다: ${line(held.report)}\n`
       + '처음부터 시작하면 지금 리포트가 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
       + (held.auto !== null
         ? `\n리포트보다 최근인 자동 저장(${clock(held.auto.playtimeMs)})도 같이 지워집니다.`
         : held.autoStuck ? '\n리포트보다 최근인 자동 저장도 같이 지워집니다.' : '')
   }
   if (held.auto !== null) {
-    return `하던 모험의 자동 저장이 있습니다 — ${line(held.auto)}\n`
+    return `하던 모험의 자동 저장이 있습니다: ${line(held.auto)}\n`
       + '처음부터 시작하면 그 자동 저장이 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
   }
   // 조사까지 같이 든다 — 「리포트」는 받침이 없다
@@ -431,7 +431,7 @@ function TitleMenu() {
     }
     void save.loadReport().then((ok) => {
       if (ok) { void navigate('/play'); return }
-      setNotice('리포트를 읽지 못했습니다 — 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오거나, '
+      setNotice('리포트를 읽지 못했습니다. 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오거나, '
         + '「백업에서 되찾기」가 보이면 그것을 써 주세요')
       setReread((n) => n + 1)
     }).catch(storageDead)
@@ -451,7 +451,7 @@ function TitleMenu() {
     void useSaveStore.getState().exportReport().then((got) => {
       if (got.kind === 'none') { setNotice('받을 리포트가 없습니다'); return }
       setNotice(got.outcome.started
-        ? `리포트를 파일로 받았습니다 — ${got.fileName}`
+        ? `리포트를 파일로 받았습니다: ${got.fileName}`
           + (got.raw ? '\n(이 버전이 못 읽는 리포트라 원본 그대로 담았습니다)' : '')
         : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
     }).catch(storageDead)
@@ -506,7 +506,7 @@ function TitleMenu() {
     const target = pending
     setPending(null)
     void useSaveStore.getState().commitImport(target).then((done) => {
-      if (!done.ok) { setNotice(`불러오지 못했습니다 — ${done.why}\n지금 리포트는 그대로입니다`); return }
+      if (!done.ok) { setNotice(`불러오지 못했습니다: ${done.why}\n지금 리포트는 그대로입니다`); return }
       // 덮기 전 리포트를 파일로 못 받았으면 바로 넘어가지 않고 알린다 — 백업에 같은 모험의 더 긴 판이 있으면
       // 그 리포트는 파일로만 나가므로, 막혔다는 것을 모르면 잃은 줄도 모른다 (REPAIR §199 ②)
       if (blockedBackup(done.backedUp)) {
@@ -529,7 +529,7 @@ function TitleMenu() {
     void useSaveStore.getState().exportBackup().then((got) => {
       if (got.kind === 'none') { setNotice('받을 백업이 없습니다'); return }
       setNotice(got.outcome.started
-        ? `백업을 파일로 받았습니다 — ${got.fileName}`
+        ? `백업을 파일로 받았습니다: ${got.fileName}`
           + (got.raw ? '\n(이 버전이 못 읽는 백업이라 원본 그대로 담았습니다)' : '')
         : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
     }).catch(storageDead)
@@ -548,7 +548,7 @@ function TitleMenu() {
     setConfirmRestore(false)
     void useSaveStore.getState().restoreBackup(target).then((done) => {
       if (!done.ok) {
-        setNotice(`되찾지 못했습니다 — ${done.why}\n지금 리포트와 백업 둘 다 그대로입니다`)
+        setNotice(`되찾지 못했습니다: ${done.why}\n지금 리포트와 백업 둘 다 그대로입니다`)
         return
       }
       // 되찾기는 백업 칸을 안 건드리므로, 파일로 못 받은 지금 리포트는 파일로도 백업 칸으로도 안 남는다 — 알리고 멈춘다
@@ -990,7 +990,7 @@ function TitleMenu() {
                 className={css.autoLink}
                 onClick={goAuto}
                 aria-label="자동 저장에서 이어하기"
-                title={`리포트보다 최근인 자동 저장이 있습니다 — ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}`}
+                title={`리포트보다 최근인 자동 저장이 있습니다: ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}`}
               >
                 <u>자동 저장에서 이어하기</u>{` ${clock(auto.trainer.playtimeMs)}`}
               </button>
@@ -1005,11 +1005,11 @@ function TitleMenu() {
             {showUnreadable && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {`저장된 리포트를 이 버전이 못 읽습니다 — ${unreadable}\n`}
+                  {`저장된 리포트를 이 버전이 못 읽습니다: ${unreadable}\n`}
                   {'「세이브 파일 내보내기」로 원본을 파일에 담아 두세요. 지우지 않습니다.'}
                   {/* 못 읽는 리포트를 가진 사람이 바로 그 한 벌을 찾는 사람이다 */}
                   {kept !== null && kept.kind !== 'none'
-                    ? '\n지우기 직전에 남겨 둔 백업이 있습니다 — 「백업에서 되찾기」로 열어 볼 수 있습니다.'
+                    ? '\n지우기 직전에 남겨 둔 백업이 있습니다. 「백업에서 되찾기」로 열 수 있습니다.'
                     : ''}
                 </p>
               </div>
@@ -1026,7 +1026,7 @@ function TitleMenu() {
                 {kept.kind === 'unreadable' ? (
                   <>
                     <p className={css.blockText}>
-                      {`남겨 둔 백업을 이 버전이 못 읽습니다 — ${kept.why}\n`}
+                      {`남겨 둔 백업을 이 버전이 못 읽습니다: ${kept.why}\n`}
                       {'지금 리포트에는 쓰지 않습니다. 원본을 파일로 받아 두세요.'}
                     </p>
                     <TitleConfirm
@@ -1043,7 +1043,7 @@ function TitleMenu() {
                 ) : (
                   <>
                     <p className={css.blockText}>
-                      {`되찾을 백업 — ${kept.save.trainer.name || '이름 없음'} · `}
+                      {`되찾을 백업: ${kept.save.trainer.name || '이름 없음'} · `}
                       {`${clock(kept.save.trainer.playtimeMs)} · `}
                       {`배지 ${countBadges(kept.save.badges)}개 · `}
                       {titleSeen(dexLists, kept.save) === null ? '\n' : `도감 ${String(titleSeen(dexLists, kept.save))}마리\n`}
@@ -1056,7 +1056,7 @@ function TitleMenu() {
                       {/* ⚠️ **이것을 「외부 백업」이라고 말하지 않는다.** 같은 브라우저 안의 한 벌이라 사이트 데이터를
                           지우면 같이 사라진다 (`state/report.ts`의 `backupReport`) */}
                       <span className={css.warn}>
-                        이 백업은 이 브라우저 안에 있습니다 — 사이트 데이터를 지우면 같이 사라집니다.
+                        이 백업은 이 브라우저 안에 있습니다. 사이트 데이터를 지우면 같이 사라집니다.
                       </span>
                     </p>
                     {/* ⚠️ **커서는 「그만두기」에서 시작한다.** 되찾기는 지금 리포트를 덮는다 — 창을 연 Enter를 길게 누르면
@@ -1089,7 +1089,7 @@ function TitleMenu() {
                   {pending.contract !== 'same' && (
                     <span className={css.warn}>
                       {pending.contract === 'other-locale'
-                        ? '다른 지역판 롬으로 설치한 곳에서 만든 리포트입니다 — 이름과 글은 이 설치본의 언어로 보입니다'
+                        ? '다른 지역판 롬으로 설치한 곳에서 만든 리포트입니다. 이름과 글은 이 설치본의 언어로 보입니다'
                         : '지금 설치된 것과 다른 버전의 게임 파일로 만든 리포트입니다'}
                     </span>
                   )}
@@ -1147,7 +1147,7 @@ function TitleMenu() {
               <div className={css.block}>
                 <p className={css.blockText}>
                   {auto !== null
-                    ? `리포트보다 최근인 자동 저장이 있습니다 — ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}\n`
+                    ? `리포트보다 최근인 자동 저장이 있습니다: ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}\n`
                     : '리포트보다 최근인 자동 저장이 있지만 이 버전이 못 읽습니다\n'}
                   {'리포트에서 이어하면 다음 자동 저장 때 그 자동 저장이 덮입니다.'}
                 </p>
@@ -1178,15 +1178,15 @@ function TitleMenu() {
             {showBroken && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {rechecking ? '설치본을 다시 확인하고 있습니다 — 다 온전하면 이 알림이 사라집니다' : (
+                  {rechecking ? '설치본을 다시 확인하고 있습니다. 문제가 없으면 이 알림이 사라집니다' : (
                     <>
                       <span className={css.warn}>
-                        {`설치본에서 파일 ${String(integrity.broken.length)}개가 어긋납니다`}
+                        {`설치본에서 파일 ${String(integrity.broken.length)}개가 맞지 않습니다`}
                       </span>
                       {integrity.groups.length > 0
-                        ? ` — ${groupLabels(integrity.groups, 'ko')}`
+                        ? `: ${groupLabels(integrity.groups, 'ko')}`
                         : ''}
-                      {'\n「어긋난 에셋 다시 만들기」로 그 부분만 다시 만듭니다 — 리포트는 그대로입니다'}
+                      {'\n「어긋난 에셋 다시 만들기」로 그 부분만 다시 만듭니다. 리포트는 그대로입니다'}
                     </>
                   )}
                 </p>

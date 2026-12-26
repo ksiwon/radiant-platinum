@@ -104,7 +104,7 @@ export function verifyNote(
   const our = <T,>(ko: T, en: T, ja: T): T => pickLang(language, ko, en, ja)
   if (got === 'failed') {
     return {
-      text: our('확인하지 못했습니다 — 다시 시도하세요', 'Could not check — please try again.', '確認できませんでした — もう一度お試しください'),
+      text: our('확인하지 못했습니다. 다시 시도하세요', 'Could not check. Please try again.', '確認できませんでした。もう一度お試しください'),
       warn: true,
     }
   }

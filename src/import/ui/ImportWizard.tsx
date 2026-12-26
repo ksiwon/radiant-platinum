@@ -174,7 +174,7 @@ function reasonText(reason: string): string {
   switch (reason) {
     case 'outdated':
       return '설치본은 그대로 있습니다. 바뀌거나 새로 생긴 것만 만들고 나머지는 건너뜁니다.'
-    case 'partial': return '지난 설치가 끝나지 않았습니다. 끝난 그룹은 그대로 두고 이어서 합니다.'
+    case 'partial': return '지난 설치가 끝나지 않았습니다. 끝난 것은 그대로 두고 이어서 합니다.'
     case 'invalid': return '설치 기록을 읽지 못했습니다. 다시 만듭니다.'
     case 'unsupported': return '이 브라우저에서는 설치본을 둘 곳이 없습니다.'
     default: return '아직 설치하지 않았습니다.'
@@ -367,12 +367,12 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     // ⚠️ `File`을 그대로 넘긴다. 바이트를 읽어 넘기면 여기서 128MB가 복사된다 —
     // `File`은 structured clone이 되고 Worker가 필요한 범위만 `slice`한다
     void worker.validate(file, (s) => {
-      say(`Platinum 확인 — ${(STEP_LABEL as Readonly<Record<string, string>>)[s] ?? s}`)
+      say(`Platinum 확인: ${(STEP_LABEL as Readonly<Record<string, string>>)[s] ?? s}`)
     })
       .then((got) => { setPlatinum(got) })
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
-        say(`Platinum 확인 실패 — ${got.text}`)
+        say(`Platinum 확인 실패: ${got.text}`)
         note(`Platinum 확인: ${got.raw}`)
       })
       .finally(() => { setChecking(false) })
@@ -389,7 +389,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .then((got) => { setBdsp(got) })
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
-        say(`폴더 확인 실패 — ${got.text}`)
+        say(`폴더 확인 실패: ${got.text}`)
         note(`폴더 확인: ${got.raw}`)
       })
       .finally(() => { setScanning(false) })
@@ -552,7 +552,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             return
           case 'groupFailed':
             say(`못 만든 것: ${groupLabel(e.name)} (건너뛰고 계속합니다)`)
-            note(`${e.name} 실패 — ${e.why}`)
+            note(`${e.name} 실패: ${e.why}`)
             return
           case 'done':
             setMissing(e.missing)
@@ -616,7 +616,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       })
       .catch((e: unknown) => {
         const got = explainInstallError(e)
-        say(`지우지 못했습니다 — ${got.text}`)
+        say(`지우지 못했습니다: ${got.text}`)
         note(`에셋 지우기: ${got.raw}`)
       })
   }
@@ -638,7 +638,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .then((got) => {
         if (got.kind === 'none') { say('받을 리포트가 없습니다'); return }
         say(got.outcome.started
-          ? `리포트를 파일로 받았습니다 — ${got.fileName}`
+          ? `리포트를 파일로 받았습니다: ${got.fileName}`
             + `${got.raw ? ' (이 버전이 못 읽는 리포트라 원본 그대로 담았습니다)' : ''}`
           : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
       })
@@ -1162,7 +1162,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     + (failed.length > FAILURES_SHOWN ? ` … 외 ${String(failed.length - FAILURES_SHOWN)}가지` : '')}
                   {failed.length > 0 && (
                     <Fold label="자세히">
-                      {failed.slice(0, FAILURES_SHOWN).map((f) => `${f.name} — ${f.why}`).join('\n')}
+                      {failed.slice(0, FAILURES_SHOWN).map((f) => `${f.name}: ${f.why}`).join('\n')}
                     </Fold>
                   )}
                 </div>
@@ -1184,7 +1184,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                   <span className={css.stepNote}>{`${String(blocked.length)}가지`}</span>
                 </div>
                 <ul className={css.list}>
-                  {blocked.map((g) => <li key={g.name}><b>{groupLabel(g.name)}</b> — {g.blockedBy}</li>)}
+                  {blocked.map((g) => <li key={g.name}><b>{groupLabel(g.name)}</b>: {g.blockedBy}</li>)}
                   {blocked.length === 0 && <li>{'없습니다.'}</li>}
                 </ul>
               </section>

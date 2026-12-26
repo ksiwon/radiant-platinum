@@ -86,7 +86,7 @@ describe('「에셋 확인」의 결과', () => {
   })
 
   it('실패하면 원문 대신 다시 해 보라고만 한다', () => {
-    expect(verifyNote('failed', 0).text).toBe('확인하지 못했습니다 — 다시 시도하세요')
+    expect(verifyNote('failed', 0).text).toBe('확인하지 못했습니다. 다시 시도하세요')
     expect(verifyNote('failed', 1).text).not.toMatch(/Error|undefined/)
   })
 

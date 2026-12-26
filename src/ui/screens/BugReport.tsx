@@ -190,7 +190,7 @@ export function BugReport({ onClose }: Props) {
                 대학원생이라 답이 조금 늦을 수 있습니다.
               </p>
               <p className={css.intro}>
-                같은 것이 또 보이면 한 번 더 적어 주세요 — 어디서 무엇을 하다가 났는지가
+                같은 것이 또 보이면 한 번 더 적어 주세요. 어디서 무엇을 하다가 났는지가
                 적혀 있으면 훨씬 빨리 찾습니다.
               </p>
             </div>
@@ -223,7 +223,7 @@ export function BugReport({ onClose }: Props) {
                     type="text"
                     value={title}
                     maxLength={MAX_TITLE}
-                    placeholder="한 줄로 — 「연고시티에서 못 나감」처럼"
+                    placeholder="한 줄로 적어 주세요. 예: 연고시티에서 못 나감"
                     onChange={(e) => { setTitle(e.target.value) }}
                   />
                 </label>
@@ -284,7 +284,7 @@ export function BugReport({ onClose }: Props) {
                 </dl>
                 <h3 className={css.promiseHead}>가지 않는 것</h3>
                 <p className={css.never}>
-                  롬에서 나온 것은 하나도 안 갑니다 — 설치본도, 리포트도, 파일 이름도입니다.
+                  롬에서 나온 것은 보내지 않습니다. 설치본과 리포트, 파일 이름도 마찬가지입니다.
                 </p>
               </div>
             </div>

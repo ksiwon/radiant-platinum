@@ -34,7 +34,7 @@ const SAID: Record<Fault, { title: string, maybe: readonly string[], next: reado
       '그래픽 드라이버가 오래됐습니다',
     ],
     next: [
-      '브라우저 설정의 「시스템」에서 그래픽 가속(하드웨어 가속)을 켜 주세요 — '
+      '브라우저 설정의 「시스템」에서 그래픽 가속(하드웨어 가속)을 켜 주세요. '
       + 'Chrome은 주소창에 chrome://settings/system, Edge는 edge://settings/system',
       '그래픽 드라이버를 최신으로 갱신해 주세요',
       '최신 Chrome이나 Edge로 열어 주세요',
@@ -66,7 +66,7 @@ const SAID: Record<Fault, { title: string, maybe: readonly string[], next: reado
     next: [
       '「마지막 리포트로 돌아가기」 뒤 타이틀에 「어긋난 에셋 다시 만들기」가 보이면, '
       + '그것으로 그 그룹을 다시 만들어 주세요',
-      '앱을 막 갱신했다면 창을 닫고 다시 열어 주세요 — 설치된 에셋과 판이 어긋났을 수 있습니다',
+      '앱을 막 갱신했다면 창을 닫고 다시 열어 주세요. 설치한 자료와 앱의 판이 다를 수 있습니다',
     ],
   },
   timeout: {

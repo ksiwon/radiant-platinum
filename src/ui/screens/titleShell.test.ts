@@ -327,12 +327,12 @@ describe('「시작」은 지워질 것이 하나라도 있으면 묻는다', ()
     const game = { name: '빛나', playtimeMs: 40 * 60_000 }
 
     const autoOnly = newConfirmText({ ...none, auto: game })
-    expect(autoOnly).toContain('하던 모험의 자동 저장이 있습니다 — 빛나 · 0:40')
+    expect(autoOnly).toContain('하던 모험의 자동 저장이 있습니다: 빛나 · 0:40')
     expect(autoOnly).toContain('그 자동 저장이 지워집니다')
     expect(autoOnly).not.toContain('리포트가 지워집니다')
 
     const both = newConfirmText({ ...none, report: { name: '빛나', playtimeMs: 10 * 60_000 }, auto: game })
-    expect(both).toContain('하던 모험이 있습니다 — 빛나 · 0:10')
+    expect(both).toContain('하던 모험이 있습니다: 빛나 · 0:10')
     expect(both).toContain('지금 리포트가 지워집니다')
     expect(both).toContain('리포트보다 최근인 자동 저장(0:40)도 같이 지워집니다')
 

@@ -48,7 +48,7 @@ export function explainInstallError(
         ? ` (${formatBytes(space.need - space.free)}가 더 필요합니다)`
         : ''
       return {
-        text: `저장 공간이 모자라 멈췄습니다${short}. 끝난 그룹은 남아 있습니다 — `
+        text: `저장 공간이 모자라 멈췄습니다${short}. 끝난 것은 남아 있습니다. `
           + '디스크를 비운 뒤 다시 누르면 이어서 합니다.',
         raw,
       }
@@ -67,14 +67,14 @@ export function explainInstallError(
     case 'Terminated':
       return {
         text: during === 'install'
-          ? '변환 작업이 멈췄습니다. 탭을 새로 고친 뒤 다시 누르면 끝난 그룹부터 이어서 합니다.'
+          ? '변환 작업이 멈췄습니다. 탭을 새로 고친 뒤 다시 누르면 끝난 데부터 이어서 합니다.'
           : '변환 작업이 멈췄습니다. 탭을 새로 고친 뒤 다시 골라 주세요.',
         raw,
       }
     default:
       return {
         text: during === 'install'
-          ? '알 수 없는 문제로 멈췄습니다. 다시 누르면 끝난 그룹은 건너뛰고 이어서 합니다.'
+          ? '알 수 없는 문제로 멈췄습니다. 다시 누르면 끝난 것은 건너뛰고 이어서 합니다.'
           : '파일을 읽다가 알 수 없는 문제로 멈췄습니다. 다시 골라 주세요.',
         raw,
       }
