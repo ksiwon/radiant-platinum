@@ -16,6 +16,10 @@
 //   카메라→주인공 선분이 뚜껑 높이를 지나는 자리가 뚜껑 삼각형 위면 흐린다. 뚜껑이 주인공보다 1.5칸 넘게 높을 때만이다(`CAP_CLEAR`).
 //   뚜껑은 `GHOST`를 남긴다 — 다 지우면 벽 속의 빈 검정이 드러난다
 //
+// · **관문**(`_BarrierGate` · 안쪽 벽 `_RoomInner_13`)은 상자가 아니라 **실제 면**으로 잰다 (`bodyLine`). 상자에 처마와 문 앞 디딤판까지 들어,
+//   옆문 앞에 서기만 해도 안 가리는 관문이 통째로 걷혔다(213번도로 · 장막시티). 면으로만 재면 뒷문에서는 창틈으로 새어 안 걷히므로,
+//   처마보다 높은 벽의 둘레(`bodyOf`)를 지나도 가린 것이다
+//
 // ⚠️ **땅 · 절벽인지는 재질 이름으로 가른다** (`isGround`). 크기 상한(예전 16칸)만으로 가르면 탄광 B1F의 석탄 더미
 // (`d01r0102` 노드 3 · 20.3 × 3.0 × 9.1칸)가 「땅」으로 빠져서 3인칭 카메라가 그 속에 들어가 주인공이 안 보였다. 이름이 땅이 아니면
 // 16칸보다 넓어도 흐린다 — 느슨한 상한(`LOOSE`)만 남긴다
@@ -36,6 +40,7 @@ import { markSeeThrough } from './fx/seeThrough'
 import { isDoorLeaf } from './DoorAnimations'
 import { ALWAYS_ASYNC } from './asyncPipelines'
 import { GATE_FLOOR } from './gateFloor'
+import { blockedLines, linesThrough, worldTriangles } from './bodyLine'
 
 /** 이보다 낮은 인스턴스(풀 · 꽃 · 낮은 돌)는 가릴 일이 없다 (타일) */
 const TALL = 1.2
@@ -85,6 +90,11 @@ export function isBuilding(materials: readonly Material[]): boolean {
 }
 const BUILDING =
   /_(House|LogHouse|Apart|Shop|FShop|Warehouse|Station|PokeCen|Gate|BarrierGate|Build|GingaBuild|HakutaiBuild|Container|Windmill|WindowOuter|Fence|Fountain|Statue|Ship|Pier|RailPillar|Roadpillar)/
+/** 관문의 바깥 · 관문의 안쪽 벽 — 실제 면으로 잰다 */
+const GATE = /_BarrierGate/
+const GATE_ROOM = /_RoomInner_13(?:_|$)/
+/** 몸으로 그은 아홉 선 중 이만큼(절반 넘게) 막히면 관문을 걷고, **하나도 안 막혀야** 되돌린다 — 문턱이 하나면 경계에서 깜빡인다 */
+const GATE_HIDE = 5
 /** 목표에 이만큼 다가가면 붙인다 — 끝없이 반의반으로 다가가며 매 프레임 행렬을 고쳐 쓰지 않게 */
 const SNAP = 0.002
 
@@ -149,6 +159,35 @@ interface Solid {
   shadowOff: boolean
   /** 바위 뚜껑이면 그 면 — 상자 대신 이것으로 잰다 */
   cap: Cap | null
+}
+
+/**
+ * 실제 면으로 재는 관문 한 채. 몸채와 처마가 다른 메시라 상자가 닿는 것끼리 묶는다 — 따로 재면 몸채만 걷혀 처마가 공중에 뜬다.
+ * 안쪽 벽은 묶지 않는다: 바깥이 걷혀도 주인공을 안 가리는 벽은 서 있는다
+ */
+interface Gate {
+  box: Box3
+  /** 처마와 디딤판을 뺀 몸채. 안쪽 벽이면 null */
+  body: Box3 | null
+  tris: Float32Array[]
+  hidden: boolean
+  solids: Solid[]
+  /** 사본으로 선 것 — [그 벌, 번호] */
+  copies: (readonly [BuildingInstances, number])[]
+}
+
+/** 처마(높이 2.7칸)보다 높은 벽만 모아 땅까지 내린 상자 — 그런 벽이 없으면 null */
+const EAVES = 2.8
+function bodyOf(box: Box3, tris: Float32Array): Box3 | null {
+  const b = new Box3()
+  const v = new Vector3()
+  for (let i = 0; i < tris.length; i += 9) {
+    if (Math.min(tris[i + 1]!, tris[i + 4]!, tris[i + 7]!) < box.min.y + EAVES) continue
+    for (let k = 0; k < 9; k += 3) b.expandByPoint(v.fromArray(tris, i + k))
+  }
+  if (b.isEmpty()) return null
+  b.min.y = box.min.y
+  return b
 }
 
 /** 평평한 뚜껑 한 벌 — 높이 하나에 삼각형들(월드 x · z) */
@@ -272,6 +311,10 @@ export function fieldFade(root: Object3D): FieldFade {
   const seams: Instances[] = []
   const solids: Solid[] = []
   const buildings: BuildingInstances[] = []
+  const gates: Gate[] = []
+  const rooms: Gate[] = []
+  /** 관문이 맡은 것 — 상자로 재는 쪽이 건너뛴다 */
+  const gated = new Set<Mesh>()
   const m = new Matrix4()
   const v = new Vector3()
   const s = new Vector3()
@@ -286,7 +329,8 @@ export function fieldFade(root: Object3D): FieldFade {
         const bg = o.geometry
         bg.computeBoundingBox()
         const bb = bg.boundingBox
-        if (!bb || bb.max.y - bb.min.y < TALL) return
+        // 관문의 처마는 얇아도 몸채와 같이 걷는다 — 두면 공중에 뜬다
+        if (!bb || (bb.max.y - bb.min.y < TALL && !own.some((x) => GATE.test(x.name)))) return
         const boxes: Box3[] = []
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, m)
@@ -294,7 +338,17 @@ export function fieldFade(root: Object3D): FieldFade {
           boxes.push(bb.clone().applyMatrix4(m))
         }
         if (boxes.some((b) => b.max.x - b.min.x > LOOSE || b.max.z - b.min.z > LOOSE)) return
-        buildings.push({ mesh: o, original: Float32Array.from(o.instanceMatrix.array), boxes, proxies: new Map() })
+        const bi: BuildingInstances = { mesh: o, original: Float32Array.from(o.instanceMatrix.array), boxes, proxies: new Map() }
+        buildings.push(bi)
+        if (own.some((x) => GATE.test(x.name))) {
+          gated.add(o)
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, m)
+            m.premultiply(o.matrixWorld)
+            const tris = worldTriangles(bg, m)
+            gates.push({ box: boxes[i]!.clone(), body: bodyOf(boxes[i]!, tris), tris: [tris], hidden: false, solids: [], copies: [[bi, i]] })
+          }
+        }
         return
       }
       const g = o.geometry
@@ -332,7 +386,7 @@ export function fieldFade(root: Object3D): FieldFade {
       const own = (Array.isArray(o.material) ? o.material : [o.material]) as Material[]
       const cap = o.userData.cap === true ? capOf(o) : null
       if (!cap) {
-        if (box.max.y - box.min.y < TALL) return
+        if (box.max.y - box.min.y < TALL && !own.some((x) => GATE.test(x.name))) return
         // 땅 · 절벽처럼 깔린 것은 늘 선분에 걸린다 — 흐리면 발밑이 사라진다. 이름으로 가른다 (`isGround`)
         if (isGround(own)) return
         if (box.max.x - box.min.x > LOOSE || box.max.z - box.min.z > LOOSE) return
@@ -348,9 +402,32 @@ export function fieldFade(root: Object3D): FieldFade {
         return c
       })
       o.material = Array.isArray(o.material) ? mats : mats[0]!
-      solids.push({ mesh: o, box, materials: mats, cur: 1, goal: 1, castShadow: o.castShadow, shadowOff: false, layers: null, cap })
+      const sol: Solid = { mesh: o, box, materials: mats, cur: 1, goal: 1, castShadow: o.castShadow, shadowOff: false, layers: null, cap }
+      solids.push(sol)
+      const room = own.some((x) => GATE_ROOM.test(x.name))
+      if (room || own.some((x) => GATE.test(x.name))) {
+        gated.add(o)
+        const tris = worldTriangles(o.geometry, o.matrixWorld)
+        const gate: Gate = {
+          box: box.clone(), body: room ? null : bodyOf(box, tris), tris: [tris], hidden: false, solids: [sol], copies: [],
+        }
+        ;(room ? rooms : gates).push(gate)
+      }
     }
   })
+  // 처마를 제 몸채에 묶는다
+  for (let i = gates.length - 1; i > 0; i--) {
+    const g = gates[i]!
+    const host = gates.slice(0, i).find((h) => h.box.intersectsBox(g.box))
+    if (host === undefined) continue
+    host.box.union(g.box)
+    host.body ??= g.body
+    host.tris.push(...g.tris)
+    host.solids.push(...g.solids)
+    host.copies.push(...g.copies)
+    gates.splice(i, 1)
+  }
+  gates.push(...rooms)
 
   // 눈 자국마다 제 나무를 찾는다. 자리값이 같은 것이 제 나무다
   const baseKey = (l: Instances, i: number): string => [0, 1, 2].map((k) => Math.round(l.bases[i * 3 + k]! * 10)).join()
@@ -405,6 +482,7 @@ export function fieldFade(root: Object3D): FieldFade {
       layers: null, cap: null,
     }
     solids.push(sol)
+    if (gated.has(bi.mesh)) gated.add(mesh)
     bi.proxies.set(i, sol)
   }
   /** 다 돌아온 한 채를 인스턴스로 돌려놓는다 */
@@ -413,6 +491,7 @@ export function fieldFade(root: Object3D): FieldFade {
     bi.mesh.instanceMatrix.needsUpdate = true
     bi.mesh.remove(sol.mesh)
     solids.splice(solids.indexOf(sol), 1)
+    gated.delete(sol.mesh)
     bi.proxies.delete(i)
     for (const mat of sol.materials) mat.dispose()
   }
@@ -420,6 +499,7 @@ export function fieldFade(root: Object3D): FieldFade {
   const scaled = new Matrix4()
   const shrink = new Matrix4()
   const ray = new Vector3()
+  const near = new Box3()
   return {
     warm() {
       if (warmGroup !== null) return
@@ -478,7 +558,22 @@ export function fieldFade(root: Object3D): FieldFade {
       ray.subVectors(target, camera)
       const far = ray.length()
       ray.normalize()
+      for (const g of gates) {
+        // 상자에 안 걸리면 면도 안 막는다. 상자는 몸 너비만큼 넓혀 잰다 — 겨눔점 하나로 거르면 몸 끝이 가린 것을 놓친다
+        near.copy(g.box).expandByScalar(1)
+        const close = third && (near.containsPoint(camera) || rayBox(camera, ray, near) !== null)
+        let blocked = close && g.body ? linesThrough(g.body, camera, target) : 0
+        if (close) for (const t of g.tris) blocked = Math.max(blocked, blockedLines(t, camera, target))
+        g.hidden = g.hidden ? blocked > 0 : blocked >= GATE_HIDE
+        for (const sol of g.solids) sol.goal = g.hidden ? 0 : 1
+        for (const [bi, i] of g.copies) {
+          const stood = bi.proxies.get(i)
+          if (stood) stood.goal = g.hidden ? 0 : 1
+          else if (g.hidden) spawn(bi, i)
+        }
+      }
       for (const sol of solids) {
+        if (gated.has(sol.mesh)) continue
         let fade = false
         if (third && sol.cap) fade = crossesCap(sol.cap, camera, target)
         else if (third) {
@@ -489,6 +584,7 @@ export function fieldFade(root: Object3D): FieldFade {
       }
       if (!third) return
       for (const bi of buildings) {
+        if (gated.has(bi.mesh)) continue
         for (let i = 0; i < bi.boxes.length; i++) {
           if (bi.proxies.has(i)) continue
           const box = bi.boxes[i]!

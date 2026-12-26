@@ -156,7 +156,7 @@ export function veilstoneProps(): FeatureProp[] {
       key: `샌드백${String(i)}`, model: VEILSTONE_MODEL.bag, from: 'fldeff',
       // 노드 이동(샌드백 y +4.475 · 타이어 y +0.5 z −0.375)은 굽는 쪽이 정점에 이미 곱해 두었다 — 여기서 더하면
       // 샌드백이 4.5칸 떠 있다 (REPAIR §12 · 구운 파일의 샌드백 y 0~4.16 · 타이어 −0.02~0.83)
-      x: fx + 0.5, y: 0, z: fz + 0.5,
+      x: fx + 0.5, y: 0, z: fz + 0.5, veils: true,
     })
   }
   for (const key of now.stacks) {

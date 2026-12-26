@@ -20,6 +20,7 @@ import {
   type ChunkMesh,
 } from './chunkMesh'
 import { featureTree, materialsFor } from './ChunkModels'
+import { BagFade } from './BagFade'
 import { featureProps } from './movingProps'
 import { Foliage, type FoliageGroup } from './Foliage'
 import { cellKey } from './plates'
@@ -135,7 +136,9 @@ export function FeatureProps() {
             position={[p.x, p.y, p.z]}
             rotation={[p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]}
           >
-            <mesh name={p.key} geometry={got.mesh.geometry} material={got.materials} castShadow receiveShadow />
+            {p.veils
+              ? <BagFade name={p.key} geometry={got.mesh.geometry} materials={got.materials} />
+              : <mesh name={p.key} geometry={got.mesh.geometry} material={got.materials} castShadow receiveShadow />}
             {got.tree !== null && <FeatureTree id={got.key} tree={got.tree} at={[p.x, p.y, p.z]} />}
           </group>
         )

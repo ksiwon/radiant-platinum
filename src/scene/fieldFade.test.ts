@@ -4,7 +4,7 @@
 // 그 유령 집이 짙은 그림자를 주인공 위에 드리웠으며, 나무는 0.05 단위 · 20Hz로 덜컥덜컥 작아졌다
 import { describe, expect, it } from 'vitest'
 import {
-  BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3,
 } from 'three'
 import { easeStep, fieldFade, GHOST, isBuilding, isGround } from './fieldFade'
 import { EASE } from './PropFade'
@@ -126,6 +126,83 @@ describe('BDSP 흐림 — 건물', () => {
     const two = 1 - (1 - easeStep(FRAME)) ** 2
     expect(easeStep(2 * FRAME)).toBeCloseTo(two, 9)
     expect(easeStep(FRAME)).toBeCloseTo(EASE, 9)
+  })
+})
+
+describe('BDSP 흐림 — 관문은 실제 면으로 잰다', () => {
+  /** 서쪽에 선 관문 몸채(x −6~−0.6)와 문 앞으로 나온 처마(높이 2.6 · x −0.6~1) */
+  function gate(): { root: Group, body: Mesh, awning: Mesh, fade: ReturnType<typeof fieldFade> } {
+    const root = new Group()
+    const mat = (): MeshStandardMaterial => new MeshStandardMaterial({ name: 'M_C_001_BarrierGate_01' })
+    const body = new Mesh(new BoxGeometry(5.4, 4, 7), mat())
+    body.position.set(-3.3, 2, 0)
+    // 디딤판 · 문틀까지 한 벌이라 상자가 문 앞을 덮는다
+    const step = new BoxGeometry(1.6, 0.1, 7)
+    step.translate(3.5, -1.95, 0)
+    const merged = new BoxGeometry(5.4, 4, 7)
+    const n = merged.getAttribute('position').count
+    const all = new Float32Array([...merged.getAttribute('position').array, ...step.getAttribute('position').array])
+    merged.setAttribute('position', new BufferAttribute(all, 3))
+    merged.deleteAttribute('normal'); merged.deleteAttribute('uv')
+    merged.setIndex([...merged.index!.array, ...[...step.index!.array].map((i) => i + n)])
+    body.geometry = merged
+    const awning = new Mesh(new BoxGeometry(1.6, 0.2, 2), mat())
+    awning.position.set(0.2, 2.6, 0)
+    awning.name = '처마'
+    root.add(body, awning)
+    return { root, body, awning, fade: fieldFade(root) }
+  }
+  const settle = (f: ReturnType<typeof fieldFade>, x: number, z = 0): void => {
+    for (let i = 0; i < 120; i++) { f.aim(new Vector3(x, 5.2, z + 8), new Vector3(x, 1.2, z), true); f.step(FRAME) }
+  }
+
+  it('옆문 앞 디딤판에 서면 안 걷힌다 — 상자에는 들지만 안 가린다 (213번도로 · 장막시티)', () => {
+    const { body, awning, fade } = gate()
+    settle(fade, 0)
+    expect(drawn(body)).toBe(true)
+    expect(drawn(awning)).toBe(true)
+  })
+
+  it('뒤로 지나가거나 안에 서면 처마까지 같이 걷히고, 나오면 돌아온다', () => {
+    const { body, awning, fade } = gate()
+    for (const [x, z] of [[-3, -5], [-3, 0]] as const) {
+      settle(fade, x, z)
+      expect(drawn(body)).toBe(false)
+      expect(drawn(awning), '처마만 공중에 남지 않는다').toBe(false)
+      settle(fade, 3)
+      expect(drawn(body)).toBe(true)
+      expect(drawn(awning)).toBe(true)
+    }
+  })
+
+  it('창으로 주인공이 비쳐도 몸채를 지나면 걷힌다 — 뒷문 (연고시티 · 파이트에리어)', () => {
+    // 높이 1.5~3.4칸이 뚫린 벽 두 장(앞 · 뒤)
+    const root = new Group()
+    const g = new BufferGeometry()
+    const at: number[] = []
+    for (const z of [0, -7]) for (const [lo, hi] of [[0, 1.2], [3.9, 4]] as const) at.push(-3, lo, z, 3, lo, z, 3, hi, z, -3, lo, z, 3, hi, z, -3, hi, z)
+    g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3))
+    const body = new Mesh(g, new MeshStandardMaterial({ name: 'M_C_001_BarrierGate_01' }))
+    root.add(body)
+    const f = fieldFade(root)
+    settle(f, 0, -8)
+    expect(drawn(body)).toBe(false)
+    settle(f, 0, 3)
+    expect(drawn(body)).toBe(true)
+  })
+
+  it('몇 선만 막히면 그대로다 — 서 있던 것은 서 있고 걷힌 것은 걷혀 있다', () => {
+    const { body, fade } = gate()
+    // 몸의 서쪽 끝(−0.3)만 벽에 걸리는 자리다
+    const edge = -0.5
+    settle(fade, edge, -5)
+    expect(drawn(body), '선 채로 다가오면 서 있다').toBe(true)
+    settle(fade, -3, -5)
+    expect(drawn(body)).toBe(false)
+    settle(fade, edge, -5)
+    expect(drawn(body), '걷힌 채로 다가오면 걷혀 있다').toBe(false)
+    settle(fade, 3)
+    expect(drawn(body)).toBe(true)
   })
 })
 

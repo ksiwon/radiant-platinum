@@ -22,8 +22,10 @@ describe('관문 바닥 떼기', () => {
     root.add(mesh)
     expect(liftGateFloors(root)).toBe(1)
     const floor = root.children.find((o) => o.userData[GATE_FLOOR] === true) as Mesh
+    const walls = root.children.filter((o) => o !== floor) as Mesh[]
     expect(floor.geometry.index?.count).toBe(6)
-    expect(mesh.geometry.index?.count).toBe(6)
+    expect(walls.map((w) => w.geometry.index?.count)).toEqual([6])
+    expect(walls[0]!.position).toEqual(mesh.position)
     expect(floor.position).toEqual(mesh.position)
   })
 
@@ -35,8 +37,32 @@ describe('관문 바닥 떼기', () => {
     const root = new Group()
     root.add(many)
     expect(liftGateFloors(root)).toBe(1)
-    const floor = root.children[1] as InstancedMesh
+    const floor = root.children.find((o) => o.userData[GATE_FLOOR] === true) as InstancedMesh
     expect([...floor.instanceMatrix.array]).toEqual([...many.instanceMatrix.array])
+    // 벽은 사본이 아니라 관문마다 따로 선다 — 사본이면 나무처럼 줄어든다
+    const walls = root.children.filter((o) => o !== floor) as Mesh[]
+    expect(walls.map((w) => w.position.x)).toEqual([10, 50])
+    expect(walls.some((w) => w instanceof InstancedMesh)).toBe(false)
+  })
+
+  it('놓인 방향과 상관없이 카메라 쪽(남쪽) 벽을 따로 세운다', () => {
+    // 바닥 + 남쪽 벽 + 북쪽 벽
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(
+      [0, 0, 0, 6, 0, 0, 6, 0, 6, 0, 0, 6, 0, 2, 6, 6, 2, 6, 0, 2, 0, 6, 2, 0], 3))
+    g.setIndex([0, 2, 1, 0, 3, 2, 3, 4, 5, 3, 5, 2, 0, 1, 7, 0, 7, 6])
+    for (const turn of [0, Math.PI]) {
+      const root = new Group()
+      const mesh = new Mesh(g, gate().material)
+      mesh.rotation.y = turn
+      root.add(mesh)
+      liftGateFloors(root)
+      root.updateMatrixWorld(true)
+      const walls = root.children.filter((o) => o.userData[GATE_FLOOR] !== true) as Mesh[]
+      const z = walls.map((w) => new Vector3().fromBufferAttribute(g.getAttribute('position'), w.geometry.index!.getX(0)).applyMatrix4(w.matrixWorld).z)
+      expect(walls).toHaveLength(2)
+      expect(z[0], '앞의 것이 카메라 쪽이다').toBeGreaterThan(z[1]!)
+    }
   })
 
   it('다른 안쪽 벽과 바닥뿐인 것은 그대로 둔다', () => {
@@ -51,11 +77,12 @@ describe('관문 바닥 떼기', () => {
     const mesh = gate()
     root.add(mesh)
     liftGateFloors(root)
-    const floor = root.children[1] as Mesh
+    const floor = root.children.find((o) => o.userData[GATE_FLOOR] === true) as Mesh
+    const wall = root.children.find((o) => o !== floor) as Mesh
     const f = fieldFade(root)
     f.aim(new Vector3(3, 3, 14), new Vector3(3, 1.2, 3), true)
     for (let i = 0; i < 200; i++) f.step(1 / 60)
-    expect(mesh.layers.mask).toBe(0)
+    expect(wall.layers.mask).toBe(0)
     expect(floor.layers.mask).toBe(1)
     expect((floor.material as MeshBasicMaterial).opacity).toBe(1)
   })

@@ -43,6 +43,7 @@ import { markTerrain, openTerrainRequest, traceTerrain } from './terrainMark'
 import { cameraSystem, roomPitchDeg, type RoomBox } from '../engine/actor/camera'
 import { applyLean, hasLean, leanAngle, leanRigOf } from './cardLean'
 import { PropFade } from './PropFade'
+import { RailVeil } from './gymRails'
 import { mergeByMaterial } from './mergeGroups'
 import { bestSet, lendersFor, lendKey, missingIn, pickSheet } from './chunkSheets'
 import { planChunk, planterGroupOf, quadStarts } from './visual/chunkPlan'
@@ -1784,6 +1785,9 @@ export function ChunkModels({ grid, revision = 0, chunkIndex, radius, texSet, ds
             ⚠️ 합치면 **메운 바닥도 그림자를 던진다.** 원래는 받기만 했다
           */}
           {!dsHidden && <TerrainMesh geometry={p.merged ?? p.geometry} materials={p.materials} />}
+          {!dsHidden && (
+            <RailVeil mapId={batch.mapId} x={p.x} z={p.z} geometry={p.merged ?? p.geometry} materials={p.materials} />
+          )}
           {dsBoxes !== null && landTouches(p.x, p.z, dsBoxes) && <KeptTerrain land={p} boxes={dsBoxes} />}
           {/*
             원작이 안 만든 실내 앞벽. 카메라가 도는 화면에서는 그 자리가
