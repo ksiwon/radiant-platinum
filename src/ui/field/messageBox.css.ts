@@ -97,6 +97,21 @@ export const altText = style({
   whiteSpace: 'pre-line',
 })
 
+/**
+ * 대사가 부르는 DS 버튼의 우리 키 (`engine/input/dsButtonHint`). 롬 글이 아니라 **우리 말**이라 화면 글꼴로 따로 선다 —
+ * 대사창과 한 몸으로 보이면 원작이 한 말로 읽힌다
+ */
+export const keyHint = style({
+  position: 'absolute',
+  right: 0,
+  bottom: `calc(100% + ${String(GAP.small)}px)`,
+  ...SKIN,
+  padding: `${String(GAP.tight)}px ${String(GAP.base)}px`,
+  fontFamily: vars.font.ui,
+  fontSize: TEXT.small,
+  whiteSpace: 'nowrap',
+})
+
 export const menuItem = style({
   paddingLeft: 22,
 })

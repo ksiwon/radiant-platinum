@@ -6,6 +6,9 @@
 // 실제로 바뀐 프레임에만** setState 한다 — 보통 속도면 초당 12번쯤이다.
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { markTalk } from '../../app/sceneMark'
+import { dsButtonHint } from '../../engine/input/dsButtonHint'
+import { keyLocale } from '../../engine/input/controlLegend'
+import { useGameLocale } from '../../state/optionsStore'
 import { fieldScripts } from '../../engine/script/field'
 import type { Line } from '../../engine/script/printer'
 import { LIST_MENU_MAX_DISPLAY, type MenuEntry } from '../../engine/script/world'
@@ -96,6 +99,7 @@ function snapshot(): View | null {
 
 export function MessageBox() {
   const [view, setView] = useState<View | null>(null)
+  const locale = useGameLocale()
 
   useEffect(() => {
     // 간판 그림은 판이 처음 뜰 때가 아니라 미리 받아 둔다 — 판이 뜨는 순간에
@@ -133,6 +137,10 @@ export function MessageBox() {
   const picture = board && atlas !== null
     ? signpostImage(atlas, view.signpost!.type, view.signpost!.picture)
     : null
+  // 대사가 DS 버튼을 부르는 쪽이면 우리 키를 창 위에 적는다 — 대사 자체는 롬 글 그대로다
+  const hint = view.text === null || view.menu !== null
+    ? null
+    : dsButtonHint(view.text.lines.map((l) => l.runs.map((r) => r.text).join('')).join('\n'), keyLocale(locale))
   const lines = view.text === null ? null : (
     <>
       {view.text.lines.map((line, i) => (
@@ -158,6 +166,7 @@ export function MessageBox() {
   )
   return (
     <div className={board ? css.signFrame : css.frame}>
+      {hint !== null && <div className={css.keyHint}>{hint}</div>}
       {lines !== null && (
         <div className={board ? css.signBox : css.box}>
           {picture !== null && <div className={css.signPicture} style={picture} aria-hidden />}
