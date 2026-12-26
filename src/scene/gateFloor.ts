@@ -3,7 +3,7 @@
 // 관문(`BarrierGate`) 밑에는 땅이 없고, 바닥은 안쪽 벽과 한 메시다(`RoomInner_13`). 카메라를 가리는 관문은 통째로 걷히므로(`fieldFade`)
 // 문 앞에 서면 그 자리가 하얀 구멍으로 보였다(213번도로). 벽까지 남기면 이번에는 안에 선 주인공을 가린다. 그래서 눕혀 놓은 면만 따로 세워
 // 그것은 안 걷는다
-import { BufferGeometry, InstancedMesh, Mesh, type Material, type Object3D } from 'three'
+import { BufferGeometry, InstancedMesh, Mesh, type InstancedBufferAttribute, type Material, type Object3D } from 'three'
 
 const INNER = /_RoomInner_13(?:_|$)/
 /** 바닥으로 볼 높이 — 가장 낮은 점에서 이만큼(칸) 안 */
@@ -47,7 +47,7 @@ export function liftGateFloors(root: Object3D): number {
     let floor: Mesh
     if (mesh instanceof InstancedMesh) {
       const many = new InstancedMesh(g, mesh.material as Material, mesh.count)
-      many.instanceMatrix = mesh.instanceMatrix.clone()
+      many.instanceMatrix = mesh.instanceMatrix.clone() as InstancedBufferAttribute
       floor = many
     } else floor = new Mesh(g, mesh.material as Material)
     floor.name = `${mesh.name} 바닥`
