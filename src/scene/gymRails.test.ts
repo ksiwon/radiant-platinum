@@ -1,7 +1,7 @@
 // 장막 체육관 천장 레일 (`gymRails` 머리말)
 import { describe, expect, it } from 'vitest'
 import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, Vector3 } from 'three'
-import { findRails, hideLanes, lanesInWay } from './gymRails'
+import { easeLane, findRails, hideLanes, lanesInWay, railPieces } from './gymRails'
 
 const named = (name: string): MeshBasicMaterial => { const m = new MeshBasicMaterial(); m.name = name; return m }
 const NONE = new Set<number>()
@@ -60,5 +60,30 @@ describe('장막 체육관 레일', () => {
     const fresh = lanesInWay(rails, ...at, NONE)
     const kept = lanesInWay(rails, ...at, new Set([0]))
     expect([fresh.size, kept.size]).toEqual([0, 1])
+  })
+})
+
+// 레일이 한 프레임에 사라졌다 나타났다 — 접은 자리에 반투명한 레일이 겹쳐 서서 옅어진다
+describe('레일이 서서히 걷힌다', () => {
+  it('겹쳐 그릴 조각이 레일 삼각형을 하나도 빠뜨리거나 겹치지 않는다', () => {
+    const { g, materials } = gym()
+    const rails = findRails(g, materials)!
+    const pieces = railPieces(g, rails)
+    expect(pieces.map((p) => p.lanes.length).sort(), '남북 줄 · 동서 줄 · 둘이 만나는 이음매').toEqual([1, 1, 2])
+    const corners = pieces.flatMap((p) => [...p.geometry.index!.array]).sort((a, b) => a - b)
+    const want = rails.tris.flatMap((t) => [0, 1, 2].map((k) => rails.index[t.at + k]!)).sort((a, b) => a - b)
+    expect(corners).toEqual(want)
+    for (const p of pieces) {
+      expect(p.geometry.getAttribute('position'), '정점은 땅의 것을 나눠 쓴다').toBe(g.getAttribute('position'))
+      expect(p.geometry.groups.reduce((n, q) => n + q.count, 0)).toBe(p.geometry.index!.count)
+    }
+  })
+  it('1에서 0까지 여러 프레임에 걸쳐 가고 끝에 닿는다', () => {
+    const steps: number[] = []
+    for (let at = 1; at > 0 && steps.length < 200;) steps.push(at = easeLane(at, 0, 1 / 60))
+    expect(steps.length).toBeGreaterThan(20)
+    expect(Math.max(...steps.map((v, i) => (steps[i - 1] ?? 1) - v)), '한 프레임에 가장 크게 변한 몫').toBeLessThan(0.15)
+    expect(steps.at(-1)).toBe(0)
+    expect(easeLane(0.998, 1, 1 / 60)).toBe(1)
   })
 })
