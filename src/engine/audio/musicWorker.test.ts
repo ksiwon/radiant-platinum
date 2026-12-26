@@ -259,3 +259,47 @@ describe('렌더 요청', () => {
     expect(assets.reads.get(`data/sound/seq/${String(SONG)}.bin`)).toBe(1)
   })
 })
+
+describe('날씨 소리 (`setAmbience`)', () => {
+  const RAIN = { key: 'rain', gain: 1, song: SONG }
+  const SNOW = { key: 'blizzard', gain: 1, wind: 'blizzard' as const }
+
+  it('비가 내리는 동안 같은 효과음을 또 부르면 겹쳐 틀지 않는다', async () => {
+    const m = awake()
+    const on = m.setAmbience(RAIN)
+    ;(await untilPosted(() => workers[0])).answer()
+    await on
+    expect(m.ambience).toBe('rain')
+    await m.playEffect(SONG)
+    expect(m.isEffectPlaying(SONG)).toBe(false)
+  })
+
+  it('펴는 사이 그치면 늦게 온 비는 버린다', async () => {
+    const m = awake()
+    const on = m.setAmbience(RAIN)
+    const w = await untilPosted(() => workers[0])
+    const off = m.setAmbience(null)
+    w.answer()
+    await Promise.all([on, off])
+    expect(m.ambience).toBeNull()
+  })
+
+  it('만든 바람은 워커 없이 돈다. 바뀌면 갈아타고 그치면 꺼진다', async () => {
+    const m = awake()
+    await m.setAmbience(SNOW)
+    expect(m.ambience).toBe('blizzard')
+    expect(workers).toHaveLength(0)
+    await m.setAmbience({ key: 'sand', gain: 1, wind: 'sand' })
+    expect(m.ambience).toBe('sand')
+    await m.setAmbience(null)
+    expect(m.ambience).toBeNull()
+  })
+
+  it('깨기 전에 건 날씨는 깰 때 튼다', async () => {
+    const m = new Music()
+    await m.setAmbience(SNOW)
+    expect(m.ambience).toBeNull()
+    m.wake()
+    await vi.waitFor(() => { expect(m.ambience).toBe('blizzard') })
+  })
+})

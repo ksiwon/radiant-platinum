@@ -1541,7 +1541,7 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
         BDSP가 그리는 맵에서는 BDSP가 그 자리에 구운 것만 거른다 — 간판은 자리마다, 책 · 사천왕 방문은 종류째 (`propShown`)
       */}
       <ObjectProps grid={grid} layer={layer} mapId={mapId} bdsp={bdspDraws} />
-      <FieldWeather kind={weather} />
+      <FieldWeather kind={weather} code={weatherCode} />
 
       {/*
         NPC는 세 층이다. 짝이 확인된 사람은 BDSP 등신 모델(`NpcModels`), 오버월드

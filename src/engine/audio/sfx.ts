@@ -280,6 +280,14 @@ export const SFX = {
    * (`public/data/sound/index.json`의 1592째 · `generated/sdat.txt`에서 `REGI`보다 12줄 앞)
    */
   BAG_COUNT: 1592,
+  /**
+   * 날씨가 계속 내는 소리와 천둥 (`overlay005/ov5_021D5EB8.c`). 이름은 `SEQ_SE_DP_T_AME`(비) · `T_OOAME`(장대비 · 뇌우) ·
+   * `T_KAMI`(가까운 천둥) · `T_KAMI2`(먼 천둥)다. 어느 날씨가 무엇을 트는지는 `audio/weatherSound`와 `world/thunder`
+   */
+  WEATHER_RAIN: 1593,
+  WEATHER_HEAVY_RAIN: 1595,
+  THUNDER_NEAR: 1596,
+  THUNDER_FAR: 1597,
 } as const
 
 export type SfxName = keyof typeof SFX

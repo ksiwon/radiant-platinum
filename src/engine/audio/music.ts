@@ -9,6 +9,7 @@
 import { getAudioContext, onAudioUnlock } from './unlock'
 import { onMasterVolume } from './lazy'
 import { RingCounter, type Ring } from './ringing'
+import { renderWind, WIND_SECONDS, type Ambience } from './weatherSound'
 import { assets, readJson } from '../../data/providers/assetProvider'
 import type { RenderReply, RenderRequest } from './renderWorker'
 import {
@@ -17,6 +18,8 @@ import {
 
 /** 곡 하나를 얼마나 길게 펴 볼 것인가 (초). 도돌이표를 만나면 거기서 멈춘다 */
 const MAX_SECONDS = 240
+/** 만들어 내는 바람 소리의 표본 빠르기 */
+const WIND_RATE = 22_050
 /** 효과음·울음소리는 짧다. 도돌이표가 없으니 표본이 떨어지면 거기서 끝난다 */
 const SHORT_SECONDS = 8
 
@@ -72,6 +75,8 @@ export interface CryVoice {
 }
 /** 곡을 바꿀 때 겹치는 시간 (초) */
 const FADE = 0.6
+/** 날씨 소리가 들고 나는 시간 (초). 원작은 끊지만(`Sound_StopEffect(…, 0)`) 이어진 잡음을 뚝 자르면 딸깍거린다 */
+const WEATHER_FADE = 0.8
 /**
  * 소리 하나를 "아직 울리는 중"으로 셀 수 있는 최대 시간 (ms).
  *
@@ -150,6 +155,9 @@ export class Music {
    * `MusicDirector`가 세이브에서 넣어 준다
    */
   private chatot: Uint8Array | null = null
+  /** 지금 이어서 도는 날씨 소리와, 마지막으로 바란 것 (`setAmbience`) */
+  private weather: { key: string, song: number | null, source: AudioBufferSourceNode, gain: GainNode } | null = null
+  private weatherWant: Ambience | null = null
 
   /**
    * 소리를 낼 수 있게 만든다.
@@ -172,6 +180,69 @@ export class Music {
       void this.prewarm(queued)
     }
     if (this.want !== null) void this.play(this.want)
+    if (this.weatherWant !== null) void this.setAmbience(this.weatherWant)
+  }
+
+  /**
+   * 날씨 소리를 건다. `null`이면 그친다. 같은 이름이면 아무것도 안 한다 — 비 오는 맵끼리는 이어진다.
+   *
+   * 곡과 따로 돈다. 아직 안 깨어났으면 적어 두었다가 깰 때 튼다
+   */
+  async setAmbience(want: Ambience | null): Promise<void> {
+    this.weatherWant = want
+    const ctx = this.ctx, bus = this.bus
+    if (!ctx || !bus) return
+    if ((want?.key ?? null) === (this.weather?.key ?? null)) return
+    const buf = want === null ? null : await this.weatherBuffer(want, ctx)
+    // 펴는 사이 날씨가 또 바뀌었으면 버린다
+    if (this.weatherWant?.key !== want?.key || (want !== null && this.weather?.key === want.key)) return
+    const old = this.weather
+    this.weather = null
+    if (old !== null) {
+      old.gain.gain.setTargetAtTime(0, ctx.currentTime, WEATHER_FADE / 3)
+      old.source.stop(ctx.currentTime + WEATHER_FADE)
+      old.source.onended = () => { old.gain.disconnect() }
+    }
+    if (want === null || buf === null) return
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    gain.connect(bus)
+    const source = ctx.createBufferSource()
+    source.buffer = buf
+    source.loop = true
+    if (buf.loop) { source.loopStart = buf.loop[0]; source.loopEnd = buf.loop[1] }
+    source.connect(gain)
+    source.start()
+    gain.gain.setTargetAtTime(want.gain, ctx.currentTime, WEATHER_FADE / 3)
+    this.weather = { key: want.key, song: want.song ?? null, source, gain }
+  }
+
+  /** 날씨 소리 한 바퀴 — 롬의 것은 악보를 펴고, 없는 것은 만든다 (`audio/weatherSound`) */
+  private async weatherBuffer(
+    want: Ambience, ctx: AudioContext,
+  ): Promise<(AudioBuffer & { loop?: [number, number] }) | null> {
+    if (want.song !== undefined) {
+      try {
+        return await this.render(`se:${String(want.song)}`, want.song, { maxSeconds: SHORT_SECONDS })
+      } catch { return null /* 소리는 필수가 아니다 */ }
+    }
+    if (want.wind === undefined) return null
+    const key = `wind:${want.wind}`
+    const cached = this.buffers.get(key)
+    if (cached) return cached
+    // 바람에는 높은 소리가 없어 빠르기를 낮춰 만든다 — 웹오디오가 문맥의 빠르기로 옮겨 준다
+    const { left, right } = renderWind(want.wind, WIND_RATE)
+    const buf: AudioBuffer & { loop?: [number, number] } = ctx.createBuffer(2, left.length, WIND_RATE)
+    buf.copyToChannel(left as Float32Array<ArrayBuffer>, 0)
+    buf.copyToChannel(right as Float32Array<ArrayBuffer>, 1)
+    buf.loop = [0, WIND_SECONDS]
+    this.buffers.set(key, buf)
+    return buf
+  }
+
+  /** 지금 도는 날씨 소리의 이름. 없으면 null */
+  get ambience(): string | null {
+    return this.weather?.key ?? null
   }
 
   /**
@@ -522,6 +593,8 @@ export class Music {
    */
   async playEffect(song: number, gain = 1, opts?: { pan?: number, pitch?: number }): Promise<void> {
     if (!this.ctx) return
+    // 비가 이미 내리고 있으면 겹쳐 틀지 않는다 — 213번도로의 핸섬 스크립트가 곡을 되돌리며 비 소리를 다시 부른다. 원작은 한 채널을 나눠 써서 안 겹친다
+    if (this.weather?.song === song) return
     const done = this.ringing.start(song)
     const pitch = opts?.pitch ?? 0
     // ⚠️ **터져도 놓아 준다.** 여기서 던지면 `void`로 부른 쪽은 아무것도 못

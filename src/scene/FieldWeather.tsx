@@ -4,6 +4,11 @@ import {
   type BufferAttribute, DataTexture, Group, InstancedMesh, LinearFilter, Object3D, PointLight, RGBAFormat,
 } from 'three'
 import { flashScale } from '../state/optionsStore'
+import { useBattleStore } from '../state/battleStore'
+import { music } from '../engine/audio/music'
+import { SFX } from '../engine/audio/sfx'
+import { weatherAmbience } from '../engine/audio/weatherSound'
+import { newThunder, THUNDER_PEAK, THUNDER_TICK, tickThunder } from '../engine/world/thunder'
 import { worldState } from '../state/worldState'
 import { lookForward } from '../engine/input/mouse'
 import { world } from '../engine/map/world'
@@ -221,7 +226,7 @@ function flakeTexture(): DataTexture {
  *
  * 지붕 밑(`underRoof`)에 든 입자는 안 그린다 — 남은 것만 앞에서부터 채운다
  */
-export function FieldWeather({ kind }: { kind: FieldWeatherKind }) {
+export function FieldWeather({ kind, code }: { kind: FieldWeatherKind, code: number }) {
   const profile = weatherProfile(kind)
   const root = useRef<Group>(null)
   const mesh = useRef<InstancedMesh>(null)
@@ -239,7 +244,18 @@ export function FieldWeather({ kind }: { kind: FieldWeatherKind }) {
   const roofs = useRef<ReadonlyMap<number, number>>(new Map())
   const roofAsked = useRef('')
 
-  useFrame(({ clock, camera }) => {
+  /** 뇌우의 박자 (`world/thunder`) — 프레임이 아니라 원작 틱으로 센다 */
+  const storm = useRef({ state: newThunder(), owed: 0 })
+  // 날씨 소리. 배틀 동안은 그친다 — 원작도 필드가 내려가면서 끊긴다 (`ov5_021DB4E4`)
+  const battling = useBattleStore((s) => s.phase !== 'off')
+  useEffect(() => { void music.setAmbience(battling ? null : weatherAmbience(code)) }, [battling, code])
+  useEffect(() => () => { void music.setAmbience(null) }, [])
+  useEffect(() => {
+    if (kind === 'storm') void music.prewarm([SFX.THUNDER_NEAR, SFX.THUNDER_FAR])
+    else storm.current = { state: newThunder(), owed: 0 }
+  }, [kind])
+
+  useFrame(({ clock, camera }, delta) => {
     const view = worldState.camera.mode
     const { range, height, ahead, dropWidth, dropLength } = weatherLayout(view)
     const player = worldState.player.position
@@ -307,10 +323,17 @@ export function FieldWeather({ kind }: { kind: FieldWeatherKind }) {
       instanced.instanceMatrix.needsUpdate = true
     }
 
+    // 번개와 천둥. 배틀이 필드를 덮고 있으면 쉰다
+    if (kind === 'storm' && !battling) {
+      const t = storm.current
+      for (t.owed = Math.min(t.owed + delta, 0.25); t.owed >= THUNDER_TICK; t.owed -= THUNDER_TICK) {
+        const boom = tickThunder(t.state, (n) => Math.floor(Math.random() * n))
+        if (boom !== null) void music.playEffect(boom === 'near' ? SFX.THUNDER_NEAR : SFX.THUNDER_FAR)
+      }
+    }
     const light = flash.current
     if (light) {
-      const pulse = Math.sin(clock.elapsedTime * 0.73) * Math.sin(clock.elapsedTime * 2.31)
-      light.intensity = kind === 'storm' && pulse > 0.985 ? 18 * flashScale() : 0
+      light.intensity = kind === 'storm' ? 18 * (storm.current.state.level / THUNDER_PEAK) * flashScale() : 0
       light.position.set(0, 12, 0)
     }
   })
