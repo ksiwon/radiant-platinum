@@ -384,6 +384,14 @@ async function openTitle() {
   }
 }
 
+/**
+ * 앞 장면의 저장을 지운다 — 장면마다 다른 모험이다. 사람은 「시작」을 눌러 지우고 새로 열지만(`resetSave`) 확인 지점은 그 걸음을 건너뛴다.
+ * 남겨 두면 게임이 「지우지 않은 다른 모험의 저장이 칸에 남아 있다」며 자동 저장을 막고, 그 경고가 장면마다 실패로 적힌다
+ */
+async function forgetSaves() {
+  await page.evaluate(async () => (await import('/src/state/saveStore.ts')).useSaveStore.getState().resetSave({ backup: false }))
+}
+
 await openTitle()
 const gpu = await probeGpu(page)
 if (gpu.software) {
@@ -928,7 +936,7 @@ if (ACTS.has('2')) {
     let detail = ''
     let extra = {}
     try {
-      if (FRESH || n === 0) await openTitle()
+      if (FRESH || n === 0) { await openTitle(); await forgetSaves() }
       // ⚠️ **뛰어들기 전에 건다.** 뛰어든 자리에서 곧바로 도는 컷신이 있어서,
       // 뒤에 걸면 첫 창들을 놓친다. 세계가 서는 순간 스스로 붙는다
       await installSceneWatch(page)
