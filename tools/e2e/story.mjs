@@ -46,6 +46,8 @@ import {
 } from '../distribution/evidence.mjs'
 import { missingData } from './route.mjs'
 import { makeStall } from './budget.mjs'
+import { heroSeen, SEEN_LEAST } from './heroSeen.mjs'
+import { trisFloor } from './sceneTris.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const OUT = resolve(ROOT, 'shots/story')
@@ -1120,6 +1122,18 @@ if (ACTS.has('2')) {
         trouble.push(`도착 컷이 거의 한 색이다 (색 ${String(beforePix.colors)}`
           + ` · 흩어짐 ${beforePix.stdev.toFixed(1)} · 덮개 ${JSON.stringify(beforeCover.fade)})`)
       }
+      // ⚠️ **그려진 화면으로 본다** — 관문과 레일이 주인공을 덮은 두 장면이 자리 · 맵 · 걷기를 다 지나갔다 (`heroSeen`)
+      if (cp.battle === null) {
+        extra.hero = await heroSeen(page)
+        // 가리는 것이 걷히는 중에 쟀을 수 있다. 진짜로 덮였으면 두 번 다 덮여 있다
+        if (extra.hero.share !== null && extra.hero.share < SEEN_LEAST) {
+          await page.waitForTimeout(1500)
+          extra.hero = { ...await heroSeen(page), first: extra.hero.share }
+        }
+        if (extra.hero.share !== null && extra.hero.share < SEEN_LEAST) {
+          trouble.push(`주인공이 안 보인다 (몸 자리의 ${(extra.hero.share * 100).toFixed(1)}%만 달라졌다 · 네모 ${extra.hero.box.join(',')})`)
+        }
+      }
       let walk = { moved: null }
       let steady = await frameWindow(page, FRAME_WINDOW_MS, async () => {
         if (cp.battle === null) walk = await canWalk()
@@ -1211,7 +1225,10 @@ if (ACTS.has('2')) {
       const warped = at.map !== stood.map
       if (warped) extra.warpedTo = at.map
       else if (at.map !== cp.map) trouble.push(`맵이 ${at.map}다 (${cp.map}을 노렸다)`)
-      if (shape.tri === 0) trouble.push('삼각형 0 — 아무것도 안 올라갔다')
+      // 붙는 중에 쟀을 수 있어 찍을 때의 값과 큰 쪽을 본다. 맵을 나갔으면 그 값은 다른 맵 것이다
+      const tris = Math.max(shape.tri, warped ? 0 : (await perf(page))?.triangles ?? 0)
+      const floor = trisFloor(cp.id)
+      if (tris < floor) trouble.push(`삼각형 ${(tris / 1000).toFixed(1)}k — 이 장면은 ${(floor / 1000).toFixed(1)}k는 그려야 한다`)
       if (looksFlat(pix)) {
         trouble.push(`거의 한 색이다 (색 ${pix.colors} · 흩어짐 ${pix.stdev.toFixed(1)}`
           + ` · 덮개 ${JSON.stringify(covered.fade)}`
@@ -1279,6 +1296,7 @@ if (ACTS.has('2')) {
             : walk.moved ? `걷기 ${walk.from}→${walk.to}` : '못 걸었다')}`)
         + (onArrive.taps + afterWalk.taps > 0
           ? ` · 컷신 ${String(onArrive.taps + afterWalk.taps)}번 눌러 끝냈다` : '')
+        + (typeof extra.hero?.share === 'number' ? ` · 주인공 ${(extra.hero.share * 100).toFixed(0)}%` : '')
         + (watched.say === null ? '' : ` · ${watched.say}`)
         + ((afterWalk.fought ?? onArrive.fought)
           ? ` · 컷신이 연 배틀 ${(afterWalk.fought ?? onArrive.fought).ended ? '끝냈다' : '안 끝났다'}` : '')
