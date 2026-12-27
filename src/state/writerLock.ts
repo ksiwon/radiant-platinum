@@ -141,7 +141,7 @@ export function subscribeWriter(fn: () => void): () => void {
 
 /**
  * 방금 닫은 탭이 락을 놓기를 기다리는 시간. 창을 닫자마자 새로 연 탭은 앞 문서가 사라지기 전에 뜰 수 있다 —
- * 여덟 번 가운데 세 번이 그랬고, 락은 늦어도 1초 안에 넘어왔다
+ * 그런 때를 세 번 쟀고, 락은 0.4초 안에 넘어왔다
  */
 export const WRITER_SETTLE_MS = 2000
 

@@ -12,6 +12,11 @@ describe('장면별 삼각형 하한', () => {
     expect(1_428_100).toBeGreaterThan(trisFloor('grass-night'))
   })
 
+  it('운하 체육관은 빈 무대(53.7k)면 떨어지고, 상대만 나와도(59.5k) 지나간다', () => {
+    expect(53_700).toBeLessThan(trisFloor('gym6'))
+    expect(59_500).toBeGreaterThan(trisFloor('gym6'))
+  })
+
   it('표에 없는 장면은 하나라도 그려졌는지만 본다', () => {
     expect(trisFloor('없는-장면')).toBe(1)
   })
