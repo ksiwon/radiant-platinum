@@ -170,7 +170,7 @@ describe('협조하지 않는 스레드', () => {
     const running = client.convert('moves')
     client.cancel({ hardAfterMs: 10 })
     await expect(running).rejects.toBeInstanceOf(WorkerCancelled)
-    await expect(client.validate(new Blob([new Uint8Array(4)]))).rejects.toThrow(/다시 골라/)
+    await expect(client.validate(new Blob([new Uint8Array(4)]))).rejects.toMatchObject({ name: 'Terminated' })
   })
 })
 
@@ -190,7 +190,7 @@ describe('저 혼자 죽는 스레드', () => {
     crash('out of memory')
     await expect(running).rejects.toMatchObject({ name: 'Terminated', message: expect.stringContaining('out of memory') as unknown })
     expect(client.dead).toBe(true)
-    await expect(client.validate(new Blob([new Uint8Array(4)]))).rejects.toThrow(/다시 골라/)
+    await expect(client.validate(new Blob([new Uint8Array(4)]))).rejects.toMatchObject({ name: 'Terminated' })
     client.close()
   })
 })

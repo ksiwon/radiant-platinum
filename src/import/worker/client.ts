@@ -151,7 +151,7 @@ export function attachImportClient(
     if (waiting) {
       waiting.settle({
         // 사람이 읽는 글은 끊긴 스레드와 같다 (`ui/installErrors`의 `Terminated` — 새로 고치면 끝난 그룹부터 잇는다)
-        kind: 'failed', job: waiting.job, name: 'Terminated', message: `변환 스레드가 저 혼자 멈췄다 (${detail})`,
+        kind: 'failed', job: waiting.job, name: 'Terminated', message: `worker stopped (${detail})`,
       })
     }
   })
@@ -161,7 +161,7 @@ export function attachImportClient(
     take: (msg: FromWorker, produced: Produced) => T,
     extra: Pick<Waiting, 'onStep' | 'hooks'> = {},
   ): Promise<T> {
-    if (dead) throw new WorkerFailed('Terminated', '스레드를 끊었습니다. 롬부터 다시 골라 주세요.')
+    if (dead) throw new WorkerFailed('Terminated', 'worker was terminated')
     const job = nextJob++
     live = job
     const done = new Promise<FromWorker>((resolve) => {

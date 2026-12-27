@@ -81,13 +81,13 @@ const SOURCE_ROOTS = [
 const NEVER_SOURCE = ['public/data/', 'public/models/']
 
 /**
- * 설치본 실측이 다 돌면 내야 할 시험 스물아홉.
+ * 설치본 실측이 다 돌면 내야 할 시험 서른.
  *
  * ⚠️ **하네스가 아니라 여기 있다.** `run.mjs` 안에 두면 「시험을 줄이면서 목록도
  * 같이 줄이는」 한 번의 편집이 통과를 만든다. 여기 있으면 그 편집이 `harness`
  * 지문까지 흔들어서 옛 결과가 통째로 무효가 된다
  */
-const E2E_CASES = Array.from({ length: 29 }, (_, i) => String(i + 1).padStart(2, '0'))
+const E2E_CASES = Array.from({ length: 30 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 /**
  * 장치 손실 복구가 다 돌면 내야 할 아홉.
@@ -203,6 +203,8 @@ export const SUITES = {
       'tools/e2e/budget.mjs', 'tools/e2e/loadSpy.mjs',
       // 기다림을 상태로 바꾼 자 — `drive.mjs`가 부른다 (`JOURNEY_SPEED_20261012`)
       'tools/e2e/waits.mjs',
+      // ㉚ — 앞 화면의 상태마다 남은 한글을 센다
+      'tools/e2e/frontHangul.mjs',
       'tools/devServer.mjs', 'tools/gpuFlags.mjs',
       'tools/distribution/evidence.mjs', 'tools/distribution/csp.mjs',
     ],

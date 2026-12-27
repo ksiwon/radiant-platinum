@@ -16,7 +16,7 @@
 // 게임이 안 뜨는 이유를 아무도 모른다 — 표는 `import/groups.ts`가 임자다. 그러나
 // 다 됐을 때 「변환 N개가 전부 옮겨졌습니다 · Worker 변환 · OPFS 설치와 재개」를
 // 늘어놓으면 처음 오는 사람이 제일 먼저 읽는 것이 개발 진행 보고가 된다. 그 줄과
-// 진단 표는 `import.meta.env.DEV`에서만 그린다.
+// 진단 표는 `import.meta.env.DEV`에서만 그린다. 말은 언어를 안 가리는 짧은 영어다 — 배포본에는 안 실린다.
 //
 // ⚠️ **화면 글은 사람 말이다.** 그룹은 id가 아니라 이름으로(`groupLabels`), 예외는
 // 원문이 아니라 할 일로(`installErrors`) 적는다. 원문·경로·바이트는 버리지 않고
@@ -383,7 +383,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
         say(said().romFailed(got.text))
-        note(`Platinum 확인: ${got.raw}`)
+        note(`Platinum: ${got.raw}`)
       })
       .finally(() => { setChecking(false) })
   }
@@ -400,7 +400,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
         say(said().dirFailed(got.text))
-        note(`폴더 확인: ${got.raw}`)
+        note(`AssetAssistant: ${got.raw}`)
       })
       .finally(() => { setScanning(false) })
   }
@@ -559,7 +559,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             return
           case 'groupFailed':
             say(said().groupFailed(groupLabel(e.name, frontLocale())))
-            note(`${e.name} 실패: ${e.why}`)
+            note(`${e.name} failed: ${e.why}`)
             return
           case 'done':
             setMissing(e.missing)
@@ -591,7 +591,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         }
         setPhase('failed')
         setFailure({ error: e, space: storage ? { need: want, free: storage.free } : undefined })
-        note(`설치 실패: ${explainInstallError(e).raw}`)
+        note(`install failed: ${explainInstallError(e).raw}`)
       })
   }
 
@@ -623,7 +623,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .catch((e: unknown) => {
         const got = explainInstallError(e)
         say(said().clearFailed(got.text))
-        note(`에셋 지우기: ${got.raw}`)
+        note(`clear failed: ${got.raw}`)
       })
   }
 
@@ -755,11 +755,11 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
       {import.meta.env.DEV && (
         <div className={css.groups}>
-          <Line label="보안 컨텍스트 (HTTPS·localhost)" ok={caps.secure} />
+          <Line label="Secure context (HTTPS, localhost)" ok={caps.secure} />
           <Line label="OPFS" ok={caps.opfs && !unsupportedHere} />
           <Line label="Worker" ok={caps.worker} />
-          <Line label="폴더 선택 API" ok={caps.directoryPicker} note={caps.directoryPicker ? '' : 'webkitdirectory 폴백'} />
-          <Line label="3D" ok={gpu === 'webgpu' || gpu === 'webgl2'} note={gpu ?? (from === 'boot' ? '재는 중' : '안 잼')} />
+          <Line label="Directory picker" ok={caps.directoryPicker} note={caps.directoryPicker ? '' : 'webkitdirectory'} />
+          <Line label="3D" ok={gpu === 'webgpu' || gpu === 'webgl2'} note={gpu ?? (from === 'boot' ? '…' : '-')} />
         </div>
       )}
     </section>
@@ -891,9 +891,9 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     {platinum.ok && t.romLocale(platinum.locales
                       .map((l) => (t.localeName as Readonly<Record<string, string>>)[l] ?? l).join(' · '))}
                     {platinum.ok && import.meta.env.DEV
-                      && `\n파일 ${String(platinum.measured.files)}개 · 오버레이 ${String(platinum.measured.overlays)}개`
-                        + `\n상점 표: ARM9+${platinum.release.marts.common.arm9RelativeOffset}`
-                        + ` · ${String(SUPPORTED.martCounts.common)}줄`}
+                      && `\nfiles ${String(platinum.measured.files)} · overlays ${String(platinum.measured.overlays)}`
+                        + `\nmarts: ARM9+${platinum.release.marts.common.arm9RelativeOffset}`
+                        + ` · ${String(SUPPORTED.martCounts.common)}`}
                     {!platinum.ok && platinum.detail !== undefined
                       && <Fold label={t.details}>{romFaultSaid(platinum.fault, t.rom).detail}</Fold>}
                   </div>
@@ -954,7 +954,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                             key={g.name}
                             label={g.name}
                             ok={g.index && g.bundles > 0}
-                            note={g.index ? `번들 ${g.bundles.toLocaleString()}개` : '목록 파일 없음'}
+                            note={g.index ? `bundles ${g.bundles.toLocaleString()}` : 'no index'}
                           />
                         ))}
                       </div>
@@ -1229,7 +1229,7 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
 function Line({ label, ok, note }: { label: string; ok: boolean; note?: string }) {
   return (
     <>
-      <span className={ok ? css.ok : css.bad}>{ok ? '됨' : '안 됨'}</span>
+      <span className={ok ? css.ok : css.bad}>{ok ? 'OK' : 'NO'}</span>
       <span>{label}</span>
       <span className={css.stepNote}>{note ?? ''}</span>
     </>

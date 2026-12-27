@@ -99,7 +99,7 @@ const judge = (env) => validateEvidence(env, 'installed-e2e',
   { artifact: ART, source: SRC, harness: HARNESS, roster: E2E })
 
 describe('봉투가 제 시험 목록을 스스로 정하지 못한다', () => {
-  it('정본 스물아홉을 한 건으로 줄인 봉투가 떨어진다 (기획서 §3.2)', () => {
+  it('정본 서른을 한 건으로 줄인 봉투가 떨어진다 (기획서 §3.2)', () => {
     // 기획서가 함수를 직접 불러 확인한 그 합성 입력이다 — 셋을 전부 한 건으로 맞췄다
     const one = envelope({
       scope: {
@@ -114,7 +114,7 @@ describe('봉투가 제 시험 목록을 스스로 정하지 못한다', () => {
     const said = judge(one)
     expect(said.ok).toBe(false)
     expect(said.detail).toContain('정본과 다르다')
-    expect(said.detail).toContain('빠진 것 28개')
+    expect(said.detail).toContain('빠진 것 29개')
   }, SLOW)
 
   it('훑기 여든여덟을 한 건으로 줄인 봉투도 떨어진다', () => {
@@ -137,9 +137,9 @@ describe('봉투가 제 시험 목록을 스스로 정하지 못한다', () => {
 
   it('정본에 없는 이름을 목록에 끼워 넣어도 떨어진다', () => {
     const env = envelope()
-    env.scope.expectedCases = [...E2E.cases, '30']
-    env.scope.executedCases = [...E2E.cases, '30']
-    env.results.push({ id: '30', what: '내가 지은 시험', status: 'PASS', detail: '' })
+    env.scope.expectedCases = [...E2E.cases, '31']
+    env.scope.executedCases = [...E2E.cases, '31']
+    env.results.push({ id: '31', what: '내가 지은 시험', status: 'PASS', detail: '' })
     expect(judge(env).detail).toContain('정본에 없는 것')
   }, SLOW)
 
@@ -182,12 +182,12 @@ describe('옛 판정이 통과시키던 가짜 증거', () => {
     expect(oldVerdict(env)).toBe(true)
     const said = judge(env)
     expect(said.ok).toBe(false)
-    expect(said.detail).toContain('26/29')
+    expect(said.detail).toContain('27/30')
   }, SLOW)
 
   it('선언 안 한 시험을 돌린 결과 — 하네스만 늘고 목록이 그대로면 조용히 안 세어진다', () => {
     const env = envelope()
-    env.scope.expectedCases = E2E.cases.slice(0, 28)
+    env.scope.expectedCases = E2E.cases.slice(0, 29)
     // 옛 판정은 전부 PASS라 초록이다. 새 시험 하나가 목록 밖에서 도는 것을 못 본다
     expect(oldVerdict(env)).toBe(true)
     const said = judge(env)
@@ -207,7 +207,7 @@ describe('옛 판정이 통과시키던 가짜 증거', () => {
 
   it('결과가 없는 케이스를 돌렸다고 적는다 — 목록만 늘려서는 못 통과한다', () => {
     const env = envelope()
-    env.results = env.results.slice(0, 28)
+    env.results = env.results.slice(0, 29)
     expect(oldVerdict(env)).toBe(true)
     expect(judge(env).detail).toContain('결과가 없다')
   }, SLOW)
@@ -216,19 +216,19 @@ describe('옛 판정이 통과시키던 가짜 증거', () => {
 describe('이름 목록이 성한가', () => {
   it('같은 이름을 두 번 적어 수를 채우지 못한다', () => {
     const env = envelope()
-    env.scope.executedCases = [...E2E.cases.slice(0, 28), '01']
+    env.scope.executedCases = [...E2E.cases.slice(0, 29), '01']
     expect(judge(env).detail).toContain('두 번 있다')
   }, SLOW)
 
   it('결과 줄이 겹쳐도 막는다 — 한 시험을 두 번 적어 통과시키는 길', () => {
     const env = envelope()
-    env.results = [...env.results.slice(0, 28), { ...env.results[0] }]
+    env.results = [...env.results.slice(0, 29), { ...env.results[0] }]
     expect(judge(env).detail).toContain('두 번 있다')
   }, SLOW)
 
   it('글자가 아닌 이름은 이름이 아니다', () => {
     const env = envelope()
-    env.scope.executedCases = [...E2E.cases.slice(0, 28), 29]
+    env.scope.executedCases = [...E2E.cases.slice(0, 29), 30]
     expect(judge(env).detail).toContain('글자가 아닌')
   }, SLOW)
 

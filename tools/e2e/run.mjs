@@ -31,6 +31,7 @@ import {
   fakeBdsp, readFiles, readInstalled, readInstalledGroups, readInstalledLight,
   REQUIRED_GROUPS, REQUIRED_PLATINUM_GROUPS, SYNTHETIC, GROUP_FORMAT,
 } from './fixtures.mjs'
+import { FRONT_LANGUAGES, frontHangul } from './frontHangul.mjs'
 import {
   compareBytes, compareGroups, compareReps, KNOWN_DIFFERENT, sayJsonDiff, saySpread,
 } from './parity.mjs'
@@ -41,6 +42,9 @@ const DIST = resolve(ROOT, 'dist')
 /** `--only=09` 하나거나 `--only=09,15,25` 여럿. 비면 전부 돈다 */
 const only = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7)
   .split(',').map((s) => s.trim()).filter((s) => s !== '')
+
+/** 이 가운데 하나라도 돌 판인가. 거른 판에서 안 쓸 개발 서버(뜨는 데 몇 분이다)를 안 띄우려고 본다 */
+const wanted = (...ids) => only.length === 0 || ids.some((id) => only.some((p) => id.startsWith(p)))
 
 if (!existsSync(resolve(DIST, 'index.html'))) {
   console.error('dist/가 없다 — pnpm build 먼저')
@@ -151,7 +155,7 @@ function readAudit(name) {
  * **다 돌린 실측 한 벌이 내야 할 시험 전부.**
  *
  * ⚠️ **결과 파일에서 유도하지 않는다.** 돌다 만 실행은 그냥 줄이 적다 —
- * 파일만 보면 「스물아홉을 다 돌려 통과」와 구별이 안 된다. 그래서 재려 한
+ * 파일만 보면 「서른을 다 돌려 통과」와 구별이 안 된다. 그래서 재려 한
  * 것을 여기 못 박고, 실제로 적힌 것과 갈리면 봉투가 떨어진다
  * (`distribution/evidence.mjs`). 시험을 늘리면 **이 목록도 같이 늘려야 한다** —
  * 안 늘리면 새 시험이 빠진 채로 초록이 나온다
@@ -915,6 +919,7 @@ await (haveRom ? run : skip)('11', '취소가 진짜 Worker에서 먹고, 하다
 // 표에 적는다. 노드 시험이 봉투를 재고, 여기서는 진짜 IndexedDB와 진짜
 // 다운로드 경로를 지난다.
 try {
+  if (!wanted('12', '13', '14')) throw new DevServerDown('--only로 걸렀다')
   await withDev(async (dev, ensure) => {
   await run('12', '.rpsave 새 프로필 왕복 (개발 서버)', async ({ context, page }) => {
     await ensure()
@@ -1066,7 +1071,7 @@ try {
     ['13', '다운로드 차단 시 내부 세이브 유지 (개발 서버)'],
     ['14', '큰 파일 하나를 쓰는 동안 힙이 몇 배가 되는가 (개발 서버)'],
   ]) {
-    if (!results.some((r) => r.id === id)) record(id, what, 'NOT RUN', `개발 서버가 안 떴다 — ${e.message}`)
+    if (!results.some((r) => r.id === id)) record(id, what, 'NOT RUN', wanted(id) ? `개발 서버가 안 떴다 — ${e.message}` : e.message)
   }
 }
 
@@ -1485,6 +1490,20 @@ await run('24', 'persist가 거부돼도 설치는 되고 경고가 뜬다', asy
   const said = await page.getByText(/지우지 않도록 보호/).first().innerText()
   assert(/안 켜짐|되찾아/.test(said), `경고가 아니다: ${said}`)
   return `거부돼도 화면이 남고 경고가 뜬다 — "${said.slice(0, 40)}…"`
+})
+
+// ── ㉚ 앞 화면을 영어 · 일본어로 열면 한글이 남지 않는다 ─────────────────────
+//
+// 소스의 글이 표를 거치는지는 `front/front.test.ts`가 본다. 여기는 **구운 앱이 실제로 그린 글**이다: 상태마다 화면을 세우고
+// 보이는 글과 이름표(title · aria-label · alt · placeholder)를 센다
+await run('30', '앞 화면의 모든 상태에 한글이 0자다 (영어 · 일본어)', async () => {
+  const { failed, said } = await frontHangul({
+    browser, origin, waitBoot, seed, groups: REQUIRED_GROUPS, partial: REQUIRED_PLATINUM_GROUPS, plant: PLANT_REPORT,
+  })
+  // 결과 줄은 300자에서 잘린다 — 다 적는다
+  for (const f of failed) console.log(`         ㉚ ${f}`)
+  assert(failed.length === 0, failed.join(' / '))
+  return `${FRONT_LANGUAGES.join(' · ')} — ${said}`
 })
 
 // ── ⑮ 진짜 입력으로 끝까지 ───────────────────────────────────────────────────
@@ -2104,6 +2123,7 @@ if (!(haveRom && haveBdsp)) {
   }
   await server.close()
   try {
+    if (!wanted('29')) throw new DevServerDown('--only로 걸렀다')
     await withDev(async (dev, ensure) => {
       await run('29', '설치본으로 확인 지점과 화면을 연다 (개발 서버 + OPFS)',
         async ({ page, errors }) => {
@@ -2389,7 +2409,7 @@ if (!(haveRom && haveBdsp)) {
   } catch (e) {
     if (!results.some((r) => r.id === '29')) {
       record('29', '설치본으로 확인 지점과 화면을 연다 (개발 서버 + OPFS)', 'NOT RUN',
-        `개발 서버가 안 떴다 — ${e.message}`)
+        wanted('29') ? `개발 서버가 안 떴다 — ${e.message}` : e.message)
     }
   }
 }
@@ -2440,7 +2460,7 @@ writeFileSync(resolve(ROOT, '.audit/e2e.json'), `${JSON.stringify(sealEvidence({
   expectedCases: EXPECTED_CASES,
   startDigest: START_DIGEST,
   // ⚠️ **NOT RUN은 「돌린 것」이 아니다.** `--only`로 거른 줄도 결과에는 남으므로
-  // 그냥 세면 스물아홉을 다 돌린 것처럼 보인다
+  // 그냥 세면 서른을 다 돌린 것처럼 보인다
   executedCases: results.filter((r) => r.status !== 'NOT RUN').map((r) => r.id),
   environment: ENVIRONMENT,
   results,

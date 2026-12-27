@@ -202,12 +202,6 @@ const LEFT_KOREAN: Readonly<Record<string, readonly string[]>> = {
   'src/import/bdsp/scan.ts': [
     '선택한 폴더', '맵·게임', '배틀 표와', '주인공·NPC', '배틀 무대와', '포켓몬 배틀 프리팹',
   ],
-  // 접힌 「진단 정보」의 꼬리표와 개발판에만 그리는 표
-  'src/import/ui/ImportWizard.tsx': [
-    'Platinum 확인: ', '폴더 확인: ', ' 실패: ', '설치 실패: ', '에셋 지우기: ',
-    '보안 컨텍스트', '폴더 선택 API', 'webkitdirectory 폴백', '재는 중', '안 잼',
-    '\n파일 ', '개 · 오버레이 ', '개', '\n상점 표', '줄', '번들 ', '목록 파일 없음', '됨', '안 됨',
-  ],
 }
 
 describe('표를 거치지 않은 글', () => {
