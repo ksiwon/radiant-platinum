@@ -57,7 +57,7 @@ describe('만든 사람 글 세 언어', () => {
   it('en · ja에는 한글이 없다', () => {
     for (const lang of ['en', 'ja'] as const) {
       const t = MAKER_TEXT[lang]
-      const all = [t.tagline, t.about, t.labelMaker, t.labelGames, t.labelThanks, t.thanks, ...t.gameAbouts, ...t.notice]
+      const all = [t.tagline, t.labelMaker, t.labelGames, t.labelThanks, t.thanks, ...t.gameAbouts, ...t.notice]
       for (const text of all) expect(text, lang).not.toMatch(/[가-힣]/)
     }
   })

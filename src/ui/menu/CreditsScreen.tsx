@@ -49,7 +49,7 @@ import * as css from './credits.css'
 const VIEW_H = 192
 
 /**
- * 만든 사람 화면의 글 — **우리가 쓴 글은 여기뿐이다.** 소개는 만든 사람의 누리집(siwon.it.kr)에 적힌 그대로다.
+ * 만든 사람 화면의 글 — **우리가 쓴 글은 여기뿐이다.** 만든 사람은 이름과 주소만 싣는다(학교 · 하는 일은 안 싣는다).
  *
  * ⚠️ **다른 게임의 이름·소개는 각 게임이 스스로 부르는 그대로다.** 한동안 타이틀의 「이런 게임은 어떠세요?」 목록
  * (`screens/gameLinks`)과 다르게 적혀 같은 게임이 「Pokerhythm」·「PokeRhythm」으로 나왔다. 그 목록은 타이틀이 만든
@@ -63,7 +63,6 @@ export const MAKER = {
   title: 'Radiant Platinum',
   tagline: '포켓몬스터 플래티넘을 브라우저 3D로 다시 만든 비공식 팬 프로젝트',
   name: 'Siwon J. Park',
-  about: 'KAIST 산업디자인 · 전산학부 — 교육과 의료를 위한 AI 서비스를 설계하고 만듭니다',
   links: [
     { label: 'siwon.it.kr', href: 'https://siwon.it.kr/' },
     { label: 'github.com/ksiwon', href: 'https://github.com/ksiwon' },
@@ -87,7 +86,6 @@ export const MAKER = {
  */
 interface MakerText {
   tagline: string
-  about: string
   labelMaker: string
   labelGames: string
   labelThanks: string
@@ -99,12 +97,11 @@ interface MakerText {
 
 export const MAKER_TEXT: Record<DataLocale, MakerText> = {
   ko: {
-    tagline: MAKER.tagline, about: MAKER.about, labelMaker: '만든 사람', labelGames: '다른 게임', labelThanks: '원작 해석',
+    tagline: MAKER.tagline, labelMaker: '만든 사람', labelGames: '다른 게임', labelThanks: '원작 해석',
     gameAbouts: [MAKER.games[0].about, MAKER.games[1].about, MAKER.games[2].about], thanks: MAKER.thanks, notice: MAKER.notice,
   },
   en: {
     tagline: 'An unofficial fan project that rebuilds Pokémon Platinum as browser 3D',
-    about: 'KAIST Industrial Design and Computer Science — designing and building AI services for education and healthcare',
     labelMaker: 'Made by', labelGames: 'More games', labelThanks: 'Original analysis',
     gameAbouts: ['A Pokémon tower defense x TFT game', 'A Pokémon BGM rhythm game', 'Pokémon HeartGold rebuilt in browser 3D'],
     thanks: 'The pokeplatinum decompilation project by the pret team',
@@ -116,7 +113,6 @@ export const MAKER_TEXT: Record<DataLocale, MakerText> = {
   },
   ja: {
     tagline: 'ポケットモンスター プラチナをブラウザの3Dで作り直した非公式ファンプロジェクト',
-    about: 'KAIST 産業デザイン・コンピュータサイエンス — 教育と医療のためのAIサービスを設計し、作っています',
     labelMaker: '制作', labelGames: '他のゲーム', labelThanks: '原作の解析',
     gameAbouts: ['ポケモンのタワーディフェンス x TFT ゲーム', 'ポケモンBGMのリズムゲーム', 'ポケモン ハートゴールドをブラウザの3Dで'],
     thanks: 'pretチームの pokeplatinum デコンパイルプロジェクト',
@@ -155,7 +151,6 @@ function MakerScreen() {
       <div className={css.makerGroup} style={{ animationDelay: '160ms' }}>
         <div className={css.makerLabel} style={label}>{t.labelMaker}</div>
         <div className={css.makerName} style={plain}>{MAKER.name}</div>
-        <div className={css.makerSmall} style={plain}>{t.about}</div>
         <div className={css.makerRow}>{MAKER.links.map(link)}</div>
       </div>
 
