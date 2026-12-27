@@ -132,9 +132,9 @@ export const MAKER_TEXT: Record<DataLocale, MakerText> = {
  */
 function MakerScreen() {
   const t = MAKER_TEXT[useGameLocale()]
-  const plain = runStyle(0)
-  const accent = runStyle(1)
-  const label = runStyle(2)
+  const plain = makerInk(0)
+  const accent = makerInk(1)
+  const label = makerInk(2)
   const link = (l: { label: string, href: string }) => (
     <a key={l.href} className={css.makerLink} style={plain} href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
   )
@@ -186,12 +186,17 @@ const COLORS: Record<number, { ink: string, shadow: string }> = {
   1: { ink: '#ffdede', shadow: '#b56363' },
   2: { ink: '#dedeff', shadow: '#636bb5' },
 }
-/** 한 도트 — 글꼴이 8도트 높이라 1em의 8분의 1 */
-const DOT = '0.125em'
+/** 한 도트 — 글꼴(Galmuri11)이 1em을 12도트로 나눈다 */
+const DOT = 'calc(1em / 12)'
 const runStyle = (color: number): CSSProperties => {
   const c = COLORS[color] ?? COLORS[0]!
   return { color: c.ink, textShadow: `${DOT} 0 0 ${c.shadow}, 0 ${DOT} 0 ${c.shadow}, ${DOT} ${DOT} 0 ${c.shadow}` }
 }
+/**
+ * 만든 사람 화면의 글자색 — 색은 두루마리와 같고 그림자는 없다. 바탕이 검정이라 그림자가 읽는 데 보탬이 안 되고,
+ * 아래로 깔리면 `i`의 점과 줄기 사이 한 도트를 메워 「Platinum」이 「Platlnum」으로 보인다
+ */
+const makerInk = (color: number): CSSProperties => ({ color: (COLORS[color] ?? COLORS[0]!).ink })
 
 /** 한 줄을 색 조각으로 자른다. 색 부호 말고는 다 글자다 */
 interface Run { text: string; color: number }

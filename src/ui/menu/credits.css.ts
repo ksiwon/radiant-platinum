@@ -32,6 +32,9 @@ export const stage = style({
   width: `min(100vw, calc(100vh * ${String(W / H)}))`,
   height: `min(100vh, calc(100vw * ${String(H / W)}))`,
   overflow: 'hidden',
+  // 대사창과 같은 도트 글꼴이다. ⚠️ 글꼴을 안 적으면 브라우저 기본값으로 떨어져 기기마다 다른 글꼴이 섰고, 도트에 맞춘 그림자가
+  // 매끈한 글자 뒤에서 세 겹으로 번져 보였다. Galmuri11은 이 화면의 한글 · é · 가나 · 한자를 다 가졌다 (UI 글꼴에는 한자가 없다)
+  fontFamily: vars.font.pixel,
   // 원작 글꼴이 8픽셀 높이고 줄 간격이 16이다 — 화면 높이의 1/24
   fontSize: `calc(min(100vh, calc(100vw * ${String(H / W)})) / 24)`,
   // 4:3 밖은 검정으로 덮는다 — 상자 밖의 3D가 안 비친다 (`overflow`는 자기 그림자를 안 자른다)
@@ -124,7 +127,8 @@ export const maker = style({
   alignItems: 'center',
   justifyContent: 'center',
   rowGap: '0.55em',
-  padding: '0 4%',
+  // 아래는 넘기기 안내(`hint`)가 서는 줄만큼 비운다 — 고지의 긴 줄이 안내에 안 닿는다
+  padding: '0 4% calc(16px + 1.2em)',
   textAlign: 'center',
   background: [
     'linear-gradient(to bottom,',
@@ -161,17 +165,21 @@ export const makerHair = style({ width: 56, height: 1, background: vars.paper.gi
 export const makerRow = style({ display: 'flex', gap: '1.4em', justifyContent: 'center', marginTop: '0.2em' })
 
 /**
- * 다른 게임 — 세 칸 맞춤 `제목 | 소개 | 주소`. 두 줄이 같은 칸에 서므로 가운데 맞춤 때의 들쭉날쭉이 사라진다.
- * 제목은 오른쪽 맞춤 22px, 소개 · 주소는 왼쪽 맞춤. 상자나 선은 없다
+ * 다른 게임 — 세 칸 맞춤 `제목 | 소개 | 주소`. 줄들이 같은 칸에 서므로 가운데 맞춤 때의 들쭉날쭉이 사라진다.
+ * 제목은 오른쪽 맞춤, 소개 · 주소는 왼쪽 맞춤. 상자나 선은 없다.
+ *
+ * 칸 폭은 그 언어의 제일 긴 글이 정한다 — 폭을 숫자로 박아 두었을 때 영어 · 일본어에서 한 낱말만 아랫줄로 떨어졌다
  */
-const GAMES_COLS = '6.4em 10.1em 7.1em'
-export const makerGames = style({ display: 'grid', rowGap: '0.35em' })
-export const makerGame = style({
+export const makerGames = style({
   display: 'grid',
-  gridTemplateColumns: GAMES_COLS,
-  columnGap: '0.5em',
+  gridTemplateColumns: 'repeat(3, auto)',
+  columnGap: '0.7em',
+  rowGap: '0.35em',
   alignItems: 'baseline',
+  whiteSpace: 'nowrap',
 })
+/** 한 게임 — 칸은 위의 격자가 준다 */
+export const makerGame = style({ display: 'contents' })
 export const makerGameTitle = style({ fontSize: '0.83em', textAlign: 'right' })
 export const makerGameAbout = style({ fontSize: '0.56em', lineHeight: 1.4, textAlign: 'left' })
 
@@ -185,11 +193,9 @@ export const makerLink = style({
   selectors: { '&:hover': { opacity: 0.8 } },
 })
 
-/** 감사 줄과 고지 — 폭 640 가운데. 안내(오른쪽 아래)와 안 겹친다 */
+/** 감사 줄과 고지 — 가운데. 안내(오른쪽 아래) 위에서 끝난다 (`maker`의 아래 여백) */
 export const makerFoot = style({
   marginTop: '0.8em',
-  // 글자(12px)의 em이라 640px ≈ 53em이다 — 무대 기준 24em이 아니다
-  width: '53em',
   maxWidth: '100%',
   fontSize: '0.45em',
   lineHeight: 1.65,
