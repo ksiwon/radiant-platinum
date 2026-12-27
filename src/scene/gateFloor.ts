@@ -69,6 +69,8 @@ function sides(g: BufferGeometry, matrix: Matrix4): number[][] {
 const GROUND = /_Ground_/
 /** 이어 까는 땅을 바닥보다 이만큼(칸) 내린다 — 같은 높이면 겹쳐 떨린다 */
 const UNDER = 0.015
+/** 문간 끝에서 이만큼(칸) 더 내민다 — 문밖 땅의 끝과 바닥의 끝이 딱 안 맞아 한 줄 틈이 남는다 */
+const LIP = 0.15
 /** 문밖 이만큼(칸) 안에 있는 땅만 잇는다 */
 const DOORSTEP = 1.5
 
@@ -149,8 +151,8 @@ function layUnder(grounds: readonly Mesh[], floor: BufferGeometry, index: readon
   const along = z1 - z0 >= x1 - x0
   const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2
   const halves = along
-    ? [{ door: [mx, z0 - 0.3], box: [x0, z0, x1, mz] }, { door: [mx, z1 + 0.3], box: [x0, mz, x1, z1] }] as const
-    : [{ door: [x0 - 0.3, mz], box: [x0, z0, mx, z1] }, { door: [x1 + 0.3, mz], box: [mx, z0, x1, z1] }] as const
+    ? [{ door: [mx, z0 - 0.3], box: [x0, z0 - LIP, x1, mz] }, { door: [mx, z1 + 0.3], box: [x0, mz, x1, z1 + LIP] }] as const
+    : [{ door: [x0 - 0.3, mz], box: [x0 - LIP, z0, mx, z1] }, { door: [x1 + 0.3, mz], box: [mx, z0, x1 + LIP, z1] }] as const
   for (const { door, box } of halves) {
     const at = nearestGround(grounds, door[0], y, door[1])
     if (at !== null) extendGround(at, box, y - UNDER)

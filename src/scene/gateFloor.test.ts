@@ -44,7 +44,12 @@ describe('관문 바닥 떼기', () => {
     const under = root.children.filter((o) => o.name === '관문 밑 땅') as Mesh[]
     expect(under, '북쪽 문밖에는 땅이 없어 남쪽 절반만 깔린다').toHaveLength(1)
     const at = under[0]!.geometry.getAttribute('position'), uv = under[0]!.geometry.getAttribute('uv')
-    expect([...Array(4).keys()].map((i) => [at.getX(i), at.getZ(i)])).toEqual([[0, 3], [0, 6], [6, 6], [6, 3]])
+    // 문간 끝(z = 6)에서 조금 더 내민다 — 문밖의 땅이 꼭 거기서 끝나지 않아 하얀 줄이 보였다
+    const corners = [[0, 3], [0, 6.15], [6, 6.15], [6, 3]] as const
+    corners.forEach(([x, z], i) => {
+      expect(at.getX(i)).toBeCloseTo(x)
+      expect(at.getZ(i)).toBeCloseTo(z)
+    })
     expect(at.getY(0)).toBeLessThan(0)
     for (let i = 0; i < 4; i++) {
       expect(uv.getX(i)).toBeCloseTo(at.getX(i) / 2)
