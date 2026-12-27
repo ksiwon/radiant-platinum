@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import {
   aimPitch, cameraDolly, cameraSystem, clampToRoom, eyeForward, eyeProbeStale, FIELD_FOV, FIELD_NEAR, FIRST_NEAR,
-  firstPersonView, roomAt, SPEAR_PITCH_DEG,
+  firstPersonView, hallAt, roomAt, SPEAR_PITCH_DEG,
   scriptCameraActive, type EyeProbeMemo, type RoomBox,
 } from './camera'
 import { worldState } from '../../state/worldState'
@@ -89,6 +89,22 @@ describe('선 자리가 든 방', () => {
     const small = box(5, 5, 15, 15)
     expect(roomAt([big, small], 8, 8)).toBe(small)
     expect(roomAt([small, big], 8, 8)).toBe(small)
+  })
+})
+
+describe('굴에서 물릴 통로 토막', () => {
+  // 강철섬(맵 293)에서 주인공이 z 44.5에 섰는데 z 43에서 끝나는 옆 토막이 뽑혔다
+  const hall = box(16, 33, 23, 43)
+
+  it('⚠️ 주인공이 토막의 남쪽 끝을 지나 섰으면 안 물린다 — 카메라가 주인공보다 북쪽으로 간다', () => {
+    expect(roomAt([hall], 19.5, 44.5)).toBe(hall)
+    expect(hallAt([hall], 19.5, 44.5)).toBeNull()
+  })
+
+  it('토막 안과 그 옆 · 북쪽에서는 지금처럼 물린다', () => {
+    expect(hallAt([hall], 19.5, 42.5)).toBe(hall)
+    expect(hallAt([hall], 24.5, 40.5)).toBe(hall)
+    expect(hallAt([hall], 19.5, 32)).toBe(hall)
   })
 })
 

@@ -4,7 +4,8 @@
 // 조금씩 바뀌는 것은 지나가고, 땅이나 지역 한 벌이 통째로 빠진 것은 걸린다. ⚠️ 전에는 「0이 아니면 통과」라 원작 지형 0.6k만 선 201번도로 밤이
 // 통과했다. 장면을 일부러 가볍게 만들었으면 다시 재서 숫자를 바꾼다 — 떨어진다고 하한만 낮추지 않는다
 //
-// gym1은 2026-12-27에 다시 쟀다. 그전 219.1k는 마른 바닥에도 거울을 켜서 무대를 두 번 그리던 값이다(52cf70af에서 껐다)
+// gym1은 2026-12-27에 다시 쟀다. 그전 219.1k는 마른 바닥에도 거울을 켜서 무대를 두 번 그리던 값이다(52cf70af에서 껐다).
+// gym6도 같은 까닭으로 다시 쟀다(그전 209.5k). 쇠 바닥은 물도 얼음도 아니라 거울이 없다
 
 /** 확인 지점 → 잰 삼각형 (천 개) */
 export const SCENE_TRIS = {
@@ -15,7 +16,7 @@ export const SCENE_TRIS = {
   dept2: 56.2, galactic: 63.1, hearthome: 1231.6, gts: 59.1, contest: 87, 'hearthome-doors': 36, gym3: 59.8,
   vsseeker: 1863.7, solaceon: 1108.2, veilstone: 741.2, depot: 41.2, gamecorner: 93, 'veilstone-bags': 18, gym4: 149.6,
   pastoria: 1197, 'pastoria-water': 38.3, gym5: 104.4, marsh: 126.8, safari: 35.9, route213: 1290.6, celestic: 382.3,
-  canalave: 455.5, library: 33.7, ironworks: 794.9, ironisle: 72.5, valor: 185.9, 'canalave-floats': 13.7, gym6: 209.5,
+  canalave: 455.5, library: 33.7, ironworks: 794.9, ironisle: 72.5, valor: 185.9, 'canalave-floats': 13.7, gym6: 70,
   coronet: 36.5, route217: 757.9, snowpoint: 379.8, 'coronet-4f': 40.9, 'coronet-peak': 80.8, gym7: 161.4,
   spear: 187.4, distortion: 26.9, 'distortion-b3f': 12.7, 'distortion-b4f': 13.6, sunyshore: 513.3,
   'galactic-hq': 814.6, lighthouse: 51.9, 'sunyshore-gears': 40.8, gym8: 310.8, victory: 110.9, league: 75.8,

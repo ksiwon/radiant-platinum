@@ -167,6 +167,60 @@ describe('쓰는 탭', () => {
     expect((await get<{ trainer: { name: string } }>('report', DB))?.trainer.name).toBe('나중')
   })
 
+  describe('「시작」을 누른 뒤 잠깐 기다린다 (`whenWritable`)', () => {
+    it('방금 닫은 탭이 락을 놓으면 그 자리에서 이어받는다 — 다시 누르게 하지 않는다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      const waited = second.lock.whenWritable(2000)
+      await pause(20)
+      // 기다리는 동안에도 쓰기는 막혀 있다
+      expect(second.lock.canWrite()).toBe(false)
+      expect(await second.store.useSaveStore.getState().resetSave()).toBe(false)
+      table.release()
+      expect(await waited).toBe(true)
+      expect(await second.store.useSaveStore.getState().resetSave({ backup: false })).toBe(true)
+    })
+
+    it('⚠️ 다른 탭이 정말 열려 있으면 기다린 뒤에도 거절하고 안내가 그대로 나온다 — 쓰는 탭은 하나다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      await first.report.writeReportVerified(saveOf(first, '먼저'))
+      const second = await openTab(table.manager())
+      second.lock.startWriterLock()
+      await settle()
+      expect(await second.lock.whenWritable(60)).toBe(false)
+      expect(second.lock.refusalWhy()).toBe(saveKo.otherTab)
+      expect(second.lock.isReadOnlyTab()).toBe(true)
+      expect((await second.report.writeReportVerified(saveOf(second, '나중'))).ok).toBe(false)
+      expect(await second.store.useSaveStore.getState().resetSave()).toBe(false)
+      expect((await get<{ trainer: { name: string } }>('report', DB))?.trainer.name).toBe('먼저')
+    })
+
+    it('옛 판으로 남은 탭은 기다리지 않고 새로고침을 말한다', async () => {
+      const table = new LockTable()
+      const first = await openTab(table.manager())
+      first.lock.startWriterLock()
+      await settle()
+      const second = await openTab(table.manager())
+      second.lock.setStaleProbe(() => Promise.resolve(true))
+      second.lock.startWriterLock()
+      await settle()
+      const waited = second.lock.whenWritable(2000)
+      table.release()
+      expect(await waited).toBe(false)
+      expect(await second.lock.whenWritable(2000)).toBe(false)
+      expect(second.lock.refusalWhy()).toBe(saveKo.staleTab)
+      void first
+    })
+  })
+
   it('락 요청이 예외를 던져도 막지 않는다 — 쓰는 탭으로 본다', async () => {
     const tab = await openTab({ request: () => { throw new Error('SecurityError') } })
     tab.lock.startWriterLock()

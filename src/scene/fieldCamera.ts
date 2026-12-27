@@ -265,7 +265,7 @@ export function probeEye(
 }
 
 /** 땅과 절벽의 재질. 집 · 나무 · 다리는 뺀다 — 그것들은 카메라를 가리면 흐려진다 (`fieldFade` · `PropFade`) */
-const LAND = /Cliff|RockTop|Ground|Soil|Sand|Asphalt|Footpath|Sidewalk|M_R_217_Rock/
+const LAND = /Cliff|RockTop|Ground|Soil|Sand|Asphalt|Footpath|Sidewalk|M_R_217_Rock|M_D_001_Stair|DungeonStair/
 /** 땅 메시를 다시 모으는 간격(ms). 지역 glb가 늦게 서므로 한 번 모으고 말 수 없다 */
 const LAND_AGE = 500
 /** 재어 둔 칸의 한 변(타일)과 쥐고 있을 칸 수 */
@@ -293,10 +293,10 @@ function landOf(mesh: Mesh): Land {
 }
 
 /**
- * 바깥에 **그려진 땅의 윗면 높이**를 재는 자 (`cameraSystem.landTop`).
+ * 바깥과 굴에 **그려진 땅의 윗면 높이**를 재는 자 (`cameraSystem.landTop`).
  *
  * 걷는 높이(BDHC)로는 못 잰다 — 절벽 비탈에는 판이 없거나 그림과 다르다. 그려진 메시에 위에서 아래로 쏜다.
- * 한 번 잰 칸은 쥐어 두고, 서 있는 땅 메시가 바뀌면 버린다
+ * 한 번 잰 칸은 쥐어 두고, 서 있는 땅 메시가 바뀌면 버린다. 굴의 바위 뚜껑(`userData.cap`)은 뺀다 — 가리면 스스로 흐려진다 (`fieldFade`)
  */
 export function landProbe(scene: () => Object3D | null, now: () => number): (x: number, z: number) => number | null {
   let lands: Land[] = []
@@ -308,7 +308,7 @@ export function landProbe(scene: () => Object3D | null, now: () => number): (x: 
     const visit = (o: Object3D): void => {
       if (!o.visible) return
       const mesh = o as Mesh & { isSkinnedMesh?: boolean, isBatchedMesh?: boolean }
-      if (mesh.isMesh === true && mesh.isSkinnedMesh !== true && mesh.isBatchedMesh !== true) {
+      if (mesh.isMesh === true && mesh.isSkinnedMesh !== true && mesh.isBatchedMesh !== true && mesh.userData.cap !== true) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
         if (mats.some((m) => LAND.test(m.name) && blocksEye(m))) found.push(landOf(mesh))
       }

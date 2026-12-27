@@ -139,6 +139,31 @@ export function subscribeWriter(fn: () => void): () => void {
   return () => { state.listeners.delete(fn) }
 }
 
+/**
+ * 방금 닫은 탭이 락을 놓기를 기다리는 시간. 창을 닫자마자 새로 연 탭은 앞 문서가 사라지기 전에 뜰 수 있다 —
+ * 여덟 번 가운데 세 번이 그랬고, 락은 늦어도 1초 안에 넘어왔다
+ */
+export const WRITER_SETTLE_MS = 2000
+
+/**
+ * 이 탭이 쓸 수 있게 되기를 기다린다. 쓸 수 있으면 true, 끝내 못 쓰면 false다.
+ *
+ * ⚠️ **락을 새로 청하지도 빼앗지도 않는다.** 못 잡은 탭은 이미 차례를 걸어 두었으므로(`startWriterLock`) 그 차례가
+ * 오는지만 본다. 다른 탭이 정말로 열려 있으면 차례가 안 오고, 쓰는 탭은 그대로 하나다
+ */
+export function whenWritable(ms = WRITER_SETTLE_MS): Promise<boolean> {
+  if (state.role !== 'reader') return Promise.resolve(canWrite())
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      clearTimeout(timer)
+      off()
+      resolve(canWrite())
+    }
+    const timer = setTimeout(finish, ms)
+    const off = subscribeWriter(finish)
+  })
+}
+
 /** 락이 쥐어진 동안 끝나지 않는 Promise — 탭이 닫혀야 풀린다 */
 function holdForever(): Promise<void> {
   return new Promise<void>(() => { /* 영영 끝나지 않는다 */ })

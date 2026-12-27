@@ -13,6 +13,9 @@
 /** 그 자리에 그려진 땅의 윗면 높이. 그려진 땅이 없으면 null */
 export type LandTop = (x: number, z: number) => number | null
 
+/** 카메라가 설 자리를 옮기는 규칙. 굴에서는 통로 안으로 물린다 (`clampToRoom`) — 가리는지는 정말 서는 자리에서 재야 한다 */
+type EyeSeat = (eye: { x: number, z: number }) => void
+
 /** 오른 뒤에 보여야 하는 높이(발에서, 타일). 무릎께부터 보이면 누가 어디 섰는지 읽힌다 */
 const SHOW_FROM = 0.5
 /** 여기까지 가려야 오르기 시작한다(발에서, 타일). 머리끝이 1.4쯤이다 */
@@ -39,18 +42,26 @@ const OVERHEAD = 1
 
 const DEG = Math.PI / 180
 
+const eye = { x: 0, z: 0 }
+
 /** 내림각 `deg`에서 주인공의 발 위 `from`과 카메라 사이가 트였는가 */
 function clearAt(
-  at: { x: number, y: number, z: number }, deg: number, slant: number, top: LandTop, from: number,
+  at: { x: number, y: number, z: number }, deg: number, slant: number, top: LandTop, from: number, seat?: EyeSeat,
 ): boolean {
   const up = slant * Math.sin(deg * DEG)
-  const back = slant * Math.cos(deg * DEG)
-  const under = top(at.x, at.z + back)
+  eye.x = at.x
+  eye.z = at.z + slant * Math.cos(deg * DEG)
+  seat?.(eye)
+  const back = Math.hypot(eye.x - at.x, eye.z - at.z)
+  if (back < FIRST_SAMPLE) return true
+  const ax = (eye.x - at.x) / back
+  const az = (eye.z - at.z) / back
+  const under = top(eye.x, eye.z)
   if (under !== null && under > at.y + up - CAMERA_GAP) return false
   for (let d = FIRST_SAMPLE; d <= back; d += SAMPLE) {
     const sight = at.y + from + ((up - from) * d) / back - SIGHT_GAP
-    for (let side = -1; side <= 1; side++) {
-      const land = top(at.x + side * BODY_HALF, at.z + d)
+    for (let side = -BODY_HALF; side <= BODY_HALF; side += BODY_HALF) {
+      const land = top(at.x + ax * d + az * side, at.z + az * d - ax * side)
       if (land !== null && land > sight && land > at.y + LOW_LEDGE) return false
     }
   }
@@ -64,11 +75,12 @@ function clearAt(
  */
 export function liftPitch(
   at: { x: number, y: number, z: number }, base: number, cap: number, slant: number, top: LandTop, up = false,
+  seat?: EyeSeat,
 ): number {
   const own = top(at.x, at.z)
   if (own !== null && own > at.y + OVERHEAD) return base
-  if (!up && clearAt(at, base, slant, top, HIDDEN_TO)) return base
-  for (let deg = base; deg < cap; deg += PITCH_STEP) if (clearAt(at, deg, slant, top, SHOW_FROM)) return deg
+  if (!up && clearAt(at, base, slant, top, HIDDEN_TO, seat)) return base
+  for (let deg = base; deg < cap; deg += PITCH_STEP) if (clearAt(at, deg, slant, top, SHOW_FROM, seat)) return deg
   return Math.max(base, cap)
 }
 
@@ -102,16 +114,16 @@ export interface LiftState {
 export const freshLift = (): LiftState =>
   ({ pitch: null, speed: 0, goal: 0, easy: 0, need: 0, x: 0, y: 0, z: 0, age: 0 })
 
-/** 한 프레임. 지금 쓸 내림각을 낸다. `seat`이면 미끄러지지 않고 앉는다(맵이 갈린 프레임) */
+/** 한 프레임. 지금 쓸 내림각을 낸다. `snap`이면 미끄러지지 않고 앉는다(맵이 갈린 프레임) */
 export function stepLift(
-  s: LiftState, at: { x: number, y: number, z: number }, delta: number, seat: boolean,
-  base: number, cap: number, slant: number, top: LandTop,
+  s: LiftState, at: { x: number, y: number, z: number }, delta: number, snap: boolean,
+  base: number, cap: number, slant: number, top: LandTop, seat?: EyeSeat,
 ): number {
-  const fresh = s.pitch === null || seat
+  const fresh = s.pitch === null || snap
   s.age += delta
   const moved = Math.abs(at.x - s.x) > MOVE || Math.abs(at.y - s.y) > MOVE || Math.abs(at.z - s.z) > MOVE
   if (fresh || moved || s.age >= AGE) {
-    const need = liftPitch(at, base, cap, slant, top, !fresh && s.goal > base)
+    const need = liftPitch(at, base, cap, slant, top, !fresh && s.goal > base, seat)
     if (fresh || need >= s.goal) {
       s.goal = need
       s.easy = 0

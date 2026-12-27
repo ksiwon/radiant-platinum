@@ -23,6 +23,19 @@ describe('땅에 가린 만큼만 오른다', () => {
     expect(liftPitch(at, BASE, CAP, SLANT, (_x, z) => (z > 409 ? 8 : 7))).toBe(BASE)
   })
 
+  it('굴에서는 카메라가 물려 선 자리에서 잰다 — 가리는 턱보다 앞에 서면 안 오른다', () => {
+    // 세 칸 남쪽부터 솟은 땅. 여덟 칸 뒤에서 보면 가리지만, 통로가 좁아 두 칸 뒤로 물린 카메라는 그 앞에 선다
+    const ledge: LandTop = (_x, z) => (z > at.z + 3 ? 13 : 7)
+    expect(liftPitch(at, BASE, CAP, SLANT, ledge)).toBeGreaterThan(BASE)
+    const near = (eye: { z: number }): void => { eye.z = Math.min(eye.z, at.z + 2) }
+    expect(liftPitch(at, BASE, CAP, SLANT, ledge, false, near)).toBe(BASE)
+    // 옆으로 물리면 그 비스듬한 시선을 따라 잰다
+    const right: LandTop = (x) => (x > at.x + 1 ? 13 : 7)
+    const aside = (eye: { x: number }): void => { eye.x = at.x + 4 }
+    expect(liftPitch(at, BASE, CAP, SLANT, right)).toBe(BASE)
+    expect(liftPitch(at, BASE, CAP, SLANT, right, false, aside)).toBeGreaterThan(BASE)
+  })
+
   it('⚠️ 216번도로 굴 앞 — 지금 각에서는 머리도 안 보이고, 오른 각에서는 무릎부터 보인다', () => {
     expect(sees(BASE, 1.35, route216)).toBe(false)
     const deg = liftPitch(at, BASE, CAP, SLANT, route216)

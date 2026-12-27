@@ -995,8 +995,10 @@ if (ACTS.has('2')) {
         const open = await frameWindow(page, 0, async () => {
           await waitAsync(async () => {
             const m = await import('/src/state/battleStore.ts')
-            const p = m.useBattleStore.getState().phase
-            return p === 'running' || p === 'over'
+            const s = m.useBattleStore.getState()
+            // 돌기 시작해도 무대가 서기 전에는 「배틀 준비 중」 막이 덮고 있다. 그때 재면 막 뒤의 덜 선 무대를 잰다 —
+            // 운하 체육관이 삼각형 0.1k로 찍혔다. 무대가 못 서도 게임이 시한을 두고 막을 걷으므로 끝없이 기다리지 않는다
+            return s.phase === 'over' || (s.phase === 'running' && s.sceneReady)
           }, null, 60_000).catch(() => { /* 안 열리면 아래에서 떨어진다 */ })
           extra.battleReady = await settle()
         })

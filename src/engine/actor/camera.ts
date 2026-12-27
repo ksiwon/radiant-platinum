@@ -82,16 +82,18 @@ const THIRD_PITCH = Math.atan2(THIRD.height, THIRD.distance) / DEG
 const lift = freshLift()
 
 /**
- * 바깥에서 **땅이 주인공을 가리면 그만큼 올린** 렌즈 (`cameraLift`). 가리는 것이 없으면 기본 렌즈 그대로다.
+ * 바깥과 굴에서 **땅이 주인공을 가리면 그만큼 올린** 렌즈 (`cameraLift`). 가리는 것이 없으면 기본 렌즈 그대로다.
  *
- * 신오 바깥(행렬 0)에서만 한다. 방과 굴은 제 렌즈와 물림이 따로 있다. 상한은 그 맵의 원작 내림각이다
+ * 방은 제 렌즈가 따로 있어 안 한다(`roomLens`). 굴은 카메라를 통로 안으로 물리므로(`clampToRoom`) 물린 자리에서 잰다.
+ * 상한은 그 맵의 원작 내림각이다
  */
-function outdoorLens(p: Vector3, delta: number): { distance: number, height: number, damping: number } {
+function landLens(p: Vector3, delta: number, box: RoomBox | null): { distance: number, height: number, damping: number } {
   const top = cameraSystem.landTop
   const header = mapById(mapWorld.mapId)
-  if (top === null || header === null || header.matrix !== 0) { lift.pitch = null; return THIRD }
+  if (top === null || header === null) { lift.pitch = null; return THIRD }
   const cap = FIELD_CAMERA_PITCH[header.camera] ?? FIELD_CAMERA_PITCH[0]!
-  const deg = stepLift(lift, p, delta, !placeReady, THIRD_PITCH, cap, THIRD_SLANT, top)
+  const seat = box === null ? undefined : (eye: { x: number, z: number }): void => { clampToRoom(eye, box, ROOM_MARGIN) }
+  const deg = stepLift(lift, p, delta, !placeReady, THIRD_PITCH, cap, THIRD_SLANT, top, seat)
   return deg === THIRD_PITCH ? THIRD : holdLens(deg)
 }
 
@@ -235,7 +237,7 @@ const ROOM_MARGIN = 1
  * ⚠️ **조각이 여유의 두 배보다 좁으면 가운데에 놓는다.** 안 그러면 양쪽에서
  * 물려 카메라가 상자 밖으로 튕겨 나간다
  */
-export function clampToRoom(goal: Vector3, box: RoomBox | null, margin: number): Vector3 {
+export function clampToRoom<T extends { x: number, z: number }>(goal: T, box: RoomBox | null, margin: number): T {
   if (box === null) return goal
   const span = (lo: number, hi: number, v: number): number => {
     const a = lo + margin, b = hi - margin
@@ -281,6 +283,17 @@ export function roomAt(rooms: readonly RoomBox[], x: number, z: number): RoomBox
     if (near > 0 && d < near) { near = d; best = r }
   }
   return best
+}
+
+/**
+ * 굴에서 카메라를 물릴 통로 토막. 주인공이 그 토막의 남쪽 끝보다 앞에 섰으면 `null`이다.
+ *
+ * ⚠️ **옆 토막으로 물리면 카메라가 주인공을 앞질러 간다.** 강철섬 굴 세 곳(맵 291 · 293 · 294)의 바위 밑 아홉 칸은 저를 품은 토막이
+ * 없어 북쪽 옆 토막이 뽑혔고, 카메라가 주인공보다 2.5칸 북쪽 바위 속에 들어가 화면에 바위 속만 보였다
+ */
+export function hallAt(rooms: readonly RoomBox[], x: number, z: number): RoomBox | null {
+  const box = roomAt(rooms, x, z)
+  return box !== null && z > box.maxZ ? null : box
 }
 
 /**
@@ -600,7 +613,7 @@ export const cameraSystem = {
    */
   eyeProbe: null as ((head: Vector3, dir: Vector3, reach: number) => Vector3 | null) | null,
 
-  /** 바깥에 그려진 땅의 윗면 높이. 씬이 꽂는다 (`scene/fieldCamera`의 `landProbe`). 꽂혀 있지 않으면 카메라는 안 오른다 */
+  /** 바깥과 굴에 그려진 땅의 윗면 높이. 씬이 꽂는다 (`scene/fieldCamera`의 `landProbe`). 꽂혀 있지 않으면 카메라는 안 오른다 */
   landTop: null as LandTop | null,
 
   /**
@@ -694,8 +707,9 @@ export const cameraSystem = {
       // 카메라가 홱 도는 자리 스물여섯 곳이 각을 더한다 (PARITY §6.10) —
       // 원작도 `baseAngle`에 구역 각을 더하는 꼴이라 밑각이 맞아야 이것도 맞는다
       const room = inDistortion ? null : roomLens()
+      const box = inDistortion ? null : (room === null ? hallAt : roomAt)(cameraSystem.rooms, p.x, p.z)
       const hold = cameraSystem.pitchHold
-      const lens = inDistortion ? DISTORTION_THIRD : hold !== null ? holdLens(hold) : room ?? outdoorLens(p, delta)
+      const lens = inDistortion ? DISTORTION_THIRD : hold !== null ? holdLens(hold) : room ?? landLens(p, delta, box)
       const swing = distortionBridge.cameraSwing?.() ?? null
       if (swing === null || (swing.x === 0 && swing.y === 0)) {
         tilted(0, lens.height, lens.distance, offset)
@@ -731,7 +745,6 @@ export const cameraSystem = {
       // 조각은 방이 아니라 **통로 토막**이라 바닥 끝이 엉터리로 잡힌다 —
       // 어긋난 동굴(맵 209)에서 6×4 조각이 뽑혀 겨눔이 16칸이나 밀렸고 화면의
       // 89.2%가 검었다. 굴에서는 예전처럼 **자리를 물리는** 편이 낫다(41.6%)
-      const box = inDistortion ? null : roomAt(cameraSystem.rooms, p.x, p.z)
       if (box !== null && swing === null && room !== null) {
         const height = goal.y - p.y
         const arm = Math.hypot(goal.x - p.x, goal.z - p.z)

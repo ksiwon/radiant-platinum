@@ -182,6 +182,14 @@ describe('그려진 땅의 높이', () => {
     expect(top(50, 50)).toBeNull()
   })
 
+  it('굴의 바위 뚜껑은 안 센다 — 주인공을 가리면 스스로 흐려진다', () => {
+    const s = new Scene()
+    const cap = slab('M_C_001_Ground_05_02', 8)
+    cap.userData.cap = true
+    s.add(slab('M_C_001_Ground_05_01', 2), cap)
+    expect(landProbe(() => s, () => 0)(5, 5)).toBeCloseTo(2, 5)
+  })
+
   it('늦게 선 땅도 다시 모을 때 잡힌다', () => {
     const s = new Scene()
     let now = 0

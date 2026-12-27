@@ -29,7 +29,7 @@ import { useNavigate } from 'react-router'
 import { loadUiText, MAIN_MENU } from '../../data/uiTextBank'
 import type { DexLists } from '../../engine/pokemon/dexSort'
 import { readAutosaveDetailed, readReportDetailed, readSaveTimes } from '../../state/report'
-import { refusalWhy } from '../../state/writerLock'
+import { refusalWhy, whenWritable } from '../../state/writerLock'
 import { useMenuStore } from '../../state/menuStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { APP_ROOT } from '../../data/assetBase'
@@ -266,6 +266,10 @@ function TitleMenu() {
   const [autoState, setAutoState] = useState<'reading' | NewerAuto>('reading')
   /** 두 칸을 다시 읽게 하는 손잡이 — 이어하기가 실패했을 때 화면이 본 것이 옛것이다 */
   const [reread, setReread] = useState(0)
+  /** 두 칸을 읽을 때 적혀 있던 시각 — 그 뒤에 다른 탭이 썼는지 「시작」이 견준다 */
+  const slotsAt = useRef<{ report: number | null, auto: number | null } | null>(null)
+  /** 「시작」을 누르고 답을 기다리는 중 */
+  const starting = useRef(false)
   /** 저장돼 있지만 **이 판이 못 읽는** 리포트. 없는 것과 다른 일이다 */
   const [unreadable, setUnreadable] = useState<StoredFault | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -404,6 +408,7 @@ function TitleMenu() {
       setUnreadable(got.kind === 'unreadable' ? got.reason.kind : null)
     }).catch(() => { if (alive) setReport(null) })
     void readSaveTimes().then(async (at) => {
+      if (alive) slotsAt.current = at
       const newer = at.auto !== null && (at.report === null || at.auto > at.report)
       const got = newer ? await readAutosaveDetailed(SAVE_VERSION) : null
       if (!alive) return
@@ -441,16 +446,31 @@ function TitleMenu() {
    * 읽은 뒤에 리포트가 사라졌으면(다른 탭이 지웠다 · 못 읽게 됐다) 빈 판으로 필드에 섰다. 들머리의 문지기(`app/PlayRoute`)가
    * 그 판을 다시 돌려보내긴 하지만, 여기서 먼저 말해 주는 쪽이 낫다 — 무슨 일인지와 할 일을 적을 수 있다
    */
+  const startFresh = async (): Promise<void> => {
+    // 방금 닫은 탭이 저장소를 아직 쥐고 있을 수 있다 — 놓을 때까지 잠깐 기다린 뒤에만 다른 탭이 열려 있다고 말한다
+    if (!await whenWritable()) { setNotice(refusalWhy()); return }
+    // 그 탭이 닫히며 자동 저장을 남겼으면 화면이 본 것은 옛것이다. 모르고 지우지 않게 다시 읽고 한 번 묻는다
+    const seen = slotsAt.current
+    const now = await readSaveTimes()
+    if (seen !== null && (now.report !== seen.report || now.auto !== seen.auto)) {
+      slotsAt.current = now
+      setReread((n) => n + 1)
+      askNew()
+      return
+    }
+    // 지우기 전에 백업을 시도한다 — 스토어가 알아서 한다 (IMPORT.md §11-8)
+    const ok = await useSaveStore.getState().resetSave()
+    // 다른 탭이 저장소를 쥐고 있으면 지우지 않았다 — 인트로로 보내면 이 탭에서는 저장도 못 하는 새 모험이 된다
+    if (ok) void navigate('/intro')
+    else setNotice(refusalWhy())
+  }
   const go = (fresh: boolean): void => {
     void protectInstall(true)
     const save = useSaveStore.getState()
     if (fresh) {
-      // 지우기 전에 백업을 시도한다 — 스토어가 알아서 한다 (IMPORT.md §11-8)
-      void save.resetSave().then((ok) => {
-        // 다른 탭이 저장소를 쥐고 있으면 지우지 않았다 — 인트로로 보내면 이 탭에서는 저장도 못 하는 새 모험이 된다
-        if (ok) void navigate('/intro')
-        else setNotice(refusalWhy())
-      }).catch(storageDead)
+      if (starting.current) return
+      starting.current = true
+      void startFresh().catch(storageDead).finally(() => { starting.current = false })
       return
     }
     setLeaving(true)
