@@ -12,6 +12,9 @@ export type { InstallManifest }
 
 export const INSTALL_FILE = 'install.json'
 
+/** 기록을 확인하는 걸음 — 읽기 · 검사할 코드 받기 · 검사. 부팅이 어디서 기다리는지 적을 때 듣는다 (`app/boot`) */
+type RecordStep = 'record' | 'schema' | 'check'
+
 const decoder = new TextDecoder()
 
 export async function readJson(store: WritablePackStore, path: string): Promise<unknown | undefined> {
@@ -27,11 +30,16 @@ export async function readJson(store: WritablePackStore, path: string): Promise<
  * 모양이 다른 것은 "무언가 잘못됐다"다 — 화면이 할 말이 다르고, 후자는
  * 리포트를 건드리지 않은 채 다시 설치를 요구해야 한다
  */
-export async function readInstall(store: WritablePackStore): Promise<ReadResult<InstallManifest>> {
+export async function readInstall(
+  store: WritablePackStore, step?: (at: RecordStep) => void,
+): Promise<ReadResult<InstallManifest>> {
+  step?.('record')
   const raw = await readJson(store, INSTALL_FILE)
   if (raw === undefined) return { kind: 'none' }
   if (raw === null) return { kind: 'invalid', why: '설치 기록(install.json)을 JSON으로 읽을 수 없습니다' }
+  step?.('schema')
   const { parseManifest } = await import('./manifestSchema')
+  step?.('check')
   return parseManifest(raw)
 }
 
@@ -45,8 +53,10 @@ export async function readInstall(store: WritablePackStore): Promise<ReadResult<
  * 보는 것은 넷뿐이고 전부 파일 하나 읽는 값이다 — 기록의 모양, 도장, 산출물
  * 판, 필수 그룹. 여기서 통과하면 원본은 두 번 다시 안 묻는다
  */
-export async function installReady(store: WritablePackStore): Promise<InstallManifest | null> {
-  const got = await readInstall(store)
+export async function installReady(
+  store: WritablePackStore, step?: (at: RecordStep) => void,
+): Promise<InstallManifest | null> {
+  const got = await readInstall(store, step)
   if (got.kind !== 'ok') return null
   if (got.value.state !== 'ready') return null
   // ⚠️ 도장이 없으면 완료가 아니다. `state`만 보고 믿으면, 마지막 검증 전에

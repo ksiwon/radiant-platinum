@@ -14,6 +14,7 @@ import { worldState } from '../../state/worldState'
 import { mapById, world as mapWorld } from '../map/world'
 import { distortionBridge } from '../world/distortion'
 import { surfaceQuaternion, turnQuaternion } from './distortionSurface'
+import { freshLift, stepLift, type LandTop } from './cameraLift'
 import { cutInFrame } from '../battle/encounterCutIn'
 
 /** 카메라 각을 도는 축 둘. 판 좌표라 기울이기 **전에** 돌린다 */
@@ -70,9 +71,28 @@ export const SPEAR_PITCH_DEG = FIELD_CAMERA_PITCH[5]!
  * 3인칭 기본 렌즈의 빗변을 지키고 **내림각만** 갈아 끼운 렌즈 — `cameraSystem.pitchHold`가 켜진 동안 쓴다
  */
 function holdLens(deg: number): { distance: number, height: number, damping: number } {
-  const slant = Math.hypot(THIRD.distance, THIRD.height)
   const rad = (deg * Math.PI) / 180
-  return { distance: slant * Math.cos(rad), height: slant * Math.sin(rad), damping: THIRD.damping }
+  return { distance: THIRD_SLANT * Math.cos(rad), height: THIRD_SLANT * Math.sin(rad), damping: THIRD.damping }
+}
+
+/** 3인칭 기본 렌즈의 빗변(타일)과 내림각(도) */
+const THIRD_SLANT = Math.hypot(THIRD.distance, THIRD.height)
+const THIRD_PITCH = Math.atan2(THIRD.height, THIRD.distance) / DEG
+
+const lift = freshLift()
+
+/**
+ * 바깥에서 **땅이 주인공을 가리면 그만큼 올린** 렌즈 (`cameraLift`). 가리는 것이 없으면 기본 렌즈 그대로다.
+ *
+ * 신오 바깥(행렬 0)에서만 한다. 방과 굴은 제 렌즈와 물림이 따로 있다. 상한은 그 맵의 원작 내림각이다
+ */
+function outdoorLens(p: Vector3, delta: number): { distance: number, height: number, damping: number } {
+  const top = cameraSystem.landTop
+  const header = mapById(mapWorld.mapId)
+  if (top === null || header === null || header.matrix !== 0) { lift.pitch = null; return THIRD }
+  const cap = FIELD_CAMERA_PITCH[header.camera] ?? FIELD_CAMERA_PITCH[0]!
+  const deg = stepLift(lift, p, delta, !placeReady, THIRD_PITCH, cap, THIRD_SLANT, top)
+  return deg === THIRD_PITCH ? THIRD : holdLens(deg)
 }
 
 /**
@@ -580,6 +600,9 @@ export const cameraSystem = {
    */
   eyeProbe: null as ((head: Vector3, dir: Vector3, reach: number) => Vector3 | null) | null,
 
+  /** 바깥에 그려진 땅의 윗면 높이. 씬이 꽂는다 (`scene/fieldCamera`의 `landProbe`). 꽂혀 있지 않으면 카메라는 안 오른다 */
+  landTop: null as LandTop | null,
+
   /**
    * 다음 프레임의 기울기를 **돌리지 말고 그대로** 잡는다.
    *
@@ -672,7 +695,7 @@ export const cameraSystem = {
       // 원작도 `baseAngle`에 구역 각을 더하는 꼴이라 밑각이 맞아야 이것도 맞는다
       const room = inDistortion ? null : roomLens()
       const hold = cameraSystem.pitchHold
-      const lens = inDistortion ? DISTORTION_THIRD : hold !== null ? holdLens(hold) : room ?? THIRD
+      const lens = inDistortion ? DISTORTION_THIRD : hold !== null ? holdLens(hold) : room ?? outdoorLens(p, delta)
       const swing = distortionBridge.cameraSwing?.() ?? null
       if (swing === null || (swing.x === 0 && swing.y === 0)) {
         tilted(0, lens.height, lens.distance, offset)

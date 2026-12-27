@@ -264,6 +264,83 @@ export function probeEye(
   return out.copy(shot.out)
 }
 
+/** 땅과 절벽의 재질. 집 · 나무 · 다리는 뺀다 — 그것들은 카메라를 가리면 흐려진다 (`fieldFade` · `PropFade`) */
+const LAND = /Cliff|RockTop|Ground|Soil|Sand|Asphalt|Footpath|Sidewalk|M_R_217_Rock/
+/** 땅 메시를 다시 모으는 간격(ms). 지역 glb가 늦게 서므로 한 번 모으고 말 수 없다 */
+const LAND_AGE = 500
+/** 재어 둔 칸의 한 변(타일)과 쥐고 있을 칸 수 */
+const LAND_CELL = 0.25
+const LAND_CELLS_MAX = 20_000
+const SKY = 200
+const DOWN = new Vector3(0, -1, 0)
+
+/** 땅 메시와 그것이 덮는 자리. 지역 하나의 땅이 수십 조각이라, 한 칸을 잴 때 그 칸 위의 조각만 쏜다 */
+interface Land { mesh: Mesh, x0: number, x1: number, z0: number, z1: number }
+
+const cover = new Box3()
+
+function landOf(mesh: Mesh): Land {
+  const own = mesh as Mesh & { isInstancedMesh?: boolean, boundingBox?: Box3 | null, computeBoundingBox?: () => void }
+  if (own.isInstancedMesh === true) {
+    if (own.boundingBox == null) own.computeBoundingBox?.()
+    if (own.boundingBox != null) cover.copy(own.boundingBox)
+  } else {
+    if (mesh.geometry.boundingBox === null) mesh.geometry.computeBoundingBox()
+    if (mesh.geometry.boundingBox !== null) cover.copy(mesh.geometry.boundingBox)
+  }
+  cover.applyMatrix4(mesh.matrixWorld)
+  return { mesh, x0: cover.min.x, x1: cover.max.x, z0: cover.min.z, z1: cover.max.z }
+}
+
+/**
+ * 바깥에 **그려진 땅의 윗면 높이**를 재는 자 (`cameraSystem.landTop`).
+ *
+ * 걷는 높이(BDHC)로는 못 잰다 — 절벽 비탈에는 판이 없거나 그림과 다르다. 그려진 메시에 위에서 아래로 쏜다.
+ * 한 번 잰 칸은 쥐어 두고, 서 있는 땅 메시가 바뀌면 버린다
+ */
+export function landProbe(scene: () => Object3D | null, now: () => number): (x: number, z: number) => number | null {
+  let lands: Land[] = []
+  let seen = -Infinity
+  const known = new Map<number, number | null>()
+  const head = new Vector3()
+  const gather = (root: Object3D): void => {
+    const found: Land[] = []
+    const visit = (o: Object3D): void => {
+      if (!o.visible) return
+      const mesh = o as Mesh & { isSkinnedMesh?: boolean, isBatchedMesh?: boolean }
+      if (mesh.isMesh === true && mesh.isSkinnedMesh !== true && mesh.isBatchedMesh !== true) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        if (mats.some((m) => LAND.test(m.name) && blocksEye(m))) found.push(landOf(mesh))
+      }
+      for (const c of o.children) visit(c)
+    }
+    visit(root)
+    if (found.length !== lands.length || found.some((l, i) => l.mesh !== lands[i]?.mesh)) known.clear()
+    lands = found
+  }
+  return (x, z) => {
+    const root = scene()
+    if (root === null) return null
+    if (now() - seen > LAND_AGE) { gather(root); seen = now() }
+    const cx = Math.floor(x / LAND_CELL), cz = Math.floor(z / LAND_CELL)
+    const key = cz * 1_000_000 + cx
+    const had = known.get(key)
+    if (had !== undefined) return had
+    if (known.size >= LAND_CELLS_MAX) known.clear()
+    shot.head.copy(head.set((cx + 0.5) * LAND_CELL, SKY, (cz + 0.5) * LAND_CELL))
+    shot.reach = SKY * 2
+    shot.best = Infinity
+    tip.copy(DOWN).multiplyScalar(shot.reach).add(head)
+    span.makeEmpty().expandByPoint(head).expandByPoint(tip)
+    for (const l of lands) if (head.x >= l.x0 && head.x <= l.x1 && head.z >= l.z0 && head.z <= l.z1) castMesh(l.mesh)
+    const y = shot.best === Infinity ? null : shot.out.y
+    known.set(key, y)
+    return y
+  }
+}
+
+cameraSystem.landTop = landProbe(() => sceneRefs.stage.scene, () => performance.now())
+
 const eyeHitPoint = new Vector3()
 cameraSystem.eyeProbe = (head, dir, reach) =>
   probeEye(sceneRefs.stage.scene, sceneRefs.player, head, dir, reach, eyeHitPoint)

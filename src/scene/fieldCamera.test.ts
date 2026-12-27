@@ -11,7 +11,7 @@ import {
 } from 'three'
 import { cameraSystem, FIELD_FOV, FIELD_NEAR } from '../engine/actor/camera'
 import { sceneRefs } from './sceneRefs'
-import { fieldCamera, makeFieldCamera, probeEye } from './fieldCamera'
+import { fieldCamera, landProbe, makeFieldCamera, probeEye } from './fieldCamera'
 
 describe('필드 카메라', () => {
   it('투영이 유한하다 — 크기를 아직 모르는 채로도', () => {
@@ -161,5 +161,35 @@ describe('1인칭 눈 앞을 막은 것', () => {
     } finally {
       sceneRefs.stage.scene = was
     }
+  })
+})
+
+// 바깥 땅의 윗면 (`cameraSystem.landTop`) — 카메라가 절벽에 묻히지 않게 재는 자다
+describe('그려진 땅의 높이', () => {
+  const named = (name: string): MeshBasicMaterial => { const m = new MeshBasicMaterial(); m.name = name; return m }
+  const slab = (name: string, y: number): Mesh => {
+    const m = new Mesh(new PlaneGeometry(10, 10).rotateX(-Math.PI / 2), named(name))
+    m.position.set(5, y, 5)
+    m.updateMatrixWorld(true)
+    return m
+  }
+
+  it('겹친 땅에서는 위의 것이고, 집 지붕은 안 센다', () => {
+    const s = new Scene()
+    s.add(slab('M_C_001_Ground_01_01', 2), slab('M_C_001E_Cliff_01_01S', 6), slab('M_T_005_House_01', 9))
+    const top = landProbe(() => s, () => 0)
+    expect(top(5, 5)).toBeCloseTo(6, 5)
+    expect(top(50, 50)).toBeNull()
+  })
+
+  it('늦게 선 땅도 다시 모을 때 잡힌다', () => {
+    const s = new Scene()
+    let now = 0
+    const top = landProbe(() => s, () => now)
+    expect(top(5, 5)).toBeNull()
+    s.add(slab('M_C_001_Ground_01_01', 3))
+    expect(top(5, 5)).toBeNull()
+    now = 1000
+    expect(top(5, 5)).toBeCloseTo(3, 5)
   })
 })

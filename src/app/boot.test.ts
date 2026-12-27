@@ -277,6 +277,30 @@ describe('공개판 + 설치본 없음', () => {
   })
 })
 
+describe('부팅이 지나온 걸음', () => {
+  const dataset: Record<string, string> = {}
+  const steps = (): string[] => (dataset.bootSteps ?? '').split(' ').map((s) => s.split('@')[0]!)
+  beforeEach(() => { vi.stubGlobal('document', { documentElement: { dataset } }) })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('설치본으로 열면 기록을 읽고 검사한 걸음이 차례로 남는다', async () => {
+    const s = await installed('ko')
+    await boot({ ...prod(s.root), probeOpfs: () => Promise.resolve() })
+    expect(steps()).toEqual(['storage', 'record', 'schema', 'check', 'done'])
+  })
+
+  it('⚠️ 멈춰 있는 동안에도 어디서 기다리는지 읽힌다', async () => {
+    let open = (): void => {}
+    const going = boot({
+      ...prod(memoryPackStore()), probeOpfs: () => new Promise((done) => { open = done }),
+    })
+    expect(steps()).toEqual(['storage'])
+    open()
+    await going
+    expect(steps().at(-1)).toBe('done')
+  })
+})
+
 describe('설치 직후', () => {
   it('⚠️ 다시 켜지 않고 그 자리에서 OPFS로 넘어간다', async () => {
     // 미설치 상태로 시작

@@ -278,8 +278,19 @@ const bootTag = (page) => page.evaluate(() => document.documentElement.dataset.b
  * 안 오면 **그때 화면에 뭐가 있었는지**를 같이 적는다 (`where`)
  */
 async function waitBoot(page) {
-  await where(page, () => document.documentElement.dataset.boot !== undefined,
-    '부팅 갈래(data-boot)가 안 정해졌다', 20_000)
+  try {
+    await where(page, () => document.documentElement.dataset.boot !== undefined,
+      '부팅 갈래(data-boot)가 안 정해졌다', 20_000)
+  } catch (e) {
+    // 무엇을 기다리다 떨어졌는지 남긴다 — 화면 글은 「준비하는 중…」뿐이다
+    const at = await page.evaluate(() => {
+      const { bootSteps } = document.documentElement.dataset
+      const chunks = performance.getEntriesByType('resource').map((r) => r.name.split('/').pop())
+      return `걸음 ${bootSteps ?? '없음'} · 서비스 워커 ${navigator.serviceWorker?.controller ? '거침' : '안 거침'}`
+        + ` · 마지막으로 받은 것 ${chunks.slice(-3).join(', ')}`
+    }).catch((why) => `못 읽었다: ${String(why.message).slice(0, 80)}`)
+    throw new Error(`${at} · ${e.message}`)
+  }
   return bootTag(page)
 }
 

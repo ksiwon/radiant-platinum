@@ -125,7 +125,30 @@ function bootEnv(): BootEnv {
  * 문제였다
  */
 export async function boot(env: BootEnv = bootEnv()): Promise<BootState> {
-  return mark(await decide(env))
+  const step = bootSteps()
+  const state = await decide(env, step)
+  step('done')
+  return mark(state)
+}
+
+/** 부팅이 이보다 오래(ms) 걸리면 지나온 걸음을 콘솔에도 남긴다 */
+const SLOW_BOOT = 5000
+
+/**
+ * 부팅이 지나온 걸음과 시각을 적는다 — `<html data-boot-steps="storage@0 record@12 schema@40 check@95 done@97">`.
+ *
+ * ⚠️ 설치본이 있는데 「준비하는 중…」이 20초를 넘긴 판이 두 번 있었고, 무엇을 기다렸는지 남은 것이 없었다 (REPAIR §204).
+ * 멈춰 있는 동안에도 마지막 걸음이 읽혀야 하므로 끝에 한 번이 아니라 걸음마다 적는다
+ */
+function bootSteps(): (at: string) => void {
+  const from = performance.now()
+  const walked: string[] = []
+  return (at) => {
+    const ms = Math.round(performance.now() - from)
+    walked.push(`${at}@${String(ms)}`)
+    if (typeof document !== 'undefined') document.documentElement.dataset.bootSteps = walked.join(' ')
+    if (at === 'done' && ms > SLOW_BOOT) console.warn(`[boot] ${walked.join(' ')}`)
+  }
 }
 
 /**
@@ -150,7 +173,7 @@ function mark(state: BootState): BootState {
   return state
 }
 
-async function decide(env: BootEnv): Promise<BootState> {
+async function decide(env: BootEnv, step: (at: string) => void): Promise<BootState> {
   if (env.dev && env.preferOpfs !== true) {
     // 개발판은 기존 raw 산출물을 그대로 쓴다 (COPYRIGHT.md §5). 이 동작을
     // 보존하는 것이 전환의 첫 조건이다
@@ -164,6 +187,7 @@ async function decide(env: BootEnv): Promise<BootState> {
   }
 
   if (env.probeOpfs) {
+    step('storage')
     try {
       await env.probeOpfs()
     } catch (e) {
@@ -177,7 +201,7 @@ async function decide(env: BootEnv): Promise<BootState> {
   }
 
   const root = env.rootStore ?? opfsPackStore(OPFS_ROOT)
-  const manifest = await installReady(root)
+  const manifest = await installReady(root, step)
   if (!manifest) {
     // ⚠️ **HTTP로 안 되돌아간다.** 왜 설치 화면인지만 정해서 넘긴다
     setAssetProvider(absentAssetProvider())
