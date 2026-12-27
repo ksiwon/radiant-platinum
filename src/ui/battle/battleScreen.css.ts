@@ -57,6 +57,9 @@ export const field = style({
   pointerEvents: 'none',
 })
 
+/** 교체 화면이 떠 있는 동안 뒤의 판 · 글창 · 키 안내를 숨긴다. 자리는 그대로 둔다 */
+export const away = style({ visibility: 'hidden' })
+
 /** 상대 묶음 — 왼쪽 위. 공 줄 탭 → 판 → (더블) 둘째 판 순으로 아래로 쌓는다 */
 export const foeSlot = style({
   position: 'absolute',

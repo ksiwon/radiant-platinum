@@ -545,6 +545,12 @@ export function BattleScreen() {
 
   const lookedMove = factsOpen && lookMove !== null ? extras?.move(lookMove) : undefined
 
+  /** 교체 화면이 떠 있는가. 그동안 무대의 판 · 글창 · 키 안내는 숨긴다 — 창 사이로 반쯤 잘려 비쳤다 */
+  const pageUp = !reading && shiftAsk === null && phase !== 'over' && actions.length > 0
+  const switchUp = pageUp && (forced || page === 'party')
+  /** 가방은 왼쪽 무대를 비워 두므로 상대 판은 남기고 글창과 키 안내만 숨긴다 */
+  const bagUp = pageUp && !forced && page === 'bag'
+
   // 검은 막은 이 트리 안에 **한 번만** 마운트되어야 한다. loading과 running을
   // 서로 다른 return으로 나누면 그때마다 다시 마운트되어 두 번 깜빡인다
   return (
@@ -579,8 +585,7 @@ export function BattleScreen() {
         누구를 내보낼까. **화면 전체를 덮는다** — 파티 여섯과 고른 한 마리의
         속사정을 나란히 놓아야 교체를 결정할 근거가 화면에 있다 (§2.5)
       */}
-      {!reading && shiftAsk === null && phase !== 'over'
-        && (forced || page === 'party') && actions.length > 0 && (
+      {switchUp && (
         <SwitchScreen
           actions={switchActions} party={party} roster={roster}
           names={names && extras ? { ...names, ...extras } : null}
@@ -596,8 +601,7 @@ export function BattleScreen() {
         회복약을 열 종류 들고 다닐 때 아무것도 안 보이고, 무엇보다 도구는
         대부분 "누구에게" 를 물어야 한다 — 그 파티 화면이 교체와 같은 카드다
       */}
-      {!reading && shiftAsk === null && phase !== 'over'
-        && !forced && page === 'bag' && actions.length > 0 && (
+      {bagUp && (
         <BattleBag
           wild={kind === 'wild'} party={party} roster={roster} names={names}
           askKey={asking?.key}
@@ -608,7 +612,7 @@ export function BattleScreen() {
           {...(ally !== null ? { bagOverride: TUTORIAL_BAG } : {})}
         />
       )}
-      <div className={css.field}>
+      <div className={switchUp ? `${css.field} ${css.away}` : css.field}>
         {/*
           날씨 · 필드 띠는 **있을 때만** 선다 (`FieldStrip`). 이름은 기술 이름(롬)이다
         */}
@@ -678,7 +682,7 @@ export function BattleScreen() {
         </div>
       </div>
 
-      <div className={css.console_}>
+      <div className={switchUp || bagUp ? `${css.console_} ${css.away}` : css.console_}>
         {/* 로그는 판이 아니라 글이다. 무대를 가리지 않게 상자를 없앴다 */}
         {/* 강습 동안에도 글 넘기기는 산다 (`TutorialPilot`의 `data-pilot-pass`) */}
         <div className={css.log} onClick={tapLog} data-pilot-pass>

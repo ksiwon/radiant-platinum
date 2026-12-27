@@ -244,6 +244,8 @@ export const detail = style({
   gap: GAP.small,
   padding: `${GAP.base}px ${GAP.wide}px`,
   borderTop: RULE,
+  // 낮은 화면에서는 설명이 바닥 줄 밑으로 잘린다 — 이름 옆으로 옮긴다
+  '@media': { '(max-height: 499px)': { flexDirection: 'row', gap: GAP.loose } },
 })
 
 /** 아이콘 64(2×)와 그 밑 그늘 · 이름 · 상태 줄 */
@@ -252,6 +254,7 @@ export const hero = style({
   alignItems: 'center',
   gap: GAP.wide,
   minWidth: 0,
+  '@media': { '(max-height: 499px)': { alignSelf: 'flex-start', flex: '0 0 auto' } },
 })
 
 export const art = style({
@@ -303,6 +306,7 @@ export const text = style({
   fontSize: TEXT.small,
   lineHeight: 1.6,
   whiteSpace: 'pre-line',
+  minWidth: 0,
 })
 
 // ── 대상 단: 고른 도구 한 줄(잠김) ───────────────────────────────────────────

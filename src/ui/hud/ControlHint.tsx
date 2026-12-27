@@ -15,6 +15,7 @@ import { typingInto } from '../../engine/input/keys'
 import { useBattleStore } from '../../state/battleStore'
 import { useMenuStore } from '../../state/menuStore'
 import { useGameLocale } from '../../state/optionsStore'
+import { useRestoreStore } from '../../state/restoreStore'
 import { usePad } from '../common/usePad'
 import * as css from './controlHint.css'
 
@@ -83,4 +84,10 @@ export function ControlHint() {
       )}
     </div>
   )
+}
+
+/** 저장한 자리를 세우는 덮개(`RestoreScreen`)보다 앞에 서므로 그동안은 안 그린다 */
+export function ControlHintWhenOpen() {
+  const covered = useRestoreStore((s) => s.phase === 'idle' || s.phase === 'loading')
+  return covered ? null : <ControlHint />
 }

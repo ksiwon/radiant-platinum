@@ -16,7 +16,7 @@ import { useSaveStore } from '../state/saveStore'
 import { readSaveTimes } from '../state/report'
 import { useRendererStore } from '../state/rendererStore'
 import { useSessionStore } from '../state/sessionStore'
-import { ControlHint } from '../ui/hud/ControlHint'
+import { ControlHintWhenOpen } from '../ui/hud/ControlHint'
 import { CurrencyWindow } from '../ui/field/CurrencyWindow'
 import { SaveInfoWindow } from '../ui/field/SaveInfoWindow'
 import { MessageBox } from '../ui/field/MessageBox'
@@ -145,7 +145,7 @@ function PlayField() {
       <HmCutInOverlay />
       <CutInOverlay />
       <PoketchWidget />
-      <ControlHint />
+      <ControlHintWhenOpen />
       <MenuLayer />
       <EasyChatAskLayer />
       {/*
