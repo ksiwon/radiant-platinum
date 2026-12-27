@@ -11,7 +11,7 @@ const run = arg('run', '1')
 const out = arg('out', `.audit/probe-freeze-${cp}-${run}.json`)
 const vite = await startVite(await freePort())
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(600_000)
 const consoleLog = []
 page.on('console', (m) => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning' || t.includes('[fx]') || t.includes('배틀')) consoleLog.push([Date.now(), m.type(), t.slice(0, 300)]) })

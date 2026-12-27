@@ -18,7 +18,7 @@ const SAVE = flag('save', '.audit/journey/probe-league.rpsave')
 const port = await freePort()
 const vite = await startVite(port, 'node_modules/.vite-hof')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.includes('--headed') })
-const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 160)}`) })
 const log = (what, v) => { console.log(`  ${what} — ${typeof v === 'string' ? v : JSON.stringify(v)}`) }
 const marks = () => page.evaluate(() => ({ ...document.documentElement.dataset, path: location.pathname }))

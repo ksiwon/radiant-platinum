@@ -53,7 +53,7 @@ const OUT = resolve(ROOT, 'shots/fxbattle', name)
 mkdirSync(OUT, { recursive: true })
 
 const browser = await chromium.launch({ args: gpuArgs(flag('gpu', 'webgpu')) })
-const page = await browser.newPage({ viewport: { width: 960, height: 640 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(240_000)
 const noise = []
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') noise.push(`${m.type()}: ${m.text().slice(0, 300)}`) })

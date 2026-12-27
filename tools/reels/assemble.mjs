@@ -736,7 +736,7 @@ async function main() {
   if (args.includes('--remix')) return remix()
   const cardsOnly = args.includes('--cards-only')
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: W, height: H }, deviceScaleFactor: 1 })
   const clips = []
   let missing = 0
   try {

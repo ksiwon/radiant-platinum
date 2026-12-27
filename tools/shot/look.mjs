@@ -88,7 +88,7 @@ const browser = await chromium.launch({
   // 한 자리에 열여섯 장을 찍어서 소프트웨어로는 몇 시간이 된다
   args: gpuArgs('gl'),
 })
-const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
 const noise = []
 page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') noise.push(`${m.type()}: ${m.text()}`)

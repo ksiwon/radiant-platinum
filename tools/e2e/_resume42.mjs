@@ -161,7 +161,7 @@ try {
   const port = await freePort()
   vite = await startVite(port, 'node_modules/.vite-resume42')
   browser = await chromium.launch({ args: gpuArgs(PROFILE), headless: !HEADED })
-  const page = await browser.newPage({ viewport: VIEW })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW })
   const noise = []
   page.on('pageerror', (e) => { noise.push(`pageerror ${String(e.message).slice(0, 400)}`) })
   page.on('console', (m) => {

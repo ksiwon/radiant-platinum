@@ -72,7 +72,7 @@ const out = { stamp: STAMP, save: SAVE, maps: MAPS, laps: LAPS, asked: BACKEND, 
 
 /** 사람이 세운 페이지 하나 — 같은 세이브를 정상 UI로 들인다 */
 async function bringIn(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   await page.addInitScript(SPY)
   page.on('pageerror', (e) => {
     out.errors.push(String(e.message).slice(0, 200))

@@ -212,7 +212,7 @@ const BROWSER_VERSION = browser.version()
 
 /** 새 컨텍스트 하나. OPFS도 캐시도 매번 새것이다 */
 async function fresh() {
-  const context = await browser.newContext({ serviceWorkers: 'allow' })
+  const context = await browser.newContext({ locale: 'ko-KR', serviceWorkers: 'allow' })
   const requests = []
   const errors = []
   context.on('request', (r) => { requests.push(r.url()) })
@@ -246,7 +246,7 @@ let installedCtx = null
 
 /** 설치본 프로필의 새 페이지 — `fresh()`와 같은 모양이고, 닫으면 페이지만 닫는다 */
 async function installedBox() {
-  installedCtx ??= await chromium.launchPersistentContext(INSTALLED_DIR, {
+  installedCtx ??= await chromium.launchPersistentContext(INSTALLED_DIR, { locale: 'ko-KR',
     args: ['--enable-precise-memory-info', ...GPU], serviceWorkers: 'allow',
   })
   const context = installedCtx

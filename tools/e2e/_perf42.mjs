@@ -94,8 +94,8 @@ async function measure(where, url, browser, install = false) {
   // 컨텍스트라 화면 크기를 만들 때 이미 줬다 — 여기서 또 주면 무시되거나 던진다
   const isContext = typeof browser.browser === 'function'
   const page = isContext
-    ? await browser.newPage()
-    : await browser.newPage({ viewport: { width: 960, height: 640 } })
+    ? await browser.newPage({ locale: 'ko-KR' })
+    : await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   const errors = []
   page.on('pageerror', (e) => { errors.push(String(e.message).slice(0, 200)) })
   page.on('console', (m) => {
@@ -222,7 +222,7 @@ try {
       mkdirSync(PROFILE, { recursive: true })
       // ⚠️ **개인 프로필이 아니다.** `userDataDir`가 `.audit/` 아래고, 여기
       // 담기는 것은 이 포트 출처의 OPFS뿐이다
-      installed = await chromium.launchPersistentContext(PROFILE, {
+      installed = await chromium.launchPersistentContext(PROFILE, { locale: 'ko-KR',
         args: gpuArgs('webgpu'),
         viewport: { width: 960, height: 640 },
       })

@@ -432,7 +432,7 @@ async function main() {
       const dir = resolve(OUT, take.id)
       rmSync(dir, { recursive: true, force: true })
       mkdirSync(dir, { recursive: true })
-      const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+      const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
       page.setDefaultNavigationTimeout(600_000)
       try {
         await jump(page, vite.url, take.cp)

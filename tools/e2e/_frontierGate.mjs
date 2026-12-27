@@ -13,7 +13,7 @@ const ROOT = resolve(import.meta.dirname, '../..')
 const args = process.argv.slice(2)
 const vite = await startVite(await freePort(), 'node_modules/.vite-pg')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.includes('--headed') })
-const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 160)}`) })
 const results = []
 const verdict = (name, ok, detail) => { results.push({ name, ok, detail }); console.log(`${ok ? '✓' : '✗'} ${name} — ${JSON.stringify(detail)}`) }

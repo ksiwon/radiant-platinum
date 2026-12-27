@@ -183,7 +183,7 @@ async function main() {
    * 때는 그쪽이 열 배 넘게 빠르다 (`tools/gpuFlags.mjs`)
    */
   const browser = await chromium.launch({ args: gpuArgs(flag('gpu', 'software')) })
-  const page = await browser.newPage({ viewport: DRIVE, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: DRIVE, deviceScaleFactor: 1 })
   // mac에서는 깃발로 WebGPU가 안 꺼진다 — `gl`이면 페이지 쪽에서 지운다 (journey와 같다 · `gpuFlags`의 `gpuInitScript`)
   const gpuInit = gpuInitScript(flag('gpu', 'software'))
   if (gpuInit) await page.addInitScript(gpuInit)

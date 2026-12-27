@@ -29,7 +29,7 @@ mkdirSync(OUT, { recursive: true })
 
 const vite = await startVite(await freePort(), 'node_modules/.vite-pg')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.includes('--headed') })
-const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 160)}`) })
 page.on('console', (m) => { if (m.type() === 'error') console.error(`  console ${m.text().slice(0, 200)}`) })
 const results = []

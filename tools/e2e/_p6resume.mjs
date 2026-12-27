@@ -7,7 +7,7 @@ import { pressContinue } from './titleContinue.mjs'
 process.chdir(ROOT)
 const vite = await startVite(await freePort(), 'node_modules/.vite-journey-p6')
 const browser = await chromium.launch({ args: [...gpuArgs('gl'), '--mute-audio'] })
-const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 try {
   await page.goto(vite.url, { waitUntil: 'load', timeout: 600_000 })
   await page.getByRole('button', { name: '시작', exact: true }).waitFor({ timeout: 600_000 })

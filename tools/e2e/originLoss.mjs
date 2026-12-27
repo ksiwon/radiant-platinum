@@ -196,7 +196,7 @@ async function main() {
   const out = { gpu, checkpoint: CHECKPOINT, runs: [], notes: [] }
 
   for (let r = 0; r < RUNS; r++) {
-    const page = await browser.newPage({
+    const page = await browser.newPage({ locale: 'ko-KR',
       viewport: { width: 640, height: 428 }, deviceScaleFactor: 1,
     })
     page.setDefaultNavigationTimeout(240_000)

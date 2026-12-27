@@ -70,7 +70,7 @@ try {
   for (let run = 0; run < RUNS; run++) {
     // ⚠️ **판마다 새 문맥이다.** 같은 문맥을 쓰면 앞 판의 저장·OPFS가 남아
     // 「새 게임」이 새 게임이 아니게 된다
-    const context = await browser.newContext({ viewport: { width: 960, height: 640 } })
+    const context = await browser.newContext({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
     await context.addInitScript(TRACE)
     const page = await context.newPage()
     const noise = []

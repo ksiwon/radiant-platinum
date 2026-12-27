@@ -64,7 +64,7 @@ try {
   const port = await freePort()
   vite = await startVite(port)
   browser = await chromium.launch({ headless: !HEADED, args: gpuArgs('gl') })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 720 } })
   page.setDefaultNavigationTimeout(300_000)
   // 확인 지점 목록은 백틱으로 연다 (`firstPersonAudit.enterCheckpoint`와 같은 길)
   await page.goto(vite.url, { waitUntil: 'load' })

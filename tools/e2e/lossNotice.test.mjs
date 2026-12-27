@@ -11,7 +11,7 @@ beforeAll(async () => { browser = await chromium.launch() }, BROWSER_HOOK_MS)
 afterAll(async () => { await browser?.close() }, BROWSER_HOOK_MS)
 
 it('preserves visible notice text after automatic recovery removes it', async () => {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ko-KR' })
   try {
     await page.setContent('<main>game</main>')
     await page.evaluate(observeLossNotice)
@@ -29,7 +29,7 @@ it('preserves visible notice text after automatic recovery removes it', async ()
 })
 
 it.each(['display:none', 'visibility:hidden'])('does not pass an invisible notice: %s', async (style) => {
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ko-KR' })
   try {
     await page.setContent('<main>game</main>')
     await page.evaluate(observeLossNotice)
@@ -46,7 +46,7 @@ it.each(['display:none', 'visibility:hidden'])('does not pass an invisible notic
 
 it.each([311, 334])('records a completed scene only in the target map (%s)', async (map) => {
   const { watchMapScene } = await import('./observe.mjs')
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ko-KR' })
   try {
     await page.setContent('<main>game</main>')
     await page.evaluate(watchMapScene, 311)

@@ -17,7 +17,7 @@ mkdirSync(OUT, { recursive: true })
 const args = process.argv.slice(2)
 const vite = await startVite(await freePort(), 'node_modules/.vite-pg')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.includes('--headed') })
-const page = await browser.newPage({ viewport: { width: 1024, height: 700 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1024, height: 700 } })
 const results = []
 const verdict = (name, ok, detail) => { results.push(ok); console.log(`${ok ? '✓' : '✗'} ${name} — ${JSON.stringify(detail)}`) }
 

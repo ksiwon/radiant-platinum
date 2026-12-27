@@ -239,7 +239,7 @@ async function main() {
   }
   const gpu = flag('gpu', 'software')
   const browser = await chromium.launch({ args: gpuArgs(gpu) })
-  const page = await browser.newPage({ viewport: { width: 640, height: 428 }, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 640, height: 428 }, deviceScaleFactor: 1 })
   page.setDefaultNavigationTimeout(240_000)
   const noise = []
   page.on('console', (m) => { if (m.type() === 'error') noise.push(m.text()) })

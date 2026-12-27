@@ -13,7 +13,7 @@ const out = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? '.audit/se
 const force = Number((process.argv.find((a) => a.startsWith('--force=')) ?? '--force=0').slice(8))
 const vite = await startVite(await freePort())
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(600_000)
 const logs = []
 page.on('console', (m) => { const t = m.text(); if (t.includes('[fx]')) logs.push([Date.now(), t]) })

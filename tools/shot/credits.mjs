@@ -13,7 +13,7 @@ const child = spawn(process.execPath, [VITE, '--port', '5408', '--strictPort'], 
 const vite = { child, url: 'http://localhost:5408' }
 for (;;) { const ok = await new Promise((r) => { const s = connect({ port: 5408, host: 'localhost' }); s.once('connect', () => { s.destroy(); r(true) }); s.once('error', () => r(false)) }); if (ok) break; await new Promise((r) => setTimeout(r, 500)) }
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const page = await browser.newPage({ viewport: { width: 960, height: 720 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 720 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(240000)
 const noise = []
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) noise.push(`${m.type()}: ${m.text().slice(0, 300)}`) })

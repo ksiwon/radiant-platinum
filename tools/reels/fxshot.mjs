@@ -30,7 +30,7 @@ const vite = await startVite(await freePort())
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
 try {
   for (const name of names) {
-    const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+    const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
     page.setDefaultNavigationTimeout(240_000)
     const logs = []
     page.on('console', (m) => { if (m.type() === 'error' || m.text().includes('[fx]')) logs.push(m.text()) })

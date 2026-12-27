@@ -39,7 +39,7 @@ try {
   const port = await freePort()
   vite = await startVite(port, 'node_modules/.vite-nightexit2')
   browser = await chromium.launch({ args: gpuArgs('webgpu'), headless: !HEADED })
-  const page = await browser.newPage({ viewport: { width: 1609, height: 910 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1609, height: 910 } })
   page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 140)}`) })
   await page.goto(vite.url, { waitUntil: 'load', timeout: 900_000 })
   await page.getByRole('button', { name: '시작', exact: true }).waitFor({ timeout: 900_000 })

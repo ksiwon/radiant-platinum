@@ -46,7 +46,7 @@ if (url === null) {
 }
 
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const context = await browser.newContext({
+const context = await browser.newContext({ locale: 'ko-KR',
   viewport: { width: 960, height: 640 }, deviceScaleFactor: 1, acceptDownloads: true,
 })
 

@@ -32,7 +32,7 @@ try {
     const browser = await chromium.launch({ args: [...gpuArgs('gl'), '--mute-audio'] })
     const r = { trial: t, lane, stuck: [], slow: [], maps: [], programs: null, verdict: 'ok' }
     try {
-      const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+      const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
       const init = gpuInitScript('gl'); if (init) await page.addInitScript(init)
       if (lane === 'base') await page.addInitScript(() => { globalThis.__noGlRelease = true })
       await page.addInitScript(() => {

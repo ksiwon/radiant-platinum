@@ -34,7 +34,7 @@ const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.inc
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function open() {
-  const ctx = await browser.newContext({ viewport: { width: 1024, height: 700 } })
+  const ctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 1024, height: 700 } })
   const page = await ctx.newPage()
   await page.goto(vite.url, { waitUntil: 'load', timeout: 600_000 })
   await page.getByRole('button', { name: '시작', exact: true }).waitFor({ timeout: 600_000 })

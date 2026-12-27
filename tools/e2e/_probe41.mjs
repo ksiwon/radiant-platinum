@@ -202,7 +202,7 @@ const browser = await chromium.launch({
   headless: !args.includes('--headed'),
   ...(channel === null ? {} : { channel }),
 })
-const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
 await page.addInitScript(INIT)
 await page.addInitScript(WATCH_INIT)
 

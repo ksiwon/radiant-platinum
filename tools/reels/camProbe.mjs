@@ -9,7 +9,7 @@ const freePort = () => new Promise((d) => { const s = netServer(); s.listen(0, (
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const vite = await startVite(await freePort())
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(600_000)
 try {
   await page.goto(vite.url, { waitUntil: 'load' })

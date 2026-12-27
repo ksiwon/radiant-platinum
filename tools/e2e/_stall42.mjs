@@ -129,7 +129,7 @@ try {
   const port = await freePort()
   vite = await startVite(port, 'node_modules/.vite-stall42')
   browser = await chromium.launch({ args: gpuArgs('webgpu'), headless: !HEADED })
-  const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   const noise = []
   page.on('pageerror', (e) => { noise.push(`pageerror ${String(e.message).slice(0, 200)}`) })
 

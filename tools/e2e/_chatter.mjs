@@ -24,7 +24,7 @@ const vite = await startVite(await freePort(), 'node_modules/.vite-pg')
 const launchArgs = [...gpuArgs('gl'), '--autoplay-policy=no-user-gesture-required']
 if (MIC === 'fake') launchArgs.push('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream')
 const browser = await chromium.launch({ args: launchArgs, headless: !args.includes('--headed') })
-const context = await browser.newContext({ viewport: { width: 960, height: 640 } })
+const context = await browser.newContext({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 if (MIC === 'fake') await context.grantPermissions(['microphone'], { origin: vite.url })
 const page = await context.newPage()
 page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 160)}`) })

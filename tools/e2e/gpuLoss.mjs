@@ -92,7 +92,7 @@ const url = flag('url') ?? await (async () => {
 const browser = await chromium.launch({ args: gpuArgs('gl') })
 // ⚠️ **닫기 전에 받아 둔다.** `browser.close()` 뒤에는 판을 못 묻는다
 browserVersion = browser.version()
-const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
 // ⚠️ **mac에서는 깃발만으로 WebGPU가 안 꺼진다** — `navigator.gpu`를 지워야 WebGL2 길로 선다 (`gpuFlags.gpuInitScript` · 2026-10-14)
 await page.addInitScript(gpuInitScript('gl'))
 // ⚠️ **기본 30초로는 첫 요청을 못 기다린다.** vite가 뜬 뒤에도 브라우저가

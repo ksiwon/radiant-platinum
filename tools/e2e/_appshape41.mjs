@@ -301,7 +301,7 @@ async function clearTalk(page, limit = 400) {
 
 /** 한 변형 한 판 */
 async function once(browser, url, mode, dir) {
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
   mkdirSync(dir, { recursive: true })
   const out = { mode, notes: [] }
   const noise = []

@@ -25,7 +25,7 @@ await new Promise((d) => srv.listen(PORT, '127.0.0.1', d))
 const { startVite } = await import('../devServer.mjs')
 const vite = process.env.DEVSRV ? await startVite(await freePort()) : { url: 'http://127.0.0.1:' + PORT + '/', child: { kill: () => srv.close() } }
 const browser = await chromium.launch({ args: gpuArgs('webgpu') })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
 page.setDefaultNavigationTimeout(600_000)
 const reqs = [] // {t(ms, 페이지 시계 근사), url}
 let t0node = 0

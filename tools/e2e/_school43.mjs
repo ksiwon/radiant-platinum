@@ -35,7 +35,7 @@ try {
   const port = await freePort()
   vite = await startVite(port, flag('cache', 'node_modules/.vite-school43'))
   browser = await chromium.launch({ args: gpuArgs('gl'), headless: true })
-  const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   out.console = []
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') out.console.push(`${m.type()} ${m.text().slice(0, 300)}`) })
   page.on('pageerror', (e) => { out.console.push(`pageerror ${String(e.message).slice(0, 300)}`) })

@@ -745,7 +745,7 @@ const browserVersion = browser.version()
 // 보이지만 **걷는 것과 싸우는 것**은 못 보인다 — 컷인 타이밍도, 대사창이
 // 이중으로 넘어가는지도 정지 화면에서는 안 보인다. playwright는 맥락이 닫힐 때
 // 파일을 쓰므로 `browser.close()`까지 가야 남는다
-const page = await browser.newPage({
+const page = await browser.newPage({ locale: 'ko-KR',
   viewport: VIEW,
   acceptDownloads: true,
   ...(NO_VIDEO ? {} : { recordVideo: { dir: resolve(SHOTS, 'video'), size: VIEW } }),

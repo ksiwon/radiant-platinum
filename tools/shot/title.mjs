@@ -141,7 +141,7 @@ const main = async () => {
   const browser = await chromium.launch({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
   await page.goto(url, { waitUntil: 'load' })
   await page.waitForFunction(() => document.body.innerText.trim().length > 0, null, { timeout: 60_000 })
   // 글꼴과 배경이 자리 잡을 틈
@@ -167,7 +167,7 @@ const main = async () => {
   // 빈 프로필이라 OPFS에 설치본이 없다 → `install:none` → 설치 화면.
   // 개발 서버가 아니라 `dist`인 것이 요점이다 (머리말)
   const server = await serveDist(dist, await freePort())
-  const fresh = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1 })
+  const fresh = await browser.newContext({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
   const first = await fresh.newPage()
   await first.goto(`${server.url}/`, { waitUntil: 'load' })
   await first.getByRole('heading', { name: '에셋 설치' }).waitFor({ timeout: 30_000 })

@@ -30,7 +30,7 @@ try {
   console.log(`  개발 서버 ${String(Math.round(out.viteMs / 1000))}초 · 문 두드리기 ${JSON.stringify(out.knock)}`)
 
   browser = await chromium.launch({ args: gpuArgs(GPU) })
-  const page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   page.on('console', (m) => { out.console.push(`${m.type()} ${m.text().slice(0, 200)}`) })
   page.on('pageerror', (e) => { out.errors.push(String(e.message).slice(0, 300)) })
 

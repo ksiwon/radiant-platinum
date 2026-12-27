@@ -191,7 +191,7 @@ async function walk(page) {
  * 다음 판의 판정에 새어 들어가면 안 된다
  */
 async function once(n) {
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: DPR })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: DPR })
   const out = { n, shots: [], notes: [] }
   const dir = `${OUT}/${String(n).padStart(2, '0')}`
   mkdirSync(dir, { recursive: true })

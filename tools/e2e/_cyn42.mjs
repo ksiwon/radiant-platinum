@@ -68,7 +68,7 @@ try {
     url = vite.url
   }
   browser = await chromium.launch({ args: gpuArgs('gl'), headless: !HEADED })
-  page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   page.on('pageerror', (e) => { out.notes.push({ what: 'pageerror', detail: String(e.message).slice(0, 200) }) })
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') out.notes.push({ what: `console.${m.type()}`, detail: m.text().slice(0, 200) })

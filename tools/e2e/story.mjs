@@ -278,7 +278,7 @@ if (!url) {
 const browser = await chromium.launch({ args: GPU })
 /** 브라우저 판. **닫기 전에** 받아 둔다 — 증거는 맨 끝에서 씌우는데 그때는 이미 닫혀 있다 */
 const BROWSER_VERSION = browser.version()
-const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1 })
+const context = await browser.newContext({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
 /**
  * ⚠️ **첫 방문은 개발 서버가 앱을 통째로 컴파일하는 시간이다.** 플레이라이트
  * 기본값 30초로는 모자란다 — 기계가 막 깨어 vite 캐시가 식은 판에서
@@ -1226,8 +1226,14 @@ if (ACTS.has('2')) {
       if (warped) extra.warpedTo = at.map
       else if (at.map !== cp.map) trouble.push(`맵이 ${at.map}다 (${cp.map}을 노렸다)`)
       // 붙는 중에 쟀을 수 있어 찍을 때의 값과 큰 쪽을 본다. 맵을 나갔으면 그 값은 다른 맵 것이다
-      const tris = Math.max(shape.tri, warped ? 0 : (await perf(page))?.triangles ?? 0)
+      let tris = Math.max(shape.tri, warped ? 0 : (await perf(page))?.triangles ?? 0)
       const floor = trisFloor(cp.id)
+      // 배틀은 「승부를 걸어왔다!」에서 찍히면 무대만 서 있고 포켓몬이 아직 없다. 글을 넘겨 가며 포켓몬이 나온 뒤의 값까지 본다
+      for (let i = 0; cp.battle !== null && at.scene === 'battle' && tris < floor && i < 10; i++) {
+        await tap(page, 'KeyZ')
+        await page.waitForTimeout(800)
+        tris = Math.max(tris, (await perf(page))?.triangles ?? 0)
+      }
       if (tris < floor) trouble.push(`삼각형 ${(tris / 1000).toFixed(1)}k — 이 장면은 ${(floor / 1000).toFixed(1)}k는 그려야 한다`)
       if (looksFlat(pix)) {
         trouble.push(`거의 한 색이다 (색 ${pix.colors} · 흩어짐 ${pix.stdev.toFixed(1)}`

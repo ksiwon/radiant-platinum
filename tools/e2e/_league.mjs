@@ -132,7 +132,7 @@ try {
   }
   browser = await chromium.launch({ args: gpuArgs('gl'), headless: !HEADED })
   // 영상은 납품물이다 (journey와 같다) — 걷고 싸우는 것은 정지 화면으로 못 보인다. 맥락이 닫힐 때 파일이 쓰인다
-  page = await browser.newPage({ viewport: { width: 960, height: 640 }, recordVideo: { dir: OUT, size: { width: 960, height: 640 } } })
+  page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 }, recordVideo: { dir: OUT, size: { width: 960, height: 640 } } })
   page.on('pageerror', (e) => { console.error(`  pageerror ${String(e.message).slice(0, 160)}`) })
   if (PART !== null) {
     await watchCanvas(page)

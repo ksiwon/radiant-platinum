@@ -19,7 +19,7 @@ const args = process.argv.slice(2)
 const SPINS = Number(args.find((a) => a.startsWith('--spins='))?.slice(8) ?? 40)
 const vite = await startVite(await freePort(), 'node_modules/.vite-pg')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: !args.includes('--headed') })
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1280, height: 720 } })
 const noise = []
 page.on('pageerror', (e) => { noise.push(String(e.message).slice(0, 200)) })
 page.on('console', (m) => { if (m.type() === 'error') noise.push(m.text().slice(0, 200)) })

@@ -4,7 +4,7 @@ import { freePort, startVite } from '../devServer.mjs'
 import { gpuArgs } from '../gpuFlags.mjs'
 const vite = await startVite(await freePort(), 'node_modules/.vite-box')
 const browser = await chromium.launch({ args: gpuArgs('gl'), headless: true })
-const page = await browser.newPage()
+const page = await browser.newPage({ locale: 'ko-KR' })
 try {
   await page.goto(vite.url, { waitUntil: 'load', timeout: 600_000 })
   await page.getByRole('button', { name: '시작', exact: true }).waitFor({ timeout: 600_000 })

@@ -271,7 +271,7 @@ const browser = await chromium.launch({
   args: gpuArgs(PROFILE), headless: !HEADED,
   ...(CHANNEL === null ? {} : { channel: CHANNEL }),
 })
-const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
 await page.addInitScript(INIT)
 
 const marks = () => page.evaluate(() => ({ ...document.documentElement.dataset }))

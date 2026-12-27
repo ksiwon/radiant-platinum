@@ -18,7 +18,7 @@ await new Promise((done) => {
 })
 
 const browser = await chromium.launch()
-const page = await browser.newPage()
+const page = await browser.newPage({ locale: 'ko-KR' })
 const errors = []
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)) })
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message.slice(0, 200)}`))

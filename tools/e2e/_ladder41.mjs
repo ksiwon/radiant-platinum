@@ -252,7 +252,7 @@ say(`고른 단 ${String(list.length)}/${String(RUNGS.length)} — ${list.map((r
 const results = []
 for (const rung of list) {
   const one = { id: rung.id, what: rung.what, touchesSize: rung.touchesSize === true, bad: [] }
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEW, deviceScaleFactor: 1 })
   page.on('pageerror', (e) => { one.bad.push(String(e.message).slice(0, 160)) })
   page.on('console', (m) => { if (m.type() === 'error') one.bad.push(m.text().slice(0, 160)) })
   try {

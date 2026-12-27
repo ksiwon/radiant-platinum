@@ -96,7 +96,7 @@ try {
   const port = await freePort()
   vite = await startVite(port, 'node_modules/.vite-stuck42')
   browser = await chromium.launch({ args: gpuArgs('webgpu'), headless: !HEADED })
-  page = await browser.newPage({ viewport: { width: 960, height: 640 } })
+  page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 960, height: 640 } })
   page.on('pageerror', (e) => { out.noise.push(`pageerror ${String(e.message).slice(0, 200)}`) })
   page.on('console', (m) => {
     if (m.type() === 'error') out.noise.push(`console ${m.text().slice(0, 200)}`)

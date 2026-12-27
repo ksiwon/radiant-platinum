@@ -3,12 +3,14 @@
 // 숫자는 2026-12-26 마지막 전체 실행(60312c82 · 91줄 통과)에서 잰 값이고, 하한은 그 절반이다(`FLOOR_SHARE`). 카메라 · 사람 · 흩뿌린 풀에 따라
 // 조금씩 바뀌는 것은 지나가고, 땅이나 지역 한 벌이 통째로 빠진 것은 걸린다. ⚠️ 전에는 「0이 아니면 통과」라 원작 지형 0.6k만 선 201번도로 밤이
 // 통과했다. 장면을 일부러 가볍게 만들었으면 다시 재서 숫자를 바꾼다 — 떨어진다고 하한만 낮추지 않는다
+//
+// gym1은 2026-12-27에 다시 쟀다. 그전 219.1k는 마른 바닥에도 거울을 켜서 무대를 두 번 그리던 값이다(52cf70af에서 껐다)
 
 /** 확인 지점 → 잰 삼각형 (천 개) */
 export const SCENE_TRIS = {
   room: 16.6, door: 27, twinleaf: 1367.1, grass: 1482, poketch: 1628.6, 'grass-night': 1428.1, wild: 135,
   sandgem: 1348.6, mart: 52.2, jubilife: 1807.2, rival: 130.8, double: 130.8, center: 61.6, oreburgh: 1593.6,
-  mine: 65.7, museum: 116.1, 'oreburgh-gate': 52.5, 'mine-deep': 60.5, gym1: 219.1, floaroma: 1265.5, forest: 347.6,
+  mine: 65.7, museum: 116.1, 'oreburgh-gate': 52.5, 'mine-deep': 60.5, gym1: 78.1, floaroma: 1265.5, forest: 347.6,
   chateau: 36.6, eterna: 557.8, cycle: 49.1, wayward: 105.1, 'eterna-clock': 45.6, 'gym2-upper': 73.5, gym2: 129.9,
   dept2: 56.2, galactic: 63.1, hearthome: 1231.6, gts: 59.1, contest: 87, 'hearthome-doors': 36, gym3: 59.8,
   vsseeker: 1863.7, solaceon: 1108.2, veilstone: 741.2, depot: 41.2, gamecorner: 93, 'veilstone-bags': 18, gym4: 149.6,

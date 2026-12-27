@@ -55,7 +55,7 @@ try {
     const [size, gpu] = spec.split(':')
     const [width, height] = size.split('x').map(Number)
     const browser = await chromium.launch({ args: gpuArgs(gpu) })
-    const page = await browser.newPage({ viewport: { width, height } })
+    const page = await browser.newPage({ locale: 'ko-KR', viewport: { width, height } })
     const one = { spec, width, height, gpu }
     try {
       await page.goto(vite.url, { waitUntil: 'load', timeout: 180_000 })
