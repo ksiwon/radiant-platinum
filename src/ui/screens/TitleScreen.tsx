@@ -57,6 +57,7 @@ import { TITLE_SONG } from '../../engine/audio/songIds'
 import { unreadPatch } from './patchSeen'
 import { ChunkBoundary } from './ChunkBoundary'
 import { PopAbove } from './PopAbove'
+import { WorldCover } from './WorldCover'
 import * as css from './titleScreen.css'
 import { pointerMoved } from '../pointerMoved'
 import type { DownloadOutcome } from '../../state/save/download'
@@ -269,6 +270,8 @@ function TitleMenu() {
   /** 저장돼 있지만 **이 판이 못 읽는** 리포트. 없는 것과 다른 일이다 */
   const [unreadable, setUnreadable] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  /** 이어하기를 눌렀다 — 리포트를 읽는 사이에도 곧바로 덮는다. 안 그러면 누르고도 한동안 타이틀이 그대로다 */
+  const [leaving, setLeaving] = useState(false)
   const [pending, setPending] = useState<(ImportPreview & { ok: true }) | null>(null)
   /** 「시작」을 눌렀는데 하던 것(리포트 · 자동 저장)이 있다. 지우기 전에 한 번 묻는다 */
   const [confirmNew, setConfirmNew] = useState(false)
@@ -412,6 +415,7 @@ function TitleMenu() {
   /** 저장소가 약속을 거부했다 — 단추가 말없이 안 먹는 것으로 보이지 않게 알린다 */
   const storageDead = (e: unknown): void => {
     console.warn('[title] 저장소가 거부했다', e)
+    setLeaving(false)
     setNotice(STORAGE_DEAD)
   }
 
@@ -433,8 +437,10 @@ function TitleMenu() {
       }).catch(storageDead)
       return
     }
+    setLeaving(true)
     void save.loadReport().then((ok) => {
       if (ok) { void navigate('/play'); return }
+      setLeaving(false)
       setNotice('리포트를 읽지 못했습니다. 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오거나, '
         + '「백업에서 되찾기」가 보이면 그것을 써 주세요')
       setReread((n) => n + 1)
@@ -442,8 +448,10 @@ function TitleMenu() {
   }
   /** 자동 저장에서 이어하기 — 리포트 칸은 그대로 두고 스토어만 자동 저장으로 붓는다 */
   const goAuto = (): void => {
+    setLeaving(true)
     void useSaveStore.getState().loadReport('auto').then((ok) => {
       if (ok) { void navigate('/play'); return }
+      setLeaving(false)
       setNotice('자동 저장을 읽지 못했습니다')
       setReread((n) => n + 1)
     }).catch(storageDead)
@@ -812,6 +820,7 @@ function TitleMenu() {
 
   return (
     <div className={css.wrap}>
+      {leaving && <WorldCover />}
       <div className={css.head}>
         <div className={css.ground} />
         {/*

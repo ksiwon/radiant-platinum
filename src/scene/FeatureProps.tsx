@@ -10,7 +10,7 @@
 // 소품이 서고, 받는 동안은 아무것도 안 선다 (`gimmickModels` 머리말)
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { AnimationMixer, Group, LoopRepeat, type AnimationAction, type Material } from 'three'
+import { AnimationMixer, Group, LoopRepeat, Mesh, type AnimationAction, type Material } from 'three'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { gimmickState, loadGimmick } from './gimmickModels'
@@ -20,7 +20,8 @@ import {
   type ChunkMesh,
 } from './chunkMesh'
 import { featureTree, materialsFor } from './ChunkModels'
-import { BagFade } from './BagFade'
+import { applyVeil, BagFade, easeVeil } from './BagFade'
+import { markFeatureProps, propsAreLate } from './featureLanded'
 import { featureProps } from './movingProps'
 import { Foliage, type FoliageGroup } from './Foliage'
 import { cellKey } from './plates'
@@ -41,6 +42,12 @@ const modelKey = (from: 'prop' | 'fldeff', model: number): string =>
   `${from}/${String(model)}`
 
 const loading = new Set<string>()
+/** 받아 둔 것. 받는 사이 맵이나 화면이 바뀌어도 안 버린다 — 버리면 `loading`에만 남아 다시는 안 선다 */
+const loaded = new Map<string, Loaded>()
+/** 끝내 못 받은 것 */
+const lost = new Set<string>()
+/** 덮개가 기다리다 놓아 준 뒤에 온 것 (`propsAreLate`) — 옅게 나타난다. 기믹은 이름 앞에 `gimmick/`를 붙인다 */
+const late = new Set<string>()
 
 /**
  * 나무를 세우는 모델들. 나무는 월드 자리로 세우므로(`FeatureTree`) **자리가 바뀌면 다시 그려야 한다** — 꿀나무는 스물한
@@ -55,7 +62,7 @@ const groundAt = (x: number, z: number, near: number): number | null =>
 export function FeatureProps() {
   /** 지금 세워야 할 것들의 열쇠 목록. 바뀔 때만 다시 그린다 */
   const [keys, setKeys] = useState<string>('')
-  const [meshes, setMeshes] = useState<Map<string, Loaded>>(new Map())
+  const [meshes, setMeshes] = useState<ReadonlyMap<string, Loaded>>(() => new Map(loaded))
   const groups = useRef(new Map<string, Group>())
 
   const wanted = featureProps()
@@ -66,7 +73,11 @@ export function FeatureProps() {
     let alive = true
     for (const prop of featureProps()) {
       if (prop.gimmick !== undefined) {
-        void loadGimmick(prop.gimmick.name).then(() => { if (alive) setGimmickTick((n) => n + 1) })
+        const name = prop.gimmick.name
+        void loadGimmick(name).then(() => {
+          if (propsAreLate()) late.add(`gimmick/${name}`)
+          if (alive) setGimmickTick((n) => n + 1)
+        })
       }
       const from = prop.from ?? 'prop'
       const key = modelKey(from, prop.model)
@@ -77,7 +88,6 @@ export function FeatureProps() {
         : Promise.all([loadPropMesh(prop.model), loadPropSheet(prop.model)])
       void load
         .then(([mesh, sheet]) => {
-          if (!alive) return
           // 잎 카드를 입체 나무로 바꾸는 소품은 카드를 뺀 몸통을 그린다 — 청크 쪽과 같은 레시피다
           const swapped = from === 'prop' ? featureTree(prop.model, mesh, sheet) : null
           const body = swapped?.mesh ?? mesh
@@ -90,9 +100,11 @@ export function FeatureProps() {
             tree: swapped?.tree ?? null,
           }
           if (made.tree !== null) treeModels.add(key)
-          setMeshes((old) => new Map(old).set(key, made))
+          lost.delete(key)
+          if (propsAreLate()) late.add(key)
+          loaded.set(key, made)
         })
-        .catch(() => { loading.delete(key) })
+        .catch(() => { loading.delete(key); lost.add(key) })
     }
     return () => { alive = false }
   }, [keys])
@@ -105,6 +117,13 @@ export function FeatureProps() {
         + (p.gimmick ? `#${p.gimmick.clip}` : '')
     }).join('|')
     if (key !== keys) setKeys(key)
+    if (loaded.size !== meshes.size) setMeshes(new Map(loaded))
+    markFeatureProps(now.filter((p) => {
+      const st = p.gimmick === undefined ? 'missing' : gimmickState(p.gimmick.name)
+      if (st !== 'missing') return st === 'loading'
+      const model = modelKey(p.from ?? 'prop', p.model)
+      return !meshes.has(model) && !lost.has(model)
+    }).length, now.length)
     for (const p of now) {
       const g = groups.current.get(p.key)
       if (g === undefined) continue
@@ -121,7 +140,12 @@ export function FeatureProps() {
           if (st === 'loading') return null
           if (st !== 'missing') {
             const [dx, dy, dz] = p.gimmick.shift
-            return <GimmickRig key={p.key} gltf={st} clip={p.gimmick.clip} at={[p.x + dx, p.y + dy, p.z + dz]} />
+            return (
+              <GimmickRig
+                key={p.key} gltf={st} clip={p.gimmick.clip} at={[p.x + dx, p.y + dy, p.z + dz]}
+                appear={late.has(`gimmick/${p.gimmick.name}`)}
+              />
+            )
           }
         }
         const got = meshes.get(modelKey(p.from ?? 'prop', p.model))
@@ -136,8 +160,13 @@ export function FeatureProps() {
             position={[p.x, p.y, p.z]}
             rotation={[p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]}
           >
-            {p.veils
-              ? <BagFade name={p.key} geometry={got.mesh.geometry} materials={got.materials} />
+            {p.veils || late.has(got.key)
+              ? (
+                <BagFade
+                  name={p.key} geometry={got.mesh.geometry} materials={got.materials}
+                  veils={p.veils === true} appear={late.has(got.key)}
+                />
+              )
               : <mesh name={p.key} geometry={got.mesh.geometry} material={got.materials} castShadow receiveShadow />}
             {got.tree !== null && <FeatureTree id={got.key} tree={got.tree} at={[p.x, p.y, p.z]} />}
           </group>
@@ -193,7 +222,9 @@ const CLIP_FADE = 0.25
  * 클립이 있는 BDSP 기믹 한 그루 (꿀나무). 뼈째 복제해 제 믹서로 돌린다 — `Object3D.clone()`으로 복제하면 뼈가 틀을 가리킨다
  * (`NpcModels`와 같은 까닭). 고른 클립을 반복하고, 바뀌면 섞어 넘어간다
  */
-function GimmickRig({ gltf, clip, at }: { gltf: GLTF, clip: string, at: readonly [number, number, number] }) {
+function GimmickRig({ gltf, clip, at, appear }: {
+  gltf: GLTF, clip: string, at: readonly [number, number, number], /** 옅게 나타나는가 */ appear: boolean,
+}) {
   const root = useMemo(() => {
     const made = cloneSkinned(gltf.scene)
     // 조각이 하나라 합칠 것이 없지만 규칙대로 부른다 — 복제하는 자리는 다 뼈대를 합친다 (`unifySkeleton.test`)
@@ -215,6 +246,29 @@ function GimmickRig({ gltf, clip, at }: { gltf: GLTF, clip: string, at: readonly
     mixer.stopAllAction()
     mixer.uncacheRoot(root)
   }, [mixer, root])
-  useFrame((_, delta) => { mixer.update(delta) })
+  // 옅게 나타나는 동안만 제 재질을 쓴다 — 평소에는 틀의 재질을 나눠 쓴다
+  const veil = useMemo(() => {
+    if (!appear) return null
+    const was: Material[] = []
+    const own: Material[] = []
+    root.traverse((o) => {
+      if (!(o instanceof Mesh) || Array.isArray(o.material)) return
+      const from = o.material as Material
+      const made = from.clone()
+      was.push(from)
+      own.push(made)
+      o.material = made
+    })
+    applyVeil(own, was, 0)
+    return { was, own }
+  }, [root, appear])
+  const shown = useRef(appear ? 0 : 1)
+  useEffect(() => () => { for (const m of veil?.own ?? []) m.dispose() }, [veil])
+  useFrame((_, delta) => {
+    mixer.update(delta)
+    if (veil === null || shown.current === 1) return
+    shown.current = easeVeil(shown.current, 1, delta)
+    applyVeil(veil.own, veil.was, shown.current)
+  })
   return <primitive object={root} position={[at[0], at[1], at[2]]} />
 }

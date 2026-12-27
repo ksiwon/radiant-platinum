@@ -8,6 +8,7 @@
 // 다 선 10.67초의 밝아지기는 0에서 0으로 갔다. 지금은 그 부름이 덮개를 안 건드리고(`enterMap`의 `resumed`), 여기가 끝까지 쥔다
 import { fieldScripts } from '../engine/script/field'
 import { coverScreen, startFade } from '../engine/script/fade'
+import { setCoverProgress } from './coverProgress'
 import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
 
 let generation = 0
@@ -77,25 +78,50 @@ export function skipCoveredDraw(now: number): boolean {
   return false
 }
 
-/** 덮고, 지형과 스크립트 값이 다 서면 밝힌다. 안 와도 `settleAsyncPipelines`의 시한에는 밝힌다. `waiting`은 `bdspAwaited`다 */
-export function holdResumeCover(landed: () => boolean, waiting: () => boolean = () => false): void {
+/** 진행 막대에 적는 간격(ms) */
+const PROGRESS_MS = 200
+let progressTimer: ReturnType<typeof setInterval> | undefined
+
+/** 덮고, 지형과 스크립트 값이 다 서면 밝힌다. 안 와도 `settleAsyncPipelines`의 시한에는 밝힌다. `waiting`은 `bdspAwaited`,
+ * `progress`는 `landingProgress`다 */
+export function holdResumeCover(
+  landed: () => boolean, waiting: () => boolean = () => false, progress: (() => { done: number, total: number }) | null = null,
+): void {
   awaiting = waiting
   const mine = ++generation
   setUp(true)
   setHolding(true)
   coverScreen()
+  clearInterval(progressTimer)
+  if (progress !== null) {
+    // 굽기 하나를 더 센다 — 다 받았어도 구워지기 전에는 끝까지 안 찬다
+    const write = (): void => {
+      const { done, total } = progress()
+      setCoverProgress({ done: done + (fieldScripts.varsReady ? 1 : 0), total: total + 2 })
+    }
+    write()
+    progressTimer = setInterval(write, PROGRESS_MS)
+  }
   beginAsyncPipelines()
   void settleAsyncPipelines(() => fieldScripts.varsReady && landed()).then(() => {
     if (mine !== generation) return
+    stopProgress()
     setHolding(false)
     startFade(6, 3, 1, 0)
     setUp(false)
   })
 }
 
+function stopProgress(): void {
+  clearInterval(progressTimer)
+  progressTimer = undefined
+  setCoverProgress(null)
+}
+
 /** 맵을 떠난다 — 늦게 오는 밝아지기가 다음 화면을 건드리지 않게 한다 */
 export function dropResumeCover(): void {
   generation++
+  stopProgress()
   setUp(false)
   setHolding(false)
 }

@@ -15,7 +15,8 @@ import { cameraSystem } from '../engine/actor/camera'
 import { world } from '../engine/map/world'
 import { worldState } from '../state/worldState'
 import { perfSnapshot } from './sceneRefs'
-import { bdspCloseSettled, bdspFailed, bdspReady } from './bdspReady'
+import { bdspCloseCount, bdspCloseSettled, bdspFailed, bdspReady } from './bdspReady'
+import { featurePropsCount, featurePropsLanded } from './featureLanded'
 
 /**
  * 마지막으로 **씬에 반영된** 청크 한 벌. `ChunkModels`가 커밋 뒤에 적는다.
@@ -119,6 +120,7 @@ export function terrainTrace(): readonly { t: number, req: number, step: string,
  *
  * ⚠️ **BDSP 층을 같이 기다린다.** 원작 지형만 기다리면 덮개가 걷힌 뒤에 BDSP glb가 와서 방이나 마을이 한꺼번에 튀어나온다.
  * 야외에서는 **가까운 지역만** 기다린다(`bdspCloseSettled`) — 먼 지역은 안개 속에서 뒤에 선다.
+ * 장치 소품(샌드백 · 승강판)도 같이 기다린다 — 다만 3초까지다(`featureLanded`).
  * 못 받은 glb는 「섰다」로 센다(`bdspReady` 머리말) — 끝까지 안 오는 것은 `settleAsyncPipelines`의 상한이 끊는다
  */
 export function terrainLanded(): boolean {
@@ -128,10 +130,18 @@ export function terrainLanded(): boolean {
   const chunk = grid.chunkIndexAt(Math.floor(p.x), Math.floor(p.z))
   if (terrainWanted.matrix !== world.matrix || terrainWanted.chunkIndex !== chunk) return false
   if (terrainMark.req !== terrainWanted.req) return false
-  if (!bdspCloseSettled()) return false
+  if (!bdspCloseSettled() || !featurePropsLanded()) return false
   if (terrainMark.failed) return true
   if (terrainMark.want > 0 && terrainMark.placed === 0) return false
   return perfSnapshot.frames - terrainMark.frame >= 1
+}
+
+/** 덮개가 기다리는 것 중 몇이 섰는가 — 땅 한 벌 · 가까운 BDSP 지역 · 장치 소품 (`resumeCover`가 막대로 보인다) */
+export function landingProgress(): { done: number, total: number } {
+  const ground = terrainWanted.req > 0 && terrainMark.req === terrainWanted.req ? 1 : 0
+  const bdsp = bdspCloseCount()
+  const props = featurePropsCount()
+  return { done: ground + bdsp.done + props.done, total: 1 + bdsp.total + props.total }
 }
 
 /**

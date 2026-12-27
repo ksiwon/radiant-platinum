@@ -91,6 +91,11 @@ export function bdspCloseSettled(): boolean {
   return close.every((k) => status.has(k))
 }
 
+/** 덮개가 기다리는 열쇠 중 선 것과 전부 — 덮개의 진행 막대가 읽는다 */
+export function bdspCloseCount(): { done: number, total: number } {
+  return { done: close.filter((k) => status.has(k)).length, total: close.length }
+}
+
 /** 이 열쇠의 씬이 서서 그려지고 있는가 (실패는 아니다) */
 export function bdspReady(key: string): boolean {
   return status.get(key) === 'ready'

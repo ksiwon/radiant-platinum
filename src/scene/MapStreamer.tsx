@@ -20,7 +20,7 @@ import { restoreRetry, useRestoreStore } from '../state/restoreStore'
 import { legacyGymSpot, restoreGroundY, startRestore } from './restoreWorld'
 import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
 import { coverHoldsTerrain, dropResumeCover, holdResumeCover, subscribeCover } from './resumeCover'
-import { bdspDegraded, bdspShowing, bdspWanted, terrainLanded } from './terrainMark'
+import { bdspDegraded, bdspShowing, bdspWanted, landingProgress, terrainLanded } from './terrainMark'
 import { bdspAwaited, bdspVersion, expectBdsp, subscribeBdsp } from './bdspReady'
 import { arriveAt } from './pokecenter'
 import { music } from '../engine/audio/music'
@@ -731,7 +731,7 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
         // ⚠️ **워프와 같이 덮개 밑에서 굽고 밝힌다** (REPAIR §8 · 위 워프 갈래). 이어하기는 이 길을 안 타서 파이프라인이
         // 첫 프레임에 동기로 섰다 — 지역을 안개 끝(`reachFor`)까지 세우게 된 뒤 213번도로 리포트를 열면 GPU 프로세스가
         // 20초 넘게 멎었다(자바스크립트는 그동안 idle · `.audit/probe/saveFreeze.mjs` · 파이프라인 367)
-        holdResumeCover(terrainLanded, bdspAwaited)
+        holdResumeCover(terrainLanded, bdspAwaited, landingProgress)
       },
     })
     return () => {
