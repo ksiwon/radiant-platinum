@@ -13,14 +13,21 @@
 // 하나 더 두고, 깊이를 쓰는 면은 1, 안 쓰는 면은 0을 적는다. 반투명 합성이
 // 그 값에도 걸리므로 α0.87짜리 집 뒤에서는 `cover`가 0.13이 되고, 윤곽은 그
 // 만큼만 남는다 — 87% 가려진 것은 87% 지운다.
-import { float, mrt } from 'three/tsl'
+import { float, mrt, output } from 'three/tsl'
 import type { Material } from 'three'
 
 /** 장면 패스가 덮은 정도를 적는 이름 */
 export const COVER = 'cover'
 
-/** 깊이를 안 쓰는 면이 적는 값 */
-const CLEAR = mrt({ [COVER]: float(0) })
+/**
+ * 깊이를 안 쓰는 면이 적는 값.
+ *
+ * ⚠️ **색도 같이 적는다.** 이 재질은 `cover` 칸이 없는 판에도 그려진다 — 무대 거울 바닥의 `reflector`(이름 없는 판 하나)와
+ * 윤곽 없는 후처리(`output` 하나)다. three는 그때 재질의 것만 쓰므로, `cover`만 두면 낼 것이 하나도 없는 셰이더가 되어
+ * WebGPU가 거절하고 **그 프레임의 거울이 통째로 버려진다**(장막 체육관 · 「structures must have at least one member」).
+ * 이름이 그 판에 없는 칸은 three가 건너뛴다. 장면 패스에서는 색이 어차피 같은 `output`이다
+ */
+export const CLEAR = mrt({ output, '': output, [COVER]: float(0) })
 
 /** 재질에 매달 수 있는 MRT 덮어쓰기 (`NodeMaterial.mrtNode`) */
 interface Marked { mrtNode: unknown }

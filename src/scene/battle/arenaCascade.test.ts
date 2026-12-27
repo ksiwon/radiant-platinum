@@ -96,3 +96,45 @@ describe('무대 재질 펴기 (`liveArenaMaterials`)', () => {
     expect(ring.emissiveIntensity).toBe(5)
   })
 })
+
+describe('모래밭의 바다와 바위', () => {
+  it('바다는 물가의 마스크로 짙은 물색과 먼 하늘색을 섞는다', () => {
+    const root = new Group()
+    const shore = new Mesh(new PlaneGeometry(), Object.assign(floor(true), { name: 'M_B_011_Ground_07' }))
+    const sea = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ name: 'M_B_011_Ground_14' }))
+    root.add(sea, shore)
+    liveArenaMaterials(root)
+    expect(sea.material).toBeInstanceOf(MeshStandardNodeMaterial)
+    expect((sea.material as unknown as MeshStandardNodeMaterial).colorNode).not.toBeNull()
+  })
+
+  it('물 위 무대의 한가운데는 둘레 바다와 같은 물색이다', () => {
+    const root = new Group()
+    const shoal = new Mesh(new PlaneGeometry(), Object.assign(floor(true), { name: 'M_B_010_Ground_18' }))
+    root.add(shoal)
+    liveArenaMaterials(root)
+    const m = shoal.material
+    expect(m.map).toBeNull()
+    expect(m.color.toArray()).toEqual([0, 0.29, 0.5])
+  })
+
+  it('물 위 무대의 덮개만 옅게 깐다. 다른 무대의 덮개는 그대로다', () => {
+    const root = new Group()
+    const sea = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ name: 'M_CB_010_Cover_01', opacity: 0.96, transparent: true }))
+    const pool = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ name: 'M_CB_027_Cover_01', opacity: 0.96, transparent: true }))
+    root.add(sea, pool)
+    liveArenaMaterials(root)
+    expect(sea.material.opacity).toBe(0.3)
+    expect(pool.material.opacity).toBe(0.96)
+  })
+
+  it('알파가 전부 문턱 밑이라 통째로 사라지던 불투명 바위는 안 오린다. 잎은 그대로 오린다', () => {
+    const root = new Group()
+    const rock = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ name: 'M_B_011_Rock_22', alphaTest: 0.5 }))
+    const leaf = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ name: 'M_B_001_Tree_19', alphaTest: 0.5 }))
+    root.add(rock, leaf)
+    liveArenaMaterials(root)
+    expect(rock.material.alphaTest).toBe(0)
+    expect(leaf.material.alphaTest).toBe(0.5)
+  })
+})

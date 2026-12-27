@@ -14,9 +14,16 @@ function arena(name: string): { root: Group, floor: Mesh, wall: Mesh } {
 }
 
 describe('무대 거울 바닥', () => {
-  it('원작이 거울을 켠 재질 33개다', () => {
-    expect(MIRROR_FLOORS.size).toBe(33)
-    expect(isMirrorFloor(new MeshStandardMaterial({ name: 'M_CB_027_Floor_01' }))).toBe(true)
+  it('비추는 재질은 스물다섯이다 — 마른 바닥 열하나는 안 비추고 늪과 얼음은 비춘다', () => {
+    expect(MIRROR_FLOORS.size).toBe(25)
+    const dry = [
+      'M_B_011_Ground_06', 'M_B_011_Ground_17', 'M_B_020_Ground_54', 'M_B_020_Ground_55', 'M_CB_024_Floor_01', 'M_CB_024_Floor_06',
+      'M_CB_028_Mark_03', 'M_B_029_Floor_19', 'M_B_029_Floor_20', 'M_CB_029_Floor_01', 'M_CB_031_Floor_06',
+    ]
+    for (const name of dry) expect(isMirrorFloor(new MeshStandardMaterial({ name })), name).toBe(false)
+    for (const name of ['M_B_020_Ground_06', 'M_B_020_Ground_53', 'M_B_018_Floor_21', 'M_CB_030_Floor_06']) {
+      expect(isMirrorFloor(new MeshStandardMaterial({ name })), name).toBe(true)
+    }
     expect(isMirrorFloor(new MeshStandardMaterial({ name: 'M_CB_027_Wall_01' }))).toBe(false)
   })
 
@@ -29,6 +36,15 @@ describe('무대 거울 바닥', () => {
     expect(wall.material).toBe(wallWas)
     // 거울 자리(`reflector`의 target)가 무대 아래에 하나 붙는다
     expect(root.children.length).toBe(3)
+  })
+
+  it('둘레가 솟은 늪과 모래밭도 거울을 언덕 꼭대기가 아니라 발밑에 둔다', () => {
+    const { root, floor } = arena('M_B_020_Ground_06')
+    floor.geometry.translate(0, -0.1, 0)
+    const p = floor.geometry.getAttribute('position')
+    p.setY(0, 5)
+    liveMirrors(root)
+    expect(root.children[2]!.position.y).toBe(0)
   })
 
   it('같은 무대 파일의 두 번째 배틀 — 재질과 거울은 그대로 쓰고 거울 자리를 새 무대로 옮긴다', () => {
