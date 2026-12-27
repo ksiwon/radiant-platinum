@@ -3,12 +3,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fadeAlpha, resetFade, screenFade, tickFade } from '../engine/script/fade'
 import { fieldScripts } from '../engine/script/field'
 import { fieldTaskRunning } from './fieldTask'
-import { coverHoldsTerrain, dropResumeCover, holdResumeCover, resumeCoverUp, skipCoveredDraw, subscribeCover, subscribeCoverUp } from './resumeCover'
+import {
+  coverHoldsTerrain, dropResumeCover, holdResumeCover, resumeCoverUp, settleWarpCover, skipCoveredDraw, subscribeCover, subscribeCoverUp,
+  warpCoverSlow,
+} from './resumeCover'
+import { coverProgress } from './coverProgress'
 
 /** 굽기가 끝나는 순간을 시험이 정한다 */
 const bake = vi.hoisted(() => ({ done: [] as (() => void)[], landed: null as (() => boolean) | null }))
 vi.mock('./asyncPipelines', () => ({
   beginAsyncPipelines: () => undefined,
+  LAND_CAP_MS: 60_000,
   settleAsyncPipelines: (landed: () => boolean) => {
     bake.landed = landed
     return new Promise<void>((ok) => { bake.done.push(ok) })
@@ -47,6 +52,23 @@ describe('이어하기의 검은 덮개', () => {
     stop()
   })
 
+  it('맵을 옮기는 덮개는 길어질 때만 글과 막대를 보이고, 지역이 서면 치운다', async () => {
+    vi.useFakeTimers()
+    try {
+      const done = settleWarpCover(() => true, () => ({ done: 1, total: 3 }))
+      vi.advanceTimersByTime(3_900)
+      expect(warpCoverSlow(), '짧은 워프는 검은 화면뿐이다').toBe(false)
+      expect(coverProgress()).toBeNull()
+      vi.advanceTimersByTime(200)
+      expect(warpCoverSlow()).toBe(true)
+      expect(coverProgress()).toEqual({ done: 1, total: 4 })
+      await settle()
+      await done
+      expect(warpCoverSlow()).toBe(false)
+      expect(coverProgress()).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
   it('지형만 서고 스크립트 값이 안 왔으면 아직 다 선 것이 아니다 — 사람이 덜 서 있다', () => {
     holdResumeCover(() => true)
     fieldScripts.varsReady = false
@@ -77,9 +99,9 @@ describe('이어하기의 검은 덮개', () => {
       waiting = false
       expect(skipCoveredDraw(6100), '붙었으면 그린다').toBe(false)
       waiting = true
-      vi.advanceTimersByTime(7_100)
+      vi.advanceTimersByTime(30_100)
       expect(coverHoldsTerrain()).toBe(false)
-      expect(skipCoveredDraw(7_200), '더 못 기다린다').toBe(false)
+      expect(skipCoveredDraw(30_200), '더 못 기다린다').toBe(false)
       dropResumeCover()
       expect(seen).toEqual([true, false])
       stop()

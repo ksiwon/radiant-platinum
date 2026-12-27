@@ -39,10 +39,18 @@ export function projectedUv(name: string, x: number, z: number): [number, number
   return swap === 1 ? [b, 1 - a] : [a, 1 - b]
 }
 
-/** 가장자리 조각의 꼭짓점을 제 법선 쪽으로 `TRIM_LIFT`만큼 민다 */
+/**
+ * 가장자리 조각의 꼭짓점을 제 법선 쪽으로 `TRIM_LIFT`만큼 민다.
+ *
+ * ⚠️ **꼭짓점 묶음을 베낀 뒤에 민다.** glTF는 한 메시의 재질별 조각이 꼭짓점 묶음 하나를 나눠 쓴다(색인만 다르다). 그대로 밀면 밑의 땅까지 같이
+ * 떴고, 가장자리 조각이 둘 셋이면 그만큼 거듭 떴다. 그래서 이웃한 두 땅 조각의 높이가 1.01과 1.03으로 갈려, 그 사이로 하늘이 하얀 줄로 보였다
+ * (213번도로 관문 앞 x = 640). 지역 14벌이 다 그랬다
+ */
 function liftTrim(g: BufferGeometry): void {
-  const pos = g.getAttribute('position') as BufferAttribute, nrm = g.getAttribute('normal') as BufferAttribute | undefined
+  const nrm = g.getAttribute('normal') as BufferAttribute | undefined
   if (!nrm) return
+  const pos = (g.getAttribute('position') as BufferAttribute).clone()
+  g.setAttribute('position', pos)
   for (let i = 0; i < pos.count; i++) {
     pos.setXYZ(i, pos.getX(i) + nrm.getX(i) * TRIM_LIFT, pos.getY(i) + nrm.getY(i) * TRIM_LIFT, pos.getZ(i) + nrm.getZ(i) * TRIM_LIFT)
   }

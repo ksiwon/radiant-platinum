@@ -83,6 +83,19 @@ export function setAsyncPipelinesAllowed(on: boolean): void {
   state.allowed = on
 }
 
+/**
+ * 맵을 옮기거나 이어할 때 **지역이 설 때까지** 덮개를 쥐는 상한(ms).
+ *
+ * 예전에는 12초가 지나면 지역이 안 섰어도 걷었다 — 느린 컴퓨터에서 원작의 거친 지형이 먼저 보이고 몇 초 뒤 새 지형으로 바뀌었다
+ * (2026-12-27 이야기 훑기 · 영원의 숲에서 205번도로로 나선 직후). 못 받은 지역은 실패로 적혀 바로 풀리므로(`bdspReady`) 이 상한은
+ * 답이 영영 안 오는 때에만 쓰인다
+ */
+export const LAND_CAP_MS = 60_000
+/** 시한을 넘겨 늦게 선 지역에 구울 시간으로 더 주는 몫(ms) */
+const LATE_BAKE_MS = 5_000
+/** 굽는 것을 기다리는 동안 시한을 다시 재는 간격(ms) */
+const RECHECK_MS = 250
+
 const nextFrame = (): Promise<void> => new Promise((resolve) => {
   if (typeof requestAnimationFrame === 'undefined') setTimeout(resolve, 16)
   else requestAnimationFrame(() => { resolve() })
@@ -92,9 +105,14 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => {
  * 새로 굽는 것도 **누가 굽고 있는 것도 이어서 두 프레임 없고** `landed()`가 참일 때까지 기다렸다가 끈다.
  *
  * ⚠️ **시한이 있다** (`capMs`). 굽기가 안 풀리면 검은 화면에 갇힌다 — 그보다 한 번 멎는 편이 낫다. 끄면 남은 것은 다음 프레임에
- * 동기로 굽는다
+ * 동기로 굽는다.
+ *
+ * `landCapMs`는 **`landed()`가 아직 거짓일 때만** 쓰는 더 긴 시한이다. 맵을 옮기는 덮개가 준다(`LAND_CAP_MS`) — 굽기는 덜 끝나도
+ * 몇 프레임 늦게 보일 뿐이지만, 지역이 서기 전에 걷으면 원작의 거친 지형이 그대로 보인다
  */
-export async function settleAsyncPipelines(landed: () => boolean, capMs = 12_000): Promise<{ waitedMs: number, compiled: number }> {
+export async function settleAsyncPipelines(
+  landed: () => boolean, capMs = 12_000, landCapMs = capMs,
+): Promise<{ waitedMs: number, compiled: number }> {
   const t0 = performance.now()
   let compiled = 0
   let quiet = 0
@@ -102,7 +120,14 @@ export async function settleAsyncPipelines(landed: () => boolean, capMs = 12_000
   let drawn = perfSnapshot.frames
   /** 시한에 걸려 놔두고 나온 묶음 — 이것이 다 구워질 때까지 비동기 갈래를 안 끈다 */
   let leftBaking: Promise<unknown> | null = null
-  while (performance.now() - t0 < capMs) {
+  /** 지역이 선 때 — 늦게 섰으면 그때부터 구울 시간을 따로 준다. 서자마자 걷으면 덜 구워진 지역이 듬성듬성 보인다 */
+  let landedAt: number | null = null
+  const cap = (): number => {
+    if (landCapMs <= capMs) return capMs
+    if (landedAt === null && landed()) landedAt = performance.now() - t0
+    return landedAt === null ? landCapMs : Math.max(capMs, Math.min(landCapMs, landedAt + LATE_BAKE_MS))
+  }
+  while (performance.now() - t0 < cap()) {
     await nextFrame()
     if (state.pending.length > 0) {
       const batch = state.pending.splice(0)
@@ -113,13 +138,16 @@ export async function settleAsyncPipelines(landed: () => boolean, capMs = 12_000
       // ⚠️ **굽는 것을 기다리는 동안에도 시한이 흐른다.** 시한을 루프 머리에서만 보면 약한 GPU에서 한 묶음이 수십 초 걸릴 때
       // 그 묶음이 끝날 때까지 덮개가 안 걷히고 발이 묶인다(워프는 이 동안 `world.pending`을 쥔다). 시한이 되면 구워지는 것은
       // 놔두고(`inflight`는 다 구워지면 줄어든다) 이 기다림만 끝낸다
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const capped = new Promise<'cap'>((resolve) => {
-        timer = setTimeout(() => { resolve('cap') }, Math.max(0, capMs - (performance.now() - t0)))
-      })
-      const won = await Promise.race([baked.then(() => 'baked' as const), capped])
-      clearTimeout(timer)
-      if (won === 'cap') { leftBaking = baked; break }
+      // 굽는 사이에 지역이 서면 시한이 짧아지므로 끊어서 다시 잰다
+      let done = false
+      void baked.then(() => { done = true })
+      for (let left = cap() - (performance.now() - t0); !done && left > 0; left = cap() - (performance.now() - t0)) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const wait = new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.min(left, RECHECK_MS)) })
+        await Promise.race([baked, wait])
+        clearTimeout(timer)
+      }
+      if (!done) { leftBaking = baked; break }
       continue
     }
     if (state.inflight > 0) { quiet = 0; continue }

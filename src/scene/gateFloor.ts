@@ -66,18 +66,18 @@ function sides(g: BufferGeometry, matrix: Matrix4): number[][] {
 }
 
 /** 땅 재질 */
-const GROUND = /_Ground_/
+export const GROUND = /_Ground_/
 /** 이어 까는 땅을 바닥보다 이만큼(칸) 내린다 — 같은 높이면 겹쳐 떨린다 */
-const UNDER = 0.015
+export const UNDER = 0.015
 /** 문간 끝에서 이만큼(칸) 더 내민다 — 문밖 땅의 끝과 바닥의 끝이 딱 안 맞아 한 줄 틈이 남는다 */
 const LIP = 0.15
 /** 문밖 이만큼(칸) 안에 있는 땅만 잇는다 */
 const DOORSTEP = 1.5
 
 /** 문밖의 한 점에서 가장 가까운 땅 삼각형 */
-interface GroundAt { mesh: Mesh, tri: [number, number, number], far: number }
+interface GroundAt { mesh: Mesh, tri: [number, number, number], far: number, /** 그 땅의 높이(월드) */ y: number }
 
-function nearestGround(grounds: readonly Mesh[], x: number, y: number, z: number): GroundAt | null {
+export function nearestGround(grounds: readonly Mesh[], x: number, y: number, z: number): GroundAt | null {
   let best: GroundAt | null = null
   const v = [new Vector3(), new Vector3(), new Vector3()]
   for (const mesh of grounds) {
@@ -97,14 +97,14 @@ function nearestGround(grounds: readonly Mesh[], x: number, y: number, z: number
       if (off > 0.2) continue
       const area = Math.abs((v[1]!.x - v[0]!.x) * (v[2]!.z - v[0]!.z) - (v[1]!.z - v[0]!.z) * (v[2]!.x - v[0]!.x))
       const far = Math.hypot(cx - x, cz - z)
-      if (area > 1e-4 && far < DOORSTEP && (best === null || far < best.far)) best = { mesh, tri, far }
+      if (area > 1e-4 && far < DOORSTEP && (best === null || far < best.far)) best = { mesh, tri, far, y: (v[0]!.y + v[1]!.y + v[2]!.y) / 3 }
     }
   }
   return best
 }
 
 /** 그 땅의 그림을 이어서 네모(월드 x0~x1 · z0~z1)를 높이 `y`에 깐다 — 자리마다 달라지는 값(uv 등)은 삼각형의 기울기로 늘린다 */
-function extendGround(at: GroundAt, [x0, z0, x1, z1]: readonly [number, number, number, number], y: number): Mesh {
+export function extendGround(at: GroundAt, [x0, z0, x1, z1]: readonly [number, number, number, number], y: number): Mesh {
   const { mesh, tri } = at
   const from = mesh.geometry
   const [a, b, c] = tri.map((k) => new Vector3().fromBufferAttribute(from.getAttribute('position'), k).applyMatrix4(mesh.matrixWorld)) as [Vector3, Vector3, Vector3]

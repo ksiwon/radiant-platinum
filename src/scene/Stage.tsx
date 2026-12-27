@@ -145,7 +145,7 @@ export function Stage() {
           ⚠️ `EngineDriver`는 **밖에** 둔다. 씬이 터져도 프레임 콜백은 계속
           돌아야 상태를 옮기고 화면을 지울 수 있다
         */}
-        <SceneBoundary where="씬">
+        <SceneBoundary where="scene">
           <Suspense fallback={null}>
             <WorldLoader />
           </Suspense>

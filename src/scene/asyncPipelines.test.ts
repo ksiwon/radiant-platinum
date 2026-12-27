@@ -44,6 +44,22 @@ describe('맵을 갈아 끼우는 동안만 파이프라인을 비동기로 굽�
     expect(asyncPipelinesState().on).toBe(false)
   })
 
+  it('지역이 설 때까지는 더 긴 시한까지 기다리고, 서면 곧 걷는다 — 원작의 거친 지형이 먼저 보이지 않게', async () => {
+    const { renderer } = fakeRenderer()
+    installAsyncPipelines(renderer)
+    beginAsyncPipelines()
+    const from = performance.now()
+    const late = await settleAsyncPipelines(() => performance.now() - from > 300, 100, 5_000)
+    expect(late.waitedMs, '짧은 시한을 넘겨 지역이 선 뒤에').toBeGreaterThanOrEqual(290)
+    expect(late.waitedMs, '긴 시한을 다 쓰지는 않는다').toBeLessThan(3_000)
+    expect(asyncPipelinesState().on).toBe(false)
+    // 끝내 안 서면 긴 시한에는 걷는다
+    beginAsyncPipelines()
+    const never = await settleAsyncPipelines(() => false, 50, 250)
+    expect(never.waitedMs).toBeGreaterThanOrEqual(240)
+    expect(asyncPipelinesState().on).toBe(false)
+  })
+
   it('굽는 중에도 시한이 흐른다 — 한 묶음이 시한보다 오래 걸려도 덮개를 쥐고 있지 않는다', async () => {
     let finish = (): void => {}
     const slow = new Promise<void>((resolve) => { finish = resolve })

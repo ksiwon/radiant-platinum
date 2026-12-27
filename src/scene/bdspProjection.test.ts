@@ -67,4 +67,25 @@ describe('BDSP 땅 · 절벽의 월드 평면 UV', () => {
     expect(g.getAttribute('uv').getX(0)).toBeCloseTo(0.3)
     expect(mat.alphaTest).toBe(0.5)
   })
+
+  it('꼭짓점 묶음을 나눠 쓰는 밑의 땅은 안 뜨고, 조각이 둘이어도 한 번씩만 뜬다 — 이웃한 땅과 높이가 갈리면 하얀 줄이 선다', () => {
+    const position = new BufferAttribute(new Float32Array([1, 2, 3]), 3)
+    const normal = new BufferAttribute(new Float32Array([0, 1, 0]), 3)
+    const uv = new BufferAttribute(new Float32Array(2), 2)
+    const root = new Group()
+    const [ground, snow, grass] = ['M_C_001_Ground_01_01', 'M_C_001C_CliffSnow_01', 'M_C_001C_CliffSnow_01'].map((name) => {
+      const g = new BufferGeometry()
+      g.setAttribute('position', position)
+      g.setAttribute('normal', normal)
+      g.setAttribute('uv', uv)
+      const mat = new MeshStandardMaterial()
+      mat.name = name
+      root.add(new Mesh(g, mat))
+      return g
+    })
+    projectGround(root)
+    expect(ground!.getAttribute('position').getY(0)).toBe(2)
+    expect(snow!.getAttribute('position').getY(0)).toBeCloseTo(2.01)
+    expect(grass!.getAttribute('position').getY(0)).toBeCloseTo(2.01)
+  })
 })

@@ -40,6 +40,7 @@ import { markSeeThrough } from './fx/seeThrough'
 import { isDoorLeaf } from './DoorAnimations'
 import { ALWAYS_ASYNC } from './asyncPipelines'
 import { GATE_FLOOR } from './gateFloor'
+import { houseGround } from './houseGround'
 import { blockedLines, linesThrough, worldTriangles } from './bodyLine'
 
 /** 이보다 낮은 인스턴스(풀 · 꽃 · 낮은 돌)는 가릴 일이 없다 (타일) */
@@ -307,6 +308,7 @@ function applyFade(mat: Material, cur: number): void {
 
 export function fieldFade(root: Object3D): FieldFade {
   root.updateMatrixWorld(true)
+  const under = houseGround(root)
   const lists: Instances[] = []
   const seams: Instances[] = []
   const solids: Solid[] = []
@@ -624,6 +626,8 @@ export function fieldFade(root: Object3D): FieldFade {
           if (sol.layers === null) { sol.layers = sol.mesh.layers.mask; sol.mesh.layers.mask = 0 }
         } else if (sol.layers !== null) { sol.mesh.layers.mask = sol.layers; sol.layers = null }
         for (const mat of sol.materials) applyFade(mat, Math.max(cur, GONE))
+        // 도려낸 땅을 메우고 벽 밑 풀을 접는다 — 다 돌아오면 원래대로
+        if (!sol.cap) under.show(sol.box, sol.materials, cur)
         // 다 돌아와야 그림자를 되돌린다 — 원래 안 지던 것은 그대로 안 진다
         if (cur >= 1 && sol.shadowOff) { sol.mesh.castShadow = sol.castShadow; sol.shadowOff = false }
       }

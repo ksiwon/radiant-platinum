@@ -9,7 +9,7 @@
 import { fieldScripts } from '../engine/script/field'
 import { coverScreen, startFade } from '../engine/script/fade'
 import { setCoverProgress } from './coverProgress'
-import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
+import { beginAsyncPipelines, LAND_CAP_MS, settleAsyncPipelines } from './asyncPipelines'
 
 let generation = 0
 let up = false
@@ -34,9 +34,9 @@ export function subscribeCoverUp(listener: () => void): () => void {
  *
  * BDSP가 서는 맵의 원작 지형은 곧 숨을 것인데, 까만 화면 밑에서 그것부터 다 구웠다 — 꽃향기마을 이어하기에서 그 몫이 주 스레드 2.5초였고
  * 그동안 BDSP 지역 파일은 풀리지 못하고 기다렸다. 이 시간이 지나도록 하나도 안 붙으면 예전처럼 원작 지형을 세우기 시작한다.
- * 덮개의 시한(12초) 전에 구울 시간을 남긴 값이다
+ * 그 뒤에도 덮개는 BDSP가 설 때까지 쥔다(`LAND_CAP_MS`) — 원작 지형은 끝내 안 올 때를 대비한 것이다
  */
-const HOLD_MS = 7_000
+const HOLD_MS = 30_000
 let holding = false
 /** BDSP 층을 기다리는데 아직 하나도 안 붙었는가 (`bdspAwaited`) */
 let awaiting: () => boolean = () => false
@@ -103,13 +103,46 @@ export function holdResumeCover(
     progressTimer = setInterval(write, PROGRESS_MS)
   }
   beginAsyncPipelines()
-  void settleAsyncPipelines(() => fieldScripts.varsReady && landed()).then(() => {
+  void settleAsyncPipelines(() => fieldScripts.varsReady && landed(), undefined, LAND_CAP_MS).then(() => {
     if (mine !== generation) return
     stopProgress()
     setHolding(false)
     startFade(6, 3, 1, 0)
     setUp(false)
   })
+}
+
+/** 맵을 옮기는 검은 덮개가 이만큼 길어지면 이어하기와 같은 글과 막대를 보인다(ms) */
+const WARP_SLOW_MS = 4_000
+let warpSlow = false
+function setWarpSlow(on: boolean): void {
+  if (warpSlow === on) return
+  warpSlow = on
+  for (const l of upListeners) l()
+}
+
+/** 맵을 옮기는 덮개가 오래 걸려 글을 보일 때인가 */
+export const warpCoverSlow = (): boolean => warpSlow
+
+/**
+ * 워프의 검은 덮개 밑에서 새 맵이 다 서기를 기다린다. 부르는 쪽이 덮고, 이것이 끝나면 밝힌다.
+ * 짧게 끝나면 예전처럼 검은 화면뿐이고, 길어지면 멈춘 것처럼 보이지 않게 얼마나 섰는지를 보인다
+ */
+export async function settleWarpCover(landed: () => boolean, progress: () => { done: number, total: number }): Promise<void> {
+  let bar: ReturnType<typeof setInterval> | undefined
+  const slow = setTimeout(() => {
+    const write = (): void => { const { done, total } = progress(); setCoverProgress({ done, total: total + 1 }) }
+    write()
+    bar = setInterval(write, PROGRESS_MS)
+    setWarpSlow(true)
+  }, WARP_SLOW_MS)
+  try {
+    await settleAsyncPipelines(landed, undefined, LAND_CAP_MS)
+  } finally {
+    clearTimeout(slow)
+    if (bar !== undefined) { clearInterval(bar); setCoverProgress(null) }
+    setWarpSlow(false)
+  }
 }
 
 function stopProgress(): void {

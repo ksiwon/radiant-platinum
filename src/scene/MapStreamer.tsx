@@ -18,8 +18,8 @@ import {
 import { coverScreen, fadeDone, resetFade, startFade } from '../engine/script/fade'
 import { restoreRetry, useRestoreStore } from '../state/restoreStore'
 import { legacyGymSpot, restoreGroundY, startRestore } from './restoreWorld'
-import { beginAsyncPipelines, settleAsyncPipelines } from './asyncPipelines'
-import { coverHoldsTerrain, dropResumeCover, holdResumeCover, subscribeCover } from './resumeCover'
+import { beginAsyncPipelines } from './asyncPipelines'
+import { coverHoldsTerrain, dropResumeCover, holdResumeCover, settleWarpCover, subscribeCover } from './resumeCover'
 import { bdspDegraded, bdspShowing, bdspWanted, landingProgress, terrainLanded } from './terrainMark'
 import { bdspAwaited, bdspVersion, expectBdsp, subscribeBdsp } from './bdspReady'
 import { arriveAt } from './pokecenter'
@@ -1326,7 +1326,7 @@ export function MapStreamer({ initial, spawn, locationNames }: Props) {
              * 쥔 동안 발을 묶는 것은 `script/field`의 `scriptSystem`이다 — 원작의 검은 6프레임이 굽는 동안만큼 길어진다
              */
             beginAsyncPipelines()
-            return settleAsyncPipelines(terrainLanded).then(() => {
+            return settleWarpCover(terrainLanded, landingProgress).then(() => {
               startFade(WARP_FADE_STEPS, WARP_FADE_FRAMES, FADE_IN, COLOR_BLACK)
             })
           }
