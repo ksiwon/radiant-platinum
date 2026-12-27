@@ -457,6 +457,23 @@ async function where(page, fn, what, timeout = 60_000) {
   }
 }
 
+/**
+ * 「시작」을 누른 뒤 오프닝까지. 하던 모험이 있으면 확인 창이 먼저 서므로 **둘 중 먼저 오는 쪽**을 기다려 창이면 확정한다.
+ *
+ * ⚠️ 한때 확인 창을 1.5초만 기다리고 없는 것으로 쳤다. 그보다 늦게 뜬 판에서는 창을 아무도 안 눌러 60초 뒤에
+ * 「오프닝이 안 뜬다」로 떨어진다. 떨어진 판의 화면 글도 앞 200자가 고지문이라 창이 떠 있었는지 알 수 없었다
+ */
+async function toIntro(page) {
+  const say = (what) => page.locator('body').innerText().catch(() => '(못 읽었다)')
+    .then((t) => { throw new Error(`${what} · 화면 끝: "${t.replace(/\s+/g, ' ').slice(-220)}"`) })
+  await page.waitForFunction(() => location.pathname === '/intro' || document.body.innerText.includes('처음부터 시작하기'),
+    null, { timeout: 60_000 }).catch(() => say('새 게임을 눌렀는데 오프닝도 확인 창도 안 뜬다'))
+  if (new URL(page.url()).pathname === '/intro') return
+  await page.getByRole('button', { name: '처음부터 시작하기' }).click()
+  await page.waitForFunction(() => location.pathname === '/intro', null, { timeout: 60_000 })
+    .catch(() => say('처음부터 시작하기를 눌렀는데 오프닝이 안 뜬다'))
+}
+
 /** 받은 파일의 글. 디스크에 안 남긴다 */
 async function readDownload(download) {
   const stream = await download.createReadStream()
@@ -1637,9 +1654,7 @@ await ((haveRom && haveBdsp) ? run : () => {})(
     // ── 새 게임 ──
     await page.getByRole('button', { name: '시작', exact: true }).click()
     // 앞 판이 남긴 리포트가 있으면 「하던 모험이 있습니다」 확인 창이 먼저 선다 — 새 게임이 목적이므로 확정한다
-    const again = page.getByRole('button', { name: '처음부터 시작하기' })
-    if (await again.waitFor({ timeout: 1500 }).then(() => true, () => false)) await again.click()
-    await where(page, () => location.pathname === '/intro', '새 게임을 눌렀는데 오프닝이 안 뜬다')
+    await toIntro(page)
 
     // 오프닝은 글 → 몬스터볼 → 이름 → 고르기가 섞여 있고 길이가 롬 글에 달렸다.
     // 그래서 **모양을 보고 대응**한다: 이름 칸이 뜨면 적고, 아니면 넘긴다
@@ -1998,9 +2013,7 @@ await ((haveRom && haveBdsp && haveRoute) ? run : () => {})(
 
     await page.getByRole('button', { name: '시작', exact: true }).click()
     // 앞 판이 남긴 리포트가 있으면 「하던 모험이 있습니다」 확인 창이 먼저 선다 — 새 게임이 목적이므로 확정한다
-    const again = page.getByRole('button', { name: '처음부터 시작하기' })
-    if (await again.waitFor({ timeout: 1500 }).then(() => true, () => false)) await again.click()
-    await where(page, () => location.pathname === '/intro', '새 게임을 눌렀는데 오프닝이 안 뜬다')
+    await toIntro(page)
     const after = await playOpening(page, OPENING_NAMES)
     assert(after === '/play', `오프닝이 안 끝났다 — ${after}`)
 
