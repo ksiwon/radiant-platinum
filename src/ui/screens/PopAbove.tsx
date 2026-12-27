@@ -8,6 +8,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NIB } from '../theme/scale'
 import { popoverSide } from '../theme/window.css'
+import { frontShell } from '../theme/frontShell.css'
 import * as css from './popAbove.css'
 
 /** 꼭지가 창 모서리에 너무 붙지 않게 두는 여백(px) */
@@ -67,7 +68,7 @@ export function PopAbove(
   }, [anchor, width])
 
   return (
-    <div ref={box} className={[css.root, cover ? '' : popoverSide.bottom, className ?? ''].filter(Boolean).join(' ')} style={style}>
+    <div ref={box} className={[css.root, frontShell, cover ? '' : popoverSide.bottom, className ?? ''].filter(Boolean).join(' ')} style={style}>
       {children}
     </div>
   )

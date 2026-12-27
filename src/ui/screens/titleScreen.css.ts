@@ -144,8 +144,27 @@ export const disclaimer = style({
   fontSize: TEXT.tiny,
   lineHeight: 1.55,
   textAlign: 'center',
+  // 영어와 일본어는 두 줄이다. 끝말 하나만 다음 줄에 남지 않게 고르게 나눈다
+  textWrap: 'balance',
   pointerEvents: 'auto',
 })
+
+/**
+ * 언어 고르는 자리 — 고지 창 바로 아래, 화면 오른쪽 끝의 작은 창.
+ *
+ * 높이 0인 칸에 띄운다. 자리를 차지하면 그림(`stage`)이 그만큼 작아진다
+ */
+export const language = style({
+  position: 'relative',
+  zIndex: 1,
+  flex: '0 0 auto',
+  alignSelf: 'flex-end',
+  height: 0,
+  marginRight: GAP.loose,
+  marginBottom: -GAP.small,
+  pointerEvents: 'auto',
+})
+globalStyle(`${language} > *`, { ...WINDOW_SMALL, padding: GAP.tight })
 
 /** 고를 것 창 — 줄 1과 줄 2를 품는다 */
 export const dock = style({

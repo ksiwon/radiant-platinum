@@ -13,13 +13,18 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { App } from './App'
 import { boot, type BootState } from './boot'
+import { markInstalled, protectInstall } from '../import/install/installMark'
+import { useFrontWords } from '../front/frontLocale'
+import { bootKo } from '../front/words/boot'
 import { dayTheme } from '../ui/theme/day.css'
+import { frontShell } from '../ui/theme/frontShell.css'
 import { ChunkBoundary } from '../ui/screens/ChunkBoundary'
 
 const ImportWizard = lazy(() => import('../import/ui/ImportWizard')
   .then((m) => ({ default: m.ImportWizard })))
 
 export function BootGate() {
+  const t = useFrontWords('boot', bootKo)
   const [state, setState] = useState<BootState | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
@@ -38,6 +43,14 @@ export function BootGate() {
     return () => { alive = false }
   }, [tick])
 
+  // 설치본으로 열렸다 — 설치한 적이 있다고 적고, 아직이면 보호를 청한다. 막 설치를 끝낸 사람도 부팅을 다시 거쳐 여기로 온다
+  const installed = state?.kind === 'play' && state.source === 'opfs'
+  useEffect(() => {
+    if (!installed) return
+    markInstalled()
+    void protectInstall(false)
+  }, [installed])
+
   // ⚠️ **부팅이 새로 끝났을 때만 새 값이다.** 설치 화면은 이 값이 바뀌는 것을 보고
   // 「다시 확인했다」를 안다 — 렌더마다 새 객체를 주면 확인이 끝나기도 전에 끝났다고 한다
   const why = useMemo(() => (state?.kind === 'install'
@@ -48,11 +61,11 @@ export function BootGate() {
     return (
       <BootError
         cause={failed}
-        onRetry={() => { setFailed(null); setState(null); setTick((t) => t + 1) }}
+        onRetry={() => { setFailed(null); setState(null); setTick((n) => n + 1) }}
       />
     )
   }
-  if (!state) return <Splash>{'준비하는 중…'}</Splash>
+  if (!state) return <Splash>{t.preparing}</Splash>
   if (state.kind === 'play') return <App />
 
   // ⚠️ **테마 클래스를 여기서도 붙인다.** `dayTheme`이 `--panel-text`·`--font-ui`·
@@ -66,15 +79,15 @@ export function BootGate() {
   // 경계(`main.tsx`)가 「앱」을 못 받았다고 적는다 — 무엇을 못 받았는지가 안 남는다.
   // 청크 실패가 아닌 오류는 그대로 위로 간다
   return (
-    <div className={dayTheme} style={{ height: '100%' }}>
-      <ChunkBoundary where="설치 화면">
-        <Suspense fallback={<Splash>{'설치 화면을 여는 중…'}</Splash>}>
+    <div className={`${dayTheme} ${frontShell}`} style={{ height: '100%' }}>
+      <ChunkBoundary where="install">
+        <Suspense fallback={<Splash>{t.openingInstall}</Splash>}>
           <ImportWizard
             from="boot"
             // 여기서는 돌아갈 타이틀이 없다. 단추는 「설치 상태 다시 확인」이고, 누르면
             // 부팅을 다시 묻는다 — 기록이 ready가 됐으면 그 자리에서 게임으로 넘어간다
-            onClose={() => { setTick((t) => t + 1) }}
-            onReady={() => { setTick((t) => t + 1) }}
+            onClose={() => { setTick((n) => n + 1) }}
+            onReady={() => { setTick((n) => n + 1) }}
             // 왜 설치 화면이 떴는가. 화면이 그 말을 해야 사용자가 할 일을 안다
             why={why}
           />
@@ -108,14 +121,15 @@ function Splash({ children }: { children: string }) {
  * 다시 시도는 부팅을 한 번 더 묻는 것이다 — 저장소가 잠깐 막혔던 것이면 그것으로 풀린다
  */
 function BootError({ cause, onRetry }: { cause: string; onRetry: () => void }) {
+  const t = useFrontWords('boot', bootKo)
   return (
     <div style={{
       position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', padding: 16,
       background: '#0f1420', color: '#dfe6f5', fontSize: 14, lineHeight: 1.7,
     }}>
       <div style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontWeight: 700 }}>{'게임을 준비하지 못했습니다'}</div>
-        <div>{'브라우저 저장소를 읽는 중에 멈췄습니다. 다시 시도해도 같으면 탭을 닫았다가 다시 열어 주세요.'}</div>
+        <div style={{ fontWeight: 700 }}>{t.failedTitle}</div>
+        <div>{t.failedBody}</div>
         <div style={{ color: '#9aa6bf', fontSize: 12, userSelect: 'text', wordBreak: 'break-all' }}>
           {cause}
         </div>
@@ -127,7 +141,7 @@ function BootError({ cause, onRetry }: { cause: string; onRetry: () => void }) {
               border: '2px solid #9aa6bf', borderRadius: 4, cursor: 'pointer',
             }}
           >
-            {'다시 시도'}
+            {t.retry}
           </button>
         </div>
       </div>

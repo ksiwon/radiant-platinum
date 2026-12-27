@@ -126,8 +126,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          // 오류 쪽지를 껍데기로 담으면 오프라인에서 그 쪽지가 뜬다
-          if (res.ok) {
+          // 오류 쪽지를 껍데기로 담으면 오프라인에서 그 쪽지가 뜬다. `/llms.txt`처럼 주소로 바로 연 글도 껍데기가 아니다
+          if (res.ok && (res.headers.get('content-type') ?? '').includes('text/html')) {
             const copy = res.clone()
             void caches.open(SHELL).then((c) => c.put('./index.html', copy))
           }

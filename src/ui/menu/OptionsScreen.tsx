@@ -18,6 +18,7 @@
 // 원작 항목의 글은 뱅크가 언어를 따라간다. 하지만 **우리가 연 항목은 뱅크에 없어서** 그 글만 여기서 세 언어로 적어 둔다 —
 // 언어를 영어로 두고 이 화면을 열었을 때 절반만 한국어로 남으면 그것 자체가 고장으로 보인다.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { loadStartMenuIcons } from '../../data/gameData'
 import { loadUiText, OPTIONS_TEXT } from '../../data/uiText'
 import { useMenuStore } from '../../state/menuStore'
 import {
@@ -40,7 +41,9 @@ import {
   changedRows, groupTitle, isValueRow, pickLang, ROW_GROUPS, ROW_ORDER, scrollFor, snapshotOf, stepRow,
   type OptionKey, type RowKey,
 } from './optionsRows'
-import { menuIcon } from './menuIcon'
+import { menuIcon, warnMenuIconsMissing } from './menuIcon'
+import { useFrontWords } from '../../front/frontLocale'
+import { titleKo } from '../../front/words/title'
 import { useMenuKeys, wrapCursor } from './useMenuKeys'
 import { MenuScreen } from './MenuScreen'
 import * as css from './menuChrome.css'
@@ -55,25 +58,25 @@ import * as own from './optionsScreen.css'
  * 있어서(`backupReport().catch`) 늘 되돌린다고 약속할 수도 없다. 그래서 **하는 일만**
  * 적는다.
  *
- * ⚠️ 「백업에서 되찾기」는 타이틀 단추의 글(`TitleScreen`의 `label`)과 글자까지
- * 같아야 한다. 타이틀 단추는 한국어 한 벌이라 영어·일본어에서도 그 글 그대로 가리킨다
+ * ⚠️ 가리키는 단추 이름(`restore`)은 **타이틀에 실제로 보이는 글**이다. 타이틀은 앞 화면의 언어라 이 화면(게임 글의
+ * 언어)과 다를 수 있다 — 영어로 플레이하면서 타이틀은 한국어로 보는 사람에게는 한국어 단추 이름을 적는다
  */
-export function resetText(language: Language): { help: string; prompt: string } {
+export function resetText(language: Language, restore: string = titleKo.restore): { help: string; prompt: string } {
   const kept = pickLang(language,
     // 「한 벌」이 두 줄로 갈리지 않게 붙인다
-    '지우기 전에 세이브 파일로 받고, 타이틀 「백업에서 되찾기」에 한\u00a0벌을 남깁니다',
-    'It is first saved as a file, and a copy is kept under 「백업에서 되찾기」 on the title screen.',
-    '消す前にセーブファイルとして保存し、タイトルの「백업에서 되찾기」に一つ残します',
+    `지우기 전에 세이브 파일로 받고, 타이틀 「${restore}」에 한\u00a0벌을 남깁니다`,
+    `It is first saved as a file, and a copy is kept under “${restore}” on the title screen.`,
+    `消す前にセーブファイルとして保存し、タイトルの「${restore}」に一つ残します`,
   )
   return {
     help: pickLang(language,
       `리포트를 지우고 새로 시작합니다\n${kept}`,
-      `Erases your report and starts over.\n${kept}`,
+      `Erases your saved game and starts over.\n${kept}`,
       `レポートを消して最初から始めます\n${kept}`,
     ),
     prompt: pickLang(language,
       `리포트를 지우고 처음부터 시작합니다\n${kept}\n정말로 괜찮겠습니까?`,
-      `Your report will be erased and the game starts over.\n${kept}\nIs that really all right?`,
+      `Your saved game will be erased and the game starts over.\n${kept}\nIs that really all right?`,
       `レポートを消して最初から始めます\n${kept}\n本当によろしいですか？`,
     ),
   }
@@ -101,6 +104,7 @@ const LISTED_GROUPS = 3
 export function verifyNote(
   got: Awaited<ReturnType<typeof verifyEverything>> | 'failed',
   language: Language,
+  repair: string = titleKo.repair,
 ): VerifyNote {
   const our = <T,>(ko: T, en: T, ja: T): T => pickLang(language, ko, en, ja)
   if (got === 'failed') {
@@ -132,14 +136,14 @@ export function verifyNote(
     text: our(
       `파일 ${n}개가 어긋납니다`
         + (parts === 'names' ? ` — 다시 만들 부분: ${names}` : parts === 'count' ? ` — 다시 만들 부분 ${k}곳` : '')
-        + '\n타이틀의 「어긋난 에셋 다시 만들기」로 다시 만드세요',
+        + `\n타이틀의 「${repair}」로 다시 만드세요`,
       `${n} ${n === 1 ? 'file is' : 'files are'} wrong`
         + (parts === 'names' ? ` — parts to rebuild: ${names}`
           : parts === 'count' ? ` — ${k} parts to rebuild` : '')
-        + '\nRebuild them with 「어긋난 에셋 다시 만들기」 on the title screen.',
+        + `\nRebuild them with “${repair}” on the title screen.`,
       `ファイル${n}件が食い違います`
         + (parts === 'names' ? ` — 作り直す部分: ${names}` : parts === 'count' ? ` — 作り直す部分 ${k}か所` : '')
-        + '\nタイトルの「어긋난 에셋 다시 만들기」で作り直してください',
+        + `\nタイトルの「${repair}」で作り直してください`,
     ),
     warn: true,
   }
@@ -170,6 +174,8 @@ interface Row {
 }
 
 export function OptionsScreen() {
+  // 도움말이 가리키는 타이틀 단추의 이름 — 타이틀에 실제로 보이는 글이다
+  const front = useFrontWords('title', titleKo)
   const [text, setText] = useState<string[]>([])
   const [cursor, setCursor] = useState(0)
   const [confirming, setConfirming] = useState(false)
@@ -195,6 +201,8 @@ export function OptionsScreen() {
 
   // 연 순간의 값. 닫을 때 바뀐 줄을 세고 「아니오」면 여기로 되돌린다
   const opened = useRef<Options>(snapshotOf(options))
+  /** 그림이 온 뒤 머리글을 한 번 더 그리게 한다 */
+  const [, setIconSettled] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -203,6 +211,11 @@ export function OptionsScreen() {
     void loadUiText('options', locale)
       .then((bank) => { if (alive) setText(bank) })
       .catch(() => { /* 빈 설정 */ })
+    // 머리글 아이콘. 타이틀에서 바로 열면 시작 메뉴를 거치지 않아 아무도 안 받아 둔 그림이다
+    void loadStartMenuIcons(locale)
+      .then((sheet) => { if (sheet === null) warnMenuIconsMissing() })
+      .catch(() => { warnMenuIconsMissing() })
+      .finally(() => { if (alive) setIconSettled(true) })
     return () => { alive = false }
   }, [locale])
 
@@ -312,7 +325,7 @@ export function OptionsScreen() {
     reset: {
       key: 'reset', label: our('처음부터', 'NEW GAME', 'はじめから'),
       values: [], at: 0,
-      help: resetText(options.language).help, ours: true,
+      help: resetText(options.language, front.restore).help, ours: true,
     },
     // 원작의 「닫는다」 줄 — 설명은 뱅크 52번 「게임으로 돌아갑니다」
     close: {
@@ -382,11 +395,11 @@ export function OptionsScreen() {
       setVerifying(checking(pct))
       setVerifyPct(pct)
     })
-      .then((got) => { setVerifying(verifyNote(got, options.language)) })
+      .then((got) => { setVerifying(verifyNote(got, options.language, front.repair)) })
       .catch((e: unknown) => {
         // 원문은 플레이어 말이 아니다. 화면에는 할 일만, 원문은 콘솔에
         console.warn('[options] 에셋 확인 실패', e)
-        setVerifying(verifyNote('failed', options.language))
+        setVerifying(verifyNote('failed', options.language, front.repair))
       })
       .finally(() => { setBusy(false); setVerifyPct(null) })
   }
@@ -603,12 +616,13 @@ function ResetConfirm(
   { text, language, onYes, onNo }:
   { text: string[]; language: Language; onYes: () => void; onNo: () => void },
 ) {
+  const front = useFrontWords('title', titleKo)
   const our = (ko: string, en: string, ja: string): string => pickLang(language, ko, en, ja)
   return (
     <div className={css.overlay}>
       <div className={own.confirmCol}>
         <div className={own.confirmPrompt}>
-          {resetText(language).prompt}
+          {resetText(language, front.restore).prompt}
         </div>
         {/*
           ⚠️ **처음 칸은 「아니오」다 — 계약이다.** 하네스가 설정 안에서 A를 연타하지 않는 까닭이 이 창이 지우는 창이기

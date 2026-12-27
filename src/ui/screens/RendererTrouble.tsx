@@ -14,82 +14,12 @@
 import { useState } from 'react'
 import { APP_ROOT } from '../../data/assetBase'
 import { RECOVERY_TIMEOUT_MS, useRendererStore } from '../../state/rendererStore'
+import { useFrontWords } from '../../front/frontLocale'
+import { troubleKo } from '../../front/words/trouble'
+import { frontShell } from '../theme/frontShell.css'
 import * as css from './rendererTrouble.css'
 
 type Fault = 'init' | 'lost' | 'scene' | 'timeout'
-
-/**
- * 못 쓰게 된 까닭마다 다른 말. 지어낸 원작 대사가 아니라 이 제품의 안내다.
- *
- * ⚠️ **`next`는 사람이 실제로 할 수 있는 일만 적는다.** init 실패에서 「다시
- * 세우기」만 주면 같은 브라우저·같은 설정으로 같은 자리에서 또 실패하고, 사람은
- * 다시 세우기와 타이틀 사이를 맴돈다 — 바꿀 것이 무엇인지가 다음 걸음이다
- */
-const SAID: Record<Fault, { title: string, maybe: readonly string[], next: readonly string[] }> = {
-  init: {
-    title: '3D를 시작할 수 없습니다',
-    maybe: [
-      '이 브라우저나 기계가 WebGPU·WebGL2를 못 엽니다',
-      '다른 프로그램이 GPU를 크게 쓰고 있습니다',
-      '그래픽 드라이버가 오래됐습니다',
-    ],
-    next: [
-      '브라우저 설정의 「시스템」에서 그래픽 가속(하드웨어 가속)을 켜 주세요. '
-      + 'Chrome은 주소창에 chrome://settings/system, Edge는 edge://settings/system',
-      '그래픽 드라이버를 최신으로 갱신해 주세요',
-      '최신 Chrome이나 Edge로 열어 주세요',
-      '브라우저 창을 모두 닫고 완전히 다시 켜 주세요',
-    ],
-  },
-  lost: {
-    title: '그래픽 장치와의 연결이 끊겼습니다',
-    maybe: [
-      '드라이버가 갱신되거나 다시 시작됐습니다',
-      '절전으로 전환되었다가 돌아왔습니다',
-      '다른 프로그램이 GPU를 초기화했습니다',
-    ],
-    next: [
-      'GPU를 크게 쓰는 다른 프로그램(게임·영상 편집 등)을 닫아 주세요',
-      '「3D 다시 세우기」를 눌러 주세요',
-      '계속되면 브라우저 창을 모두 닫고 다시 켜 주세요',
-    ],
-  },
-  scene: {
-    title: '화면을 그리다 멈췄습니다',
-    maybe: [
-      '이 장면의 자료 한 조각이 깨졌거나 아직 안 만들어졌습니다',
-      '설치된 에셋과 앱의 판이 어긋났습니다',
-    ],
-    // ⚠️ **설치 화면으로 가는 길은 타이틀에 늘 서 있지 않다.** 뒤에서 훑은
-    // 검사가 어긋난 에셋을 찾았을 때만 「어긋난 에셋 다시 만들기」가 선다
-    // (`TitleScreen`) — 그 단추 이름을 글자 그대로 가리킨다
-    next: [
-      '「마지막 리포트로 돌아가기」 뒤 타이틀에 「어긋난 에셋 다시 만들기」가 보이면, '
-      + '그것으로 그 그룹을 다시 만들어 주세요',
-      '앱을 막 갱신했다면 창을 닫고 다시 열어 주세요. 설치한 자료와 앱의 판이 다를 수 있습니다',
-    ],
-  },
-  timeout: {
-    title: '3D를 다시 세우지 못했습니다',
-    maybe: [
-      '새 그래픽 장치는 열렸지만 첫 화면이 나오지 않았습니다',
-      '장치가 계속 불안정한 상태일 수 있습니다',
-    ],
-    next: [
-      'GPU를 크게 쓰는 다른 프로그램(게임·영상 편집 등)을 닫아 주세요',
-      '「3D 다시 세우기」를 눌러 주세요',
-      '계속되면 브라우저 창을 모두 닫고 다시 켜 주세요',
-    ],
-  },
-}
-
-/** 원문 칸의 이름. **누가 준 말인지**를 적는다 — 우리 말과 남의 말을 가른다 */
-const RAW_LABEL: Record<Fault, string> = {
-  lost: '브라우저 메시지',
-  init: '오류 메시지',
-  scene: '오류 메시지',
-  timeout: '오류 메시지',
-}
 
 interface TroubleInput {
   fault: Fault | null
@@ -105,34 +35,44 @@ interface TroubleInput {
  * ⚠️ **관찰된 것만 적는다.** 모르는 칸은 아예 안 그린다 — 빈 값을 「없음」으로
  * 읽히게 두면 그것도 하나의 단정이 된다
  */
-export function troubleView(s: TroubleInput) {
+export function troubleView(s: TroubleInput, t: typeof troubleKo = troubleKo) {
   const fault = s.fault ?? 'lost'
-  const said = SAID[fault]
+  // ⚠️ **`next`는 사람이 실제로 할 수 있는 일만 적는다** (글은 `front/words/trouble`). init 실패에서 「다시 세우기」만 주면
+  // 같은 브라우저 · 같은 설정으로 같은 자리에서 또 실패하고, 사람은 다시 세우기와 타이틀 사이를 맴돈다
+  const said = {
+    title: t[fault].title,
+    maybe: Object.values(t[fault].maybe),
+    next: Object.values(t[fault].next),
+  }
   const raw = s.reason !== null && s.reason !== '' ? s.reason : null
   // 우리 한 줄이 있으면 원문은 접는다 — 사람이 먼저 읽을 것은 우리 말이다
   const folded = s.summary !== null ? raw : null
   const seen: (readonly [string, string])[] = []
-  if (s.api !== null) seen.push(['그래픽 API', s.api])
-  if (s.backend !== null) seen.push(['렌더러', s.backend])
+  if (s.api !== null) seen.push([t.api, s.api])
+  if (s.backend !== null) seen.push([t.backend, s.backend])
   // ⚠️ **시간 초과는 우리 판단이다.** 브라우저가 준 말이 없으므로 원문 칸이 아니라
   // 제 이름으로 적는다 (`rendererStore`의 `markRecoveryTimedOut`)
   if (fault === 'timeout') {
-    seen.push(['시간 초과', `${String(Math.round(RECOVERY_TIMEOUT_MS / 1000))}초 안에 첫 화면이 나오지 않았습니다`])
+    seen.push([t.timedOut, t.timedOutValue(Math.round(RECOVERY_TIMEOUT_MS / 1000))])
   }
-  if (raw !== null && folded === null) seen.push([RAW_LABEL[fault], raw])
+  if (raw !== null && folded === null) {
+    // 원문 칸의 이름은 누가 준 말인지를 적는다 — 우리 말과 남의 말을 가른다
+    seen.push([fault === 'lost' ? t.browserSaid : t.errorSaid, raw])
+  }
   // ⚠️ **init에서는 돌아갈 리포트가 없다.** 다시 켜면 타이틀이 뜨고, 이어하기를
   // 누르면 같은 브라우저 설정으로 같은 실패가 난다 — 그 단추는 「타이틀로」다
-  const leave = fault === 'init' ? '타이틀로' : '마지막 리포트로 돌아가기'
+  const leave = fault === 'init' ? t.toTitle : t.toReport
   const copy = [
     said.title,
     ...(s.summary !== null ? [s.summary] : []),
     ...seen.map(([label, value]) => `${label}: ${value}`),
-    ...(folded !== null ? [`오류 원문: ${folded}`] : []),
+    ...(folded !== null ? [`${t.raw}: ${folded}`] : []),
   ].join('\n')
   return { ...said, summary: s.summary, seen, folded, leave, copy }
 }
 
 export function RendererTrouble() {
+  const t = useFrontWords('trouble', troubleKo)
   const phase = useRendererStore((s) => s.phase)
   const fault = useRendererStore((s) => s.fault)
   const reason = useRendererStore((s) => s.reason)
@@ -148,7 +88,7 @@ export function RendererTrouble() {
   // 사람이 「고쳐졌나?」 하고 누르기 시작한다
   if (phase === 'live' || phase === 'ready' || phase === 'initializing') return null
 
-  const view = troubleView({ fault, reason, summary, api, backend })
+  const view = troubleView({ fault, reason, summary, api, backend }, t)
   const recovering = phase === 'recovering'
   const isInit = fault === 'init'
 
@@ -166,32 +106,31 @@ export function RendererTrouble() {
   }
 
   return (
-    <div className={css.over} role="alertdialog" aria-modal="true" aria-labelledby="rp-gpu-title">
+    <div className={`${css.over} ${frontShell}`} role="alertdialog" aria-modal="true" aria-labelledby="rp-gpu-title">
       <div className={css.panel}>
         <h2 id="rp-gpu-title" className={css.title}>
-          {recovering ? '3D를 다시 세우는 중입니다' : view.title}
+          {recovering ? t.recoveringTitle : view.title}
         </h2>
         {recovering
           ? (
               <p className={css.body}>
-                잠시만 기다려 주세요. 조작은 화면이 준비될 때까지 멈춰 둡니다.
-                오래 걸리면 마지막 리포트로 돌아갈 수 있습니다.
+                {t.recoveringBody}
               </p>
             )
           : (
               <>
                 {view.summary !== null && <p className={css.body}>{view.summary}</p>}
                 <p className={css.body}>
-                  리포트와 자동 저장은 그대로 있습니다. 지금 상태는 저장되지 않았습니다.
+                  {t.kept}
                 </p>
                 <div>
-                  <p className={css.head}>가능한 원인 (확정된 것이 아닙니다)</p>
+                  <p className={css.head}>{t.maybeHead}</p>
                   <ul className={css.list}>
                     {view.maybe.map((one) => <li key={one}>{one}</li>)}
                   </ul>
                 </div>
                 <div>
-                  <p className={css.head}>다음에 해 볼 것</p>
+                  <p className={css.head}>{t.nextHead}</p>
                   <ol className={css.list}>
                     {view.next.map((one) => <li key={one}>{one}</li>)}
                   </ol>
@@ -201,9 +140,9 @@ export function RendererTrouble() {
         {(view.seen.length > 0 || view.folded !== null) && (
           <div>
             <div className={css.headRow}>
-              <p className={css.head}>지금 관찰된 것</p>
+              <p className={css.head}>{t.observed}</p>
               <button type="button" className={css.copy} onClick={copyOut}>
-                {copied === view.copy ? '복사했습니다' : '복사'}
+                {copied === view.copy ? t.copied : t.copy}
               </button>
             </div>
             {/*
@@ -219,14 +158,14 @@ export function RendererTrouble() {
             )}
             {view.folded !== null && (
               <details className={css.fold}>
-                <summary className={css.foldHead}>오류 원문</summary>
+                <summary className={css.foldHead}>{t.raw}</summary>
                 <pre className={css.detail}>{view.folded}</pre>
               </details>
             )}
           </div>
         )}
         {!recovering && isInit && (
-          <p className={css.body}>설정을 바꾸고 다시 켜 주세요.</p>
+          <p className={css.body}>{t.changeSettings}</p>
         )}
         <div className={css.row}>
           {/*
@@ -242,7 +181,7 @@ export function RendererTrouble() {
               className={isInit ? css.minor : css.button}
               onClick={() => { retry() }}
             >
-              3D 다시 세우기
+              {t.rebuild}
             </button>
           )}
           {/*
@@ -252,7 +191,7 @@ export function RendererTrouble() {
           */}
           {recovering && (
             <button type="button" className={css.button} onClick={() => { giveUp() }}>
-              기다리지 않기
+              {t.stopWaiting}
             </button>
           )}
           {/*

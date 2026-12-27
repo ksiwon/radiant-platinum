@@ -9,29 +9,13 @@
 import { useEffect, useState } from 'react'
 import { usePlayNotice, whyNotSaveNow } from '../../scene/autosave'
 import { useMenuStore } from '../../state/menuStore'
+import { useFrontWords } from '../../front/frontLocale'
+import { fieldKo } from '../../front/words/field'
+import { frontShell } from '../theme/frontShell.css'
 import * as css from './playNotice.css'
 
-const SAID = {
-  recovered: '그래픽 장치가 한 번 끊겼다가 다시 연결됐습니다.',
-  slow: '화면이 계속 느려지고 있습니다.',
-  saveFailed: '자동 저장을 쓰지 못하고 있습니다.',
-} as const
-
-/** 읽어 주는 이름 — 안내마다 다르다. 「오래 한 판」 하나로 두면 자동 저장 실패 · 장치 재연결도 그 이름으로 읽힌다 */
-const LABEL = {
-  recovered: '그래픽 장치 안내',
-  slow: '느려짐 안내',
-  saveFailed: '자동 저장 실패 안내',
-} as const
-
-/** 할 일 — 자동 저장이 막힌 판은 새로고침이 아니라 리포트 · 파일이 할 일이다 (리포트도 못 쓰면 그 화면이 지금 판을 파일로 내준다) */
-const TODO = {
-  recovered: '리포트를 쓰고 페이지를 새로고침하면 다시 가벼워집니다.',
-  slow: '리포트를 쓰고 페이지를 새로고침하면 다시 가벼워집니다.',
-  saveFailed: '리포트를 써 두세요. 리포트도 못 쓰면 그 화면에서 지금 판을 백업 파일로 받을 수 있습니다.',
-} as const
-
 export default function PlayNotice() {
+  const t = useFrontWords('field', fieldKo)
   const kind = usePlayNotice((s) => s.kind)
   const savedAt = usePlayNotice((s) => s.savedAt)
   const dismiss = usePlayNotice((s) => s.dismiss)
@@ -48,11 +32,12 @@ export default function PlayNotice() {
   if (kind === null) return null
   const ago = savedAt === null ? null : Math.max(0, Math.round((Date.now() - savedAt) / 60_000))
   return (
-    <div className={css.box} role="status" aria-label={LABEL[kind]}>
-      <span className={css.title}>{SAID[kind]}</span>
+    <div className={`${css.box} ${frontShell}`} role="status" aria-label={{ recovered: t.recoveredLabel, slow: t.slowLabel, saveFailed: t.saveFailedLabel }[kind]}>
+      <span className={css.title}>{t[kind]}</span>
       <span>
-        {TODO[kind]}
-        {ago !== null && ` (자동 저장: ${ago === 0 ? '방금' : `${String(ago)}분 전`})`}
+        {/* 자동 저장이 막힌 판은 새로고침이 아니라 리포트 · 파일이 할 일이다 — 리포트도 못 쓰면 그 화면이 지금 판을 파일로 내준다 */}
+        {kind === 'saveFailed' ? t.saveNow : t.refresh}
+        {ago !== null && (ago === 0 ? t.autoJustNow : t.autoAgo(ago))}
       </span>
       <span className={css.actions}>
         <button
@@ -61,9 +46,9 @@ export default function PlayNotice() {
           disabled={!canSave}
           onClick={() => { if (whyNotSaveNow() === null) { dismiss(); useMenuStore.getState().open('save') } }}
         >
-          리포트 쓰기
+          {t.save}
         </button>
-        <button type="button" className={css.button} onClick={dismiss}>닫기</button>
+        <button type="button" className={css.button} onClick={dismiss}>{t.close}</button>
       </span>
     </div>
   )

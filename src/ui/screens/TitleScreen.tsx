@@ -26,7 +26,7 @@
 // 온다. 우리가 이름을 새로 짓지 않는다.
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
-import { loadUiText, MAIN_MENU } from '../../data/uiText'
+import { loadUiText, MAIN_MENU } from '../../data/uiTextBank'
 import type { DexLists } from '../../engine/pokemon/dexSort'
 import { readAutosaveDetailed, readReportDetailed, readSaveTimes } from '../../state/report'
 import { refusalWhy } from '../../state/writerLock'
@@ -34,6 +34,8 @@ import { useMenuStore } from '../../state/menuStore'
 import { useSessionStore } from '../../state/sessionStore'
 import { APP_ROOT } from '../../data/assetBase'
 import { useGameLocale } from '../../state/optionsStore'
+import { useFrontLocale, useFrontWords } from '../../front/frontLocale'
+import { titleKo } from '../../front/words/title'
 import {
   SAVE_VERSION, useSaveStore,
   type BackupPreview, type ImportPreview, type SaveData,
@@ -43,7 +45,6 @@ import { APP_VERSION } from '../../state/save/contract'
 import {
   integrityFinding, subscribeIntegrity, verifyEverything, watchIntegrity,
 } from '../../app/integrityWatch'
-import { groupLabels } from '../../import/install/groupLabels'
 import { typingInto } from '../../engine/input/keys'
 import { FLAG_HAS_POKEDEX } from '../../engine/script/vars'
 import { BadgeRail } from '../common/BadgeRail'
@@ -58,6 +59,9 @@ import { unreadPatch } from './patchSeen'
 import { ChunkBoundary } from './ChunkBoundary'
 import { PopAbove } from './PopAbove'
 import { WorldCover } from './WorldCover'
+import { FrontLanguage } from './FrontLanguage'
+import { protectInstall } from '../../import/install/installMark'
+import { frontShell } from '../theme/frontShell.css'
 import * as css from './titleScreen.css'
 import { pointerMoved } from '../pointerMoved'
 import type { DownloadOutcome } from '../../state/save/download'
@@ -154,8 +158,7 @@ const CALLOUT_W = 470
 /** 알림이 저절로 사라지는 때 */
 const NOTICE_MS = 6000
 
-/** 저장소가 약속을 거부했을 때의 알림 — 단추가 말없이 안 먹는 것으로 보이지 않게 (REPAIR §181) */
-const STORAGE_DEAD = '브라우저 저장소를 읽지 못했습니다. 탭을 닫았다가 다시 열어 주세요'
+type TitleWords = typeof titleKo
 
 /**
  * 리포트보다 **더 최근인** 자동 저장의 사정 (`scene/autosave`).
@@ -192,6 +195,10 @@ export function continueChoice(hasSave: boolean, auto: NewerAuto): 'report' | 'a
 /** 확인 창에 적는 판 한 줄 — 사람이 알아볼 수 있는 것은 이름과 시간이다 */
 interface HeldGame { name: string, playtimeMs: number }
 
+function heldLine(g: HeldGame, t: TitleWords): string {
+  return `${g.name || t.noName} · ${clock(g.playtimeMs)}`
+}
+
 /**
  * 「시작」 확인 창의 글 — **무엇이 지워지는지를 있는 그대로** 적는다.
  *
@@ -206,23 +213,15 @@ export function newConfirmText(held: {
   auto: HeldGame | null
   /** 리포트보다 최근인데 이 버전이 못 읽는 자동 저장이 있다 */
   autoStuck: boolean
-}): string {
-  const line = (g: HeldGame): string => `${g.name || '이름 없음'} · ${clock(g.playtimeMs)}`
+}, t: TitleWords = titleKo): string {
   if (held.report !== null) {
-    return `하던 모험이 있습니다: ${line(held.report)}\n`
-      + '처음부터 시작하면 지금 리포트가 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
+    return t.newReport(heldLine(held.report, t))
       + (held.auto !== null
-        ? `\n리포트보다 최근인 자동 저장(${clock(held.auto.playtimeMs)})도 같이 지워집니다.`
-        : held.autoStuck ? '\n리포트보다 최근인 자동 저장도 같이 지워집니다.' : '')
+        ? t.newAlsoAuto(clock(held.auto.playtimeMs))
+        : held.autoStuck ? t.newAlsoAutoStuck : '')
   }
-  if (held.auto !== null) {
-    return `하던 모험의 자동 저장이 있습니다: ${line(held.auto)}\n`
-      + '처음부터 시작하면 그 자동 저장이 지워집니다. 지우기 전에 세이브 파일로 받아 둡니다.'
-  }
-  // 조사까지 같이 든다 — 「리포트」는 받침이 없다
-  const what = !held.unreadable ? '자동 저장이' : held.autoStuck ? '리포트와 자동 저장이' : '리포트가'
-  return `이 버전이 못 읽는 ${what} 있습니다\n`
-    + `처음부터 시작하면 그 ${what} 지워집니다. 지우기 전에 원본을 세이브 파일로 받아 둡니다.`
+  if (held.auto !== null) return t.newAuto(heldLine(held.auto, t))
+  return !held.unreadable ? t.newStuckAuto : held.autoStuck ? t.newStuckBoth : t.newStuckReport
 }
 
 /**
@@ -268,7 +267,7 @@ function TitleMenu() {
   /** 두 칸을 다시 읽게 하는 손잡이 — 이어하기가 실패했을 때 화면이 본 것이 옛것이다 */
   const [reread, setReread] = useState(0)
   /** 저장돼 있지만 **이 판이 못 읽는** 리포트. 없는 것과 다른 일이다 */
-  const [unreadable, setUnreadable] = useState<string | null>(null)
+  const [unreadable, setUnreadable] = useState<StoredFault | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   /** 이어하기를 눌렀다 — 리포트를 읽는 사이에도 곧바로 덮는다. 안 그러면 누르고도 한동안 타이틀이 그대로다 */
   const [leaving, setLeaving] = useState(false)
@@ -314,6 +313,20 @@ function TitleMenu() {
   const menuTop = useMenuStore((s) => s.top)
   // 설정의 언어. 타이틀에서 바꾸면 곧바로 그 언어로 다시 그린다
   const locale = useGameLocale()
+  /** 이 화면의 글은 게임 글과 다른 언어일 수 있다 (`front/frontLocale`) */
+  const front = useFrontLocale()
+  /** 어긋난 그룹의 이름. 표가 세 언어라 어긋난 것이 있을 때만 받는다 — 못 받으면 수만 적는다 */
+  const [brokenNames, setBrokenNames] = useState('')
+  useEffect(() => {
+    if (integrity === null || integrity.groups.length === 0) return
+    let stale = false
+    void import('../../import/install/groupLabels').then(
+      (m) => { if (!stale) setBrokenNames(m.groupLabels(integrity.groups, front)) },
+      () => { /* 이름 없이 수만 보인다 */ },
+    )
+    return () => { stale = true }
+  }, [integrity, front])
+  const t = useFrontWords('title', titleKo)
   /** 도감 목록 — 전국도감 전의 수를 게임 안과 같게 세려면 신오 목록이 있어야 한다 (`titleSeen`) */
   const [dexLists, setDexLists] = useState<DexLists | null>(null)
   useEffect(() => {
@@ -333,8 +346,8 @@ function TitleMenu() {
       const id = idle(prefetchGameChunk)
       return () => window.cancelIdleCallback?.(id)
     }
-    const t = window.setTimeout(prefetchGameChunk, 300)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(prefetchGameChunk, 300)
+    return () => window.clearTimeout(timer)
   }, [])
 
   // 메뉴 소리를 미리 펴 둔다. 깨어나기 전이면 줄을 서고 첫 입력 때 받는다 —
@@ -388,16 +401,16 @@ function TitleMenu() {
       setReport(got.kind === 'ok' ? got.save : null)
       // ⚠️ **"없다"로 뭉개지 않는다.** 앱을 한 번 올린 것뿐인데 진행이 사라진
       // 것처럼 보이던 자리다 (IMPORT.md §11 끝) — 원본을 파일로 돌려줄 수 있다
-      setUnreadable(got.kind === 'unreadable' ? explainStored(got.reason.kind) : null)
+      setUnreadable(got.kind === 'unreadable' ? got.reason.kind : null)
     }).catch(() => { if (alive) setReport(null) })
-    void readSaveTimes().then(async (t) => {
-      const newer = t.auto !== null && (t.report === null || t.auto > t.report)
+    void readSaveTimes().then(async (at) => {
+      const newer = at.auto !== null && (at.report === null || at.auto > at.report)
       const got = newer ? await readAutosaveDetailed(SAVE_VERSION) : null
       if (!alive) return
       setAuto(got?.kind === 'ok' ? got.save : null)
       setAutoState(got === null || got.kind === 'none' ? 'none' : got.kind)
     }).catch(() => {
-      // 자동 저장이 없는 것으로 친다 — 저장소가 죽었으면 누르는 쪽이 제 알림을 낸다(`STORAGE_DEAD`)
+      // 자동 저장이 없는 것으로 친다 — 저장소가 죽었으면 누르는 쪽이 제 알림을 낸다(`storageDead`)
       if (alive) { setAuto(null); setAutoState('none') }
     })
     // 남겨 둔 한 벌이 있는가. **여기서는 열어 보기만 한다** — 되찾는 것은
@@ -408,15 +421,17 @@ function TitleMenu() {
     void loadUiText('mainMenu', locale).then((bank) => { if (alive) setText(bank) })
       .catch(() => { /* 우리 글로 떨어진다 */ })
     return () => { alive = false }
-  }, [locale, reread])
+    // 못 읽는 백업의 까닭(`kept`)은 읽는 순간의 언어로 적힌다 — 언어를 바꾸면 다시 읽는다
+  }, [locale, front, reread])
 
-  const at = (i: number, fallback: string): string => text[i] ?? fallback
+  // 롬 글은 이 화면과 같은 언어일 때만 쓴다 — 한국어 롬을 넣고 영어로 보는 사람의 요약 네 칸만 한국어로 서지 않게
+  const at = (i: number, fallback: string): string => (locale === front ? text[i] : undefined) ?? fallback
 
   /** 저장소가 약속을 거부했다 — 단추가 말없이 안 먹는 것으로 보이지 않게 알린다 */
   const storageDead = (e: unknown): void => {
     console.warn('[title] 저장소가 거부했다', e)
     setLeaving(false)
-    setNotice(STORAGE_DEAD)
+    setNotice(t.storageDead)
   }
 
   /**
@@ -427,6 +442,7 @@ function TitleMenu() {
    * 그 판을 다시 돌려보내긴 하지만, 여기서 먼저 말해 주는 쪽이 낫다 — 무슨 일인지와 할 일을 적을 수 있다
    */
   const go = (fresh: boolean): void => {
+    void protectInstall(true)
     const save = useSaveStore.getState()
     if (fresh) {
       // 지우기 전에 백업을 시도한다 — 스토어가 알아서 한다 (IMPORT.md §11-8)
@@ -441,18 +457,18 @@ function TitleMenu() {
     void save.loadReport().then((ok) => {
       if (ok) { void navigate('/play'); return }
       setLeaving(false)
-      setNotice('리포트를 읽지 못했습니다. 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오거나, '
-        + '「백업에서 되찾기」가 보이면 그것을 써 주세요')
+      setNotice(t.reportUnreadable)
       setReread((n) => n + 1)
     }).catch(storageDead)
   }
   /** 자동 저장에서 이어하기 — 리포트 칸은 그대로 두고 스토어만 자동 저장으로 붓는다 */
   const goAuto = (): void => {
+    void protectInstall(true)
     setLeaving(true)
     void useSaveStore.getState().loadReport('auto').then((ok) => {
       if (ok) { void navigate('/play'); return }
       setLeaving(false)
-      setNotice('자동 저장을 읽지 못했습니다')
+      setNotice(t.autoUnreadable)
       setReread((n) => n + 1)
     }).catch(storageDead)
   }
@@ -461,11 +477,10 @@ function TitleMenu() {
   // 떠서 받았다는 건지 실패했다는 건지 안 읽혔다 — 동사가 있는 문장으로 쓴다
   const backup = (): void => {
     void useSaveStore.getState().exportReport().then((got) => {
-      if (got.kind === 'none') { setNotice('받을 리포트가 없습니다'); return }
+      if (got.kind === 'none') { setNotice(t.exportNone); return }
       setNotice(got.outcome.started
-        ? `리포트를 파일로 받았습니다: ${got.fileName}`
-          + (got.raw ? '\n(이 버전이 못 읽는 리포트라 원본 그대로 담았습니다)' : '')
-        : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
+        ? t.exported(got.fileName) + (got.raw ? t.exportedRaw : '')
+        : t.downloadBlocked)
     }).catch(storageDead)
   }
 
@@ -510,7 +525,7 @@ function TitleMenu() {
       setConfirmContinue(false)
       setConfirmRestore(false)
       setPending(preview)
-    }).catch(() => { setNotice('파일을 읽지 못했습니다') })
+    }).catch(() => { setNotice(t.fileUnreadable) })
   }
 
   const bringIn = (): void => {
@@ -518,14 +533,12 @@ function TitleMenu() {
     const target = pending
     setPending(null)
     void useSaveStore.getState().commitImport(target).then((done) => {
-      if (!done.ok) { setNotice(`불러오지 못했습니다: ${done.why}\n지금 리포트는 그대로입니다`); return }
+      if (!done.ok) { setNotice(t.importFailed(done.why)); return }
       // 덮기 전 리포트를 파일로 못 받았으면 바로 넘어가지 않고 알린다 — 백업에 같은 모험의 더 긴 판이 있으면
       // 그 리포트는 파일로만 나가므로, 막혔다는 것을 모르면 잃은 줄도 모른다 (REPAIR §199 ②)
       if (blockedBackup(done.backedUp)) {
         // 백업에 옮겨졌을 때만 갈 곳을 적는다 — 같은 모험의 더 긴 판이 백업에 있어 안 옮겼으면 그 칸에 이 리포트는 없다
-        setNotice('불러왔습니다. 다만 덮기 전 리포트는 다운로드가 막혔습니다\n'
-          + (done.slotted ? '그 리포트는 「백업에서 되찾기」에 남겨 두었습니다\n' : '')
-          + '「이어하기」로 시작하세요')
+        setNotice(t.importedNoFile + (done.slotted ? t.importedSlotted : '') + t.startWithContinue)
         // 타이틀에 남으므로 방금 쓴 리포트로 다시 읽는다 — 안 그러면 이어하기 · 자동 저장 묻기 · 백업 미리보기가 덮기 전 그대로다.
         // 커서도 묶어 둔다: 다시 읽어 이어하기가 켜지면 커서가 옮겨 가며 알림을 곧바로 지운다(터치에서만 걸림)
         moved.current = true
@@ -539,11 +552,10 @@ function TitleMenu() {
   /** 남겨 둔 한 벌을 `.rpsave` 파일로 받는다. 못 읽는 것도 원본 그대로 나간다 */
   const saveBackupFile = (): void => {
     void useSaveStore.getState().exportBackup().then((got) => {
-      if (got.kind === 'none') { setNotice('받을 백업이 없습니다'); return }
+      if (got.kind === 'none') { setNotice(t.backupNone); return }
       setNotice(got.outcome.started
-        ? `백업을 파일로 받았습니다: ${got.fileName}`
-          + (got.raw ? '\n(이 버전이 못 읽는 백업이라 원본 그대로 담았습니다)' : '')
-        : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
+        ? t.backupExported(got.fileName) + (got.raw ? t.backupExportedRaw : '')
+        : t.downloadBlocked)
     }).catch(storageDead)
   }
 
@@ -560,12 +572,12 @@ function TitleMenu() {
     setConfirmRestore(false)
     void useSaveStore.getState().restoreBackup(target).then((done) => {
       if (!done.ok) {
-        setNotice(`되찾지 못했습니다: ${done.why}\n지금 리포트와 백업 둘 다 그대로입니다`)
+        setNotice(t.restoreFailed(done.why))
         return
       }
       // 되찾기는 백업 칸을 안 건드리므로, 파일로 못 받은 지금 리포트는 파일로도 백업 칸으로도 안 남는다 — 알리고 멈춘다
       if (blockedBackup(done.backedUp)) {
-        setNotice('백업으로 되돌렸습니다. 다만 브라우저가 다운로드를 막아 되돌리기 전 리포트를 파일로 받지 못했습니다\n「이어하기」로 시작하세요')
+        setNotice(t.restoredNoFile + t.startWithContinue)
         // 타이틀에 남으므로 방금 쓴 리포트로 다시 읽는다 — 안 그러면 이어하기 · 자동 저장 묻기 · 백업 미리보기가 덮기 전 그대로다.
         // 커서도 묶어 둔다: 다시 읽어 이어하기가 켜지면 커서가 옮겨 가며 알림을 곧바로 지운다(터치에서만 걸림)
         moved.current = true
@@ -613,7 +625,7 @@ function TitleMenu() {
     // 지금은 크기가 아니라 **걸음**으로 막는다
     {
       key: 'new',
-      label: '시작',
+      label: t.newGame,
       group: 'main',
       // ⚠️ **리포트를 아직 읽는 중이면 아무 일도 안 한다.** 그 사이(`report === undefined`)에는 하던 것이 있는지 몰라
       // 확인 창 없이 곧바로 지우는 갈래로 갔다 — 타이틀이 뜨자마자 누른 Enter가 리포트를 지웠다(실측 2026-10-17 · 칸 21
@@ -628,12 +640,12 @@ function TitleMenu() {
     },
     {
       key: 'continue',
-      // ⚠️ **여기만 롬 글을 안 쓴다.** 한동안 `MAIN_MENU.continue_`를 썼는데,
+      // ⚠️ **여기는 롬 글을 안 쓴다.** 한동안 `MAIN_MENU.continue_`를 썼는데,
       // 나란히 선 넷 중 하나만 롬에서 오면 **그 칸만 롬 지역판을 따라간다** —
       // 일본어 롬으로 설치한 사람의 차림표에 「冒険をつづける」 하나가 섞인다.
       // 요약 넷(주인공·시간·도감·배지)은 그대로 롬 글이다. 그쪽은 게임 안의
       // 말이고 이쪽은 앱 껍데기의 말이다
-      label: '이어하기',
+      label: t.continue_,
       group: 'main',
       // ⚠️ **리포트가 없어도 자동 저장이 있으면 눌린다** — 그 사람에게 이을 것은 그 자동 저장 하나다. 리포트도 있고 더
       // 최근인 자동 저장도 있으면 곧바로 리포트로 안 간다: 한 번 묻는다(`askContinue`). 한때는 그 자동 저장을 여는 길이
@@ -656,8 +668,8 @@ function TitleMenu() {
     //
     // ⚠️ **눈에는 짧게, 이름은 옛 것 그대로.** 「세이브 파일」 묶음 이름표가 위에 서므로 칸 글은 「내보내기」 · 「불러오기」다.
     // 접근 이름(`aria-label`)이 계약이다 (하네스가 옛 이름으로 찾는다)
-    { key: 'backup', label: '세이브 파일 내보내기', shown: '내보내기', name: '세이브 파일 내보내기', group: 'files', go: backup },
-    { key: 'load', label: '세이브 파일 불러오기', shown: '불러오기', name: '세이브 파일 불러오기', group: 'files', go: () => { filePicker.current?.click() } },
+    { key: 'backup', label: t.export_, shown: t.exportShort, name: t.export_, group: 'files', go: backup },
+    { key: 'load', label: t.import_, shown: t.importShort, name: t.import_, group: 'files', go: () => { filePicker.current?.click() } },
     // ⚠️ **급하지 않은 넷은 한 겹 안이다** (`MoreMenu`). 설정·패치노트·버그
     // 제보·다른 게임을 여기 나란히 세우면 차림표가 여덟이 되는데, 하러 온 일은
     // 위의 넷이다. **빼는 것이 아니라 접는 것이다** — 게임을 열기 전에 설정을
@@ -667,7 +679,7 @@ function TitleMenu() {
     // 판이 있다는 표시는 밖에 있는 이 칸에 떠야 한다 — 안 그러면 창을 열지
     // 않는 사람에게 새 소식이 영영 안 보인다
     // 「더보기」를 다시 누르면 닫힌다
-    { key: 'more', label: '더보기', group: 'more', dot: newPatch,
+    { key: 'more', label: t.more, group: 'more', dot: newPatch,
       go: () => {
         // ⚠️ **열 때 다른 뜨는 창을 닫는다.** 확인 창이 뜬 채 더보기가 열리면 두 창이 같은 자리에 겹친다
         if (!showMore) {
@@ -696,7 +708,7 @@ function TitleMenu() {
   if (assetBroken) {
     entries.push({
       key: 'import',
-      label: '어긋난 에셋 다시 만들기',
+      label: t.repair,
       group: 'more',
       go: () => { setImporting(true) },
     })
@@ -716,7 +728,7 @@ function TitleMenu() {
   if (kept !== null && kept.kind !== 'none') {
     entries.push({
       key: 'restore',
-      label: '백업에서 되찾기',
+      label: t.restore,
       group: 'more',
       go: askRestore,
     })
@@ -780,7 +792,8 @@ function TitleMenu() {
     setBand((b) => (b !== null && b.x === el.offsetLeft && b.w === el.offsetWidth
       ? b
       : { x: el.offsetLeft, w: el.offsetWidth }))
-  }, [cursorKey, entries.length, measured])
+    // 언어를 바꾸면 칸 폭이 다 바뀐다
+  }, [cursorKey, entries.length, measured, front])
   // 글꼴이 늦게 오거나 창 크기가 바뀌어 칸 폭이 변해도 따라간다
   useEffect(() => {
     const node = bar.current
@@ -816,12 +829,15 @@ function TitleMenu() {
   const callout = confirmAnchor !== null || notice !== null || showUnreadable || showBroken
   const calloutAnchor = confirmAnchor ?? (notice !== null ? noticeKey : null) ?? cursorKey ?? null
 
+  /** 도감에서 본 수. 목록이 아직 없으면 null이다 */
+  const seen = report ? titleSeen(dexLists, report) : null
+  const keptSeen = kept?.kind === 'ok' ? titleSeen(dexLists, kept.save) : null
   const gendered = report?.trainer.gender === 'girl' ? css.female : css.male
 
   return (
     <div className={css.wrap}>
       {leaving && <WorldCover />}
-      <div className={css.head}>
+      <div className={`${css.head} ${frontShell}`}>
         <div className={css.ground} />
         {/*
           제목은 배경 그림(`assets/radiant-platinum-intro.png`)이 들고 있다.
@@ -834,7 +850,7 @@ function TitleMenu() {
         */}
         <div className={css.crest}>
           <h1>Radiant Platinum</h1>
-          <span>비공식 팬 프로젝트 · 비영리</span>
+          <span>{t.unofficial}</span>
         </div>
 
         {/*
@@ -848,19 +864,19 @@ function TitleMenu() {
           접었다. 「BYOR」는 줄임말을 아는 사람에게만 읽혀서 풀어 쓴다
         */}
         <p className={css.disclaimer}>
-          비공식·비제휴 팬 프로젝트입니다. 관련 상표와 저작물은 각 권리자의 것이며,
-          직접 가진 게임 파일을 쓰는 무료·비영리 방식이어도 권리자의 허가를 뜻하지는 않습니다.
+          {t.disclaimer}
           <br />
-          적법하게 보유한 게임 데이터만 고르세요. 서버는 원본도 변환 결과도
-          받거나 저장하지 않습니다.
+          {t.disclaimerData}
         </p>
+        {/* 앞 화면의 언어. 키로는 「더보기」의 같은 칸으로 바꾼다 */}
+        <div className={css.language}><FrontLanguage tabbable={false} /></div>
 
         <div className={css.stage}><div className={css.sky} /></div>
 
         <div className={confirmAnchor !== null ? `${css.dock} ${css.dimmed}` : css.dock}>
           <div className={css.row1}>
             {/* ⚠️ **`radiogroup`을 쓰지 않는다** — 하네스의 「첫 radiogroup」은 시작 메뉴다 (SYSTEM §2.3). 줄은 `toolbar`다 */}
-            <div ref={bar} className={css.bar} role="toolbar" aria-label="타이틀">
+            <div ref={bar} className={css.bar} role="toolbar" aria-label={t.toolbar}>
               <span
                 className={pickBand.x}
                 aria-hidden
@@ -872,7 +888,7 @@ function TitleMenu() {
                 return (
                   <Fragment key={entry.key}>
                     {grouped && <span className={css.sep} aria-hidden />}
-                    {entry.key === 'backup' && <span className={css.groupLabel} aria-hidden>세이브 파일</span>}
+                    {entry.key === 'backup' && <span className={css.groupLabel} aria-hidden>{t.saveFile}</span>}
                     <button
                       ref={(node) => {
                         if (node) buttonEls.current.set(entry.key, node)
@@ -899,7 +915,7 @@ function TitleMenu() {
                       onFocus={() => { moved.current = true; setCursor(i) }}
                     >
                       {entry.shown ?? entry.label}
-                      {entry.dot === true && <span className={css.dot} aria-label="새 소식" />}
+                      {entry.dot === true && <span className={css.dot} aria-label={t.news} />}
                     </button>
                   </Fragment>
                 )
@@ -930,8 +946,8 @@ function TitleMenu() {
               type="button"
               className={css.version}
               tabIndex={-1}
-              title="패치노트"
-              aria-label={`v${APP_VERSION} 패치노트 열기`}
+              title={t.patchNotes}
+              aria-label={t.openPatchNotes(APP_VERSION)}
               onClick={() => { setShowPatch(true); setNewPatch(false) }}
             >
               {`v${APP_VERSION}`}
@@ -943,25 +959,25 @@ function TitleMenu() {
             {report ? (
               <dl className={css.summary}>
                 <div className={css.pair}>
-                  <dt>{at(MAIN_MENU.player, '주인공')}</dt>
-                  <dd className={gendered}>{report.trainer.name || '이름 없음'}</dd>
+                  <dt>{at(MAIN_MENU.player, t.player)}</dt>
+                  <dd className={gendered}>{report.trainer.name || t.noName}</dd>
                 </div>
                 <div className={css.pair}>
-                  <dt>{at(MAIN_MENU.playtime, '플레이 시간')}</dt>
+                  <dt>{at(MAIN_MENU.playtime, t.playtime)}</dt>
                   <dd>{clock(report.trainer.playtimeMs)}</dd>
                 </div>
                 {/* ⚠️ **도감을 받기 전에는 이 쌍이 없다** (원작 `main_menu.c:733`). 수는 **본 수**다 (`Pokedex_CountSeen`) */}
-                {hasPokedex(report.flags) && titleSeen(dexLists, report) !== null && (
+                {hasPokedex(report.flags) && seen !== null && (
                   <div className={css.pair}>
-                    <dt>{at(MAIN_MENU.dex, '포켓몬 도감')}</dt>
-                    <dd>{titleSeen(dexLists, report)}마리</dd>
+                    <dt>{at(MAIN_MENU.dex, t.dex)}</dt>
+                    <dd>{t.dexCount(seen)}</dd>
                   </div>
                 )}
                 <div className={css.pair}>
-                  <dt className={css.hiddenLabel}>{at(MAIN_MENU.badges, '가지고 있는 배지')}</dt>
+                  <dt className={css.hiddenLabel}>{at(MAIN_MENU.badges, t.badges)}</dt>
                   <dd>
                     <BadgeRail badges={report.badges} size={26} />
-                    {countBadges(report.badges)}개
+                    {t.badgeCount(countBadges(report.badges))}
                   </dd>
                 </div>
               </dl>
@@ -979,16 +995,12 @@ function TitleMenu() {
               report === null && autoState !== 'reading' && (
                 <p className={css.status}>
                   {unreadable !== null
-                    ? '저장된 리포트를 이 버전이 못 읽습니다'
+                    ? t.statusUnreadable
                     : auto !== null
-                      ? '리포트는 없지만 자동 저장이 있습니다. 「이어하기」로 자동 저장에서 이어합니다'
-                    : autoState === 'unreadable'
-                      ? '리포트는 없고, 남아 있는 자동 저장은 이 버전이 못 읽습니다'
-                    : kept !== null && kept.kind !== 'none'
-                      ? '이어할 리포트가 없습니다. 「백업에서 되찾기」로 지우기 직전에 남겨 둔 한 벌을 '
-                        + '열어 보거나, 「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오세요'
-                      : '이어할 리포트가 없습니다. 「시작」으로 새 모험을 열거나, '
-                        + '「세이브 파일 불러오기」로 갖고 있는 세이브 파일을 불러오세요'}
+                      ? t.statusAutoOnly
+                      : autoState === 'unreadable'
+                        ? t.statusAutoStuck
+                        : kept !== null && kept.kind !== 'none' ? t.statusBackup : t.statusNone}
                 </p>
               )
             )}
@@ -1002,28 +1014,25 @@ function TitleMenu() {
                 type="button"
                 className={css.autoLink}
                 onClick={goAuto}
-                aria-label="자동 저장에서 이어하기"
-                title={`리포트보다 최근인 자동 저장이 있습니다: ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}`}
+                aria-label={t.continueAuto}
+                title={t.autoNewer(heldLine(auto.trainer, t))}
               >
-                <u>자동 저장에서 이어하기</u>{` ${clock(auto.trainer.playtimeMs)}`}
+                <u>{t.continueAuto}</u>{` ${clock(auto.trainer.playtimeMs)}`}
               </button>
             )}
             {/* 조작 안내 — 조작 쪽지(`controlRows`)는 창 폭을 넘어 여기서는 안 쓴다 */}
-            <span className={css.keys}><KeyHints text="←→ 고르기 · Z 결정" /></span>
+            <span className={css.keys}><KeyHints text={t.keys} /></span>
           </div>
         </div>
 
         {callout && calloutAnchor !== null && (
           <PopAbove anchor={anchorOf(calloutAnchor)} width={CALLOUT_W} className={css.callout}>
-            {showUnreadable && (
+            {showUnreadable && unreadable !== null && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {`저장된 리포트를 이 버전이 못 읽습니다: ${unreadable}\n`}
-                  {'「세이브 파일 내보내기」로 원본을 파일에 담아 두세요. 지우지 않습니다.'}
+                  {t.unreadableReport(explainStored(unreadable, t))}
                   {/* 못 읽는 리포트를 가진 사람이 바로 그 한 벌을 찾는 사람이다 */}
-                  {kept !== null && kept.kind !== 'none'
-                    ? '\n지우기 직전에 남겨 둔 백업이 있습니다. 「백업에서 되찾기」로 열 수 있습니다.'
-                    : ''}
+                  {kept !== null && kept.kind !== 'none' ? t.unreadableHasBackup : ''}
                 </p>
               </div>
             )}
@@ -1039,8 +1048,7 @@ function TitleMenu() {
                 {kept.kind === 'unreadable' ? (
                   <>
                     <p className={css.blockText}>
-                      {`남겨 둔 백업을 이 버전이 못 읽습니다: ${kept.why}\n`}
-                      {'지금 리포트에는 쓰지 않습니다. 원본을 파일로 받아 두세요.'}
+                      {t.backupUnreadable(kept.why)}
                     </p>
                     <TitleConfirm
                       key="unreadable"
@@ -1048,28 +1056,22 @@ function TitleMenu() {
                       initial="cancel"
                       onCancel={() => { setConfirmRestore(false) }}
                       choices={[
-                        { key: 'file', label: '백업을 파일로 받기', go: saveBackupFile },
-                        { key: 'cancel', label: '그만두기', go: () => { setConfirmRestore(false) } },
+                        { key: 'file', label: t.backupFile, go: saveBackupFile },
+                        { key: 'cancel', label: t.cancel, go: () => { setConfirmRestore(false) } },
                       ]}
                     />
                   </>
                 ) : (
                   <>
                     <p className={css.blockText}>
-                      {`되찾을 백업: ${kept.save.trainer.name || '이름 없음'} · `}
-                      {`${clock(kept.save.trainer.playtimeMs)} · `}
-                      {`배지 ${countBadges(kept.save.badges)}개 · `}
-                      {titleSeen(dexLists, kept.save) === null ? '\n' : `도감 ${String(titleSeen(dexLists, kept.save))}마리\n`}
-                      {kept.migrated ? '옛 버전에서 만든 백업이라 지금 버전으로 옮겨서 되찾습니다\n' : ''}
-                      {hasSave
-                        ? `지금 리포트(${report?.trainer.name || '이름 없음'} · `
-                          + `${clock(report?.trainer.playtimeMs ?? 0)})가 덮입니다. `
-                          + '덮기 전에 세이브 파일로 받습니다.\n'
-                        : '지금은 이어할 리포트가 없어 덮을 것이 없습니다.\n'}
+                      {`${t.backupHeld(heldLine(kept.save.trainer, t))} · ${t.backupBadges(countBadges(kept.save.badges))}`}
+                      {keptSeen === null ? '\n' : ` · ${t.backupDex(keptSeen)}\n`}
+                      {kept.migrated ? t.backupMigrated : ''}
+                      {report ? t.backupOverwrites(heldLine(report.trainer, t)) : t.backupNoReport}
                       {/* ⚠️ **이것을 「외부 백업」이라고 말하지 않는다.** 같은 브라우저 안의 한 벌이라 사이트 데이터를
                           지우면 같이 사라진다 (`state/report.ts`의 `backupReport`) */}
                       <span className={css.warn}>
-                        이 백업은 이 브라우저 안에 있습니다. 사이트 데이터를 지우면 같이 사라집니다.
+                        {t.backupLocal}
                       </span>
                     </p>
                     {/* ⚠️ **커서는 「그만두기」에서 시작한다.** 되찾기는 지금 리포트를 덮는다 — 창을 연 Enter를 길게 누르면
@@ -1080,9 +1082,9 @@ function TitleMenu() {
                       initial="cancel"
                       onCancel={() => { setConfirmRestore(false) }}
                       choices={[
-                        { key: 'restore', label: '이 백업으로 되찾기', go: bringBack },
-                        { key: 'file', label: '백업을 파일로 받기', go: saveBackupFile },
-                        { key: 'cancel', label: '그만두기', go: () => { setConfirmRestore(false) } },
+                        { key: 'restore', label: t.backupConfirm, go: bringBack },
+                        { key: 'file', label: t.backupFile, go: saveBackupFile },
+                        { key: 'cancel', label: t.cancel, go: () => { setConfirmRestore(false) } },
                       ]}
                     />
                   </>
@@ -1093,29 +1095,29 @@ function TitleMenu() {
             {pending && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {`${pending.envelope.summary.trainer || '이름 없음'} · `}
+                  {`${pending.envelope.summary.trainer || t.noName} · `}
                   {`${clock(pending.envelope.summary.playtimeMs)} · `}
-                  {`저장 ${stamp(pending.envelope.createdAt)}\n`}
-                  {pending.migrated ? '옛 버전에서 만든 리포트라 지금 버전으로 옮겨서 불러옵니다\n' : ''}
+                  {t.importSaved(stamp(pending.envelope.createdAt) ?? t.unknownTime)}
+                  {pending.migrated ? t.importMigrated : ''}
                   {/* ⚠️ **막지 않고 알린다** (`compareContract`). 무엇이 다른지에 따라 플레이어가 보게 될 것이 다르다 —
                       내부 말(「콘텐츠 계약」)로 뭉치지 않는다 */}
                   {pending.contract !== 'same' && (
                     <span className={css.warn}>
                       {pending.contract === 'other-locale'
-                        ? '다른 지역판 롬으로 설치한 곳에서 만든 리포트입니다. 이름과 글은 이 설치본의 언어로 보입니다'
-                        : '지금 설치된 것과 다른 버전의 게임 파일로 만든 리포트입니다'}
+                        ? t.importOtherLocale
+                        : t.importOtherData}
                     </span>
                   )}
                   {pending.contract !== 'same' ? '\n' : ''}
-                  {'지금 리포트는 불러오기 전에 세이브 파일로 먼저 받습니다.'}
+                  {t.importKeeps}
                 </p>
                 <TitleConfirm
                   enabled={!overlay}
                   initial="cancel"
                   onCancel={() => { setPending(null) }}
                   choices={[
-                    { key: 'bring', label: '이 리포트로 이어하기', go: bringIn },
-                    { key: 'cancel', label: '그만두기', go: () => { setPending(null) } },
+                    { key: 'bring', label: t.importConfirm, go: bringIn },
+                    { key: 'cancel', label: t.cancel, go: () => { setPending(null) } },
                   ]}
                 />
               </div>
@@ -1131,7 +1133,7 @@ function TitleMenu() {
                     unreadable: unreadable !== null,
                     auto: auto !== null ? { name: auto.trainer.name, playtimeMs: auto.trainer.playtimeMs } : null,
                     autoStuck: autoState === 'unreadable',
-                  })}
+                  }, t)}
                 </p>
                 {/* ⚠️ **커서는 「그만두기」에서 시작한다.** 이 창은 「시작」에서 Enter로 열린다 — 그 Enter를 길게 누르고
                     있으면 반복 키가 곧바로 리포트를 지운다 */}
@@ -1140,8 +1142,8 @@ function TitleMenu() {
                   initial="cancel"
                   onCancel={() => { setConfirmNew(false) }}
                   choices={[
-                    { key: 'new', label: '처음부터 시작하기', go: () => { setConfirmNew(false); go(true) } },
-                    { key: 'cancel', label: '그만두기', go: () => { setConfirmNew(false) } },
+                    { key: 'new', label: t.newConfirm, go: () => { setConfirmNew(false); go(true) } },
+                    { key: 'cancel', label: t.cancel, go: () => { setConfirmNew(false) } },
                   ]}
                 />
               </div>
@@ -1159,10 +1161,8 @@ function TitleMenu() {
             {confirmContinue && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {auto !== null
-                    ? `리포트보다 최근인 자동 저장이 있습니다: ${auto.trainer.name || '이름 없음'} · ${clock(auto.trainer.playtimeMs)}\n`
-                    : '리포트보다 최근인 자동 저장이 있지만 이 버전이 못 읽습니다\n'}
-                  {'리포트에서 이어하면 다음 자동 저장 때 그 자동 저장이 덮입니다.'}
+                  {`${auto !== null ? t.autoNewer(heldLine(auto.trainer, t)) : t.autoNewerStuck}\n`}
+                  {t.autoOverwrite}
                 </p>
                 <TitleConfirm
                   key={auto !== null ? 'auto' : 'stuck'}
@@ -1171,10 +1171,10 @@ function TitleMenu() {
                   onCancel={() => { setConfirmContinue(false) }}
                   choices={[
                     ...(auto !== null
-                      ? [{ key: 'auto', label: '자동 저장에서 이어하기', go: () => { setConfirmContinue(false); goAuto() } }]
+                      ? [{ key: 'auto', label: t.continueAuto, go: () => { setConfirmContinue(false); goAuto() } }]
                       : []),
-                    { key: 'report', label: '리포트에서 이어하기', go: () => { setConfirmContinue(false); go(false) } },
-                    { key: 'cancel', label: '그만두기', go: () => { setConfirmContinue(false) } },
+                    { key: 'report', label: t.continueReport, go: () => { setConfirmContinue(false); go(false) } },
+                    { key: 'cancel', label: t.cancel, go: () => { setConfirmContinue(false) } },
                   ]}
                 />
               </div>
@@ -1191,15 +1191,13 @@ function TitleMenu() {
             {showBroken && (
               <div className={css.block}>
                 <p className={css.blockText}>
-                  {rechecking ? '설치본을 다시 확인하고 있습니다. 문제가 없으면 이 알림이 사라집니다' : (
+                  {rechecking ? t.rechecking : (
                     <>
                       <span className={css.warn}>
-                        {`설치본에서 파일 ${String(integrity.broken.length)}개가 맞지 않습니다`}
+                        {t.brokenFiles(integrity.broken.length)}
                       </span>
-                      {integrity.groups.length > 0
-                        ? `: ${groupLabels(integrity.groups, 'ko')}`
-                        : ''}
-                      {'\n「어긋난 에셋 다시 만들기」로 그 부분만 다시 만듭니다. 리포트는 그대로입니다'}
+                      {integrity.groups.length > 0 && brokenNames !== '' ? `: ${brokenNames}` : ''}
+                      {t.brokenNext}
                     </>
                   )}
                 </p>
@@ -1217,7 +1215,7 @@ function TitleMenu() {
         청크 실패가 아닌 오류는 경계가 그대로 위로 넘긴다
       */}
       {menuTop === 'options' && (
-        <ChunkBoundary where="설정">
+        <ChunkBoundary where="options">
           <Suspense fallback={null}>
             <OptionsScreen />
           </Suspense>
@@ -1225,20 +1223,20 @@ function TitleMenu() {
       )}
 
       {importing && (
-        <ChunkBoundary where="설치 화면">
+        <ChunkBoundary where="install">
           <Suspense fallback={null}>
             {/* ⚠️ **다 고쳤으면 스스로 닫힌다.** 설치 화면은 「끝나면 넘어갑니다」라고
                 말하는데 여기에 `onReady`가 없어서 다 끝나도 그 화면이 그대로 남았다 */}
             <ImportWizard
               onClose={closeWizard}
-              onReady={() => { setNotice('어긋난 에셋을 다시 만들었습니다'); closeWizard() }}
+              onReady={() => { setNotice(t.repaired); closeWizard() }}
             />
           </Suspense>
         </ChunkBoundary>
       )}
 
       {showPatch && (
-        <ChunkBoundary where="패치노트">
+        <ChunkBoundary where="patch">
           <Suspense fallback={null}>
             <PatchNotes onClose={() => { setShowPatch(false) }} />
           </Suspense>
@@ -1246,7 +1244,7 @@ function TitleMenu() {
       )}
 
       {showDiff && (
-        <ChunkBoundary where="원작과 다른 점">
+        <ChunkBoundary where="differences">
           <Suspense fallback={null}>
             <Differences onClose={() => { setShowDiff(false) }} />
           </Suspense>
@@ -1254,7 +1252,7 @@ function TitleMenu() {
       )}
 
       {showBug && (
-        <ChunkBoundary where="버그 제보">
+        <ChunkBoundary where="bug">
           <Suspense fallback={null}>
             <BugReport onClose={() => { setShowBug(false) }} />
           </Suspense>
@@ -1264,7 +1262,7 @@ function TitleMenu() {
       {/* ⚠️ **여는 창마다 「더보기」를 닫는다.** 겹쳐 두면 X를 두 번 눌러야
           타이틀로 돌아오고, 뒤에 깔린 창이 어두워진다 */}
       {showMore && (
-        <ChunkBoundary where="더보기">
+        <ChunkBoundary where="more">
           <Suspense fallback={null}>
             <MoreMenu
               newPatch={newPatch}
@@ -1283,11 +1281,13 @@ function TitleMenu() {
 }
 
 /** 저장된 리포트를 왜 못 읽는가. 사용자가 할 일이 갈리므로 뭉치면 안 된다 */
-function explainStored(kind: 'too-new' | 'unsupported-old' | 'invalid'): string {
+type StoredFault = 'too-new' | 'unsupported-old' | 'invalid'
+
+function explainStored(kind: StoredFault, t: TitleWords): string {
   switch (kind) {
-    case 'too-new': return '더 새로운 버전에서 만든 리포트입니다'
-    case 'unsupported-old': return '너무 옛 버전이라 옮길 수 없습니다'
-    case 'invalid': return '내용이 어긋납니다'
+    case 'too-new': return t.storedNewer
+    case 'unsupported-old': return t.storedOlder
+    case 'invalid': return t.storedMismatch
   }
 }
 
@@ -1349,9 +1349,9 @@ function TitleConfirm({ choices, initial, onCancel, enabled }: {
 }
 
 /** ISO 시각을 그 기계의 시각으로. 파일을 고른 사람이 보는 것은 자기 시계다 */
-function stamp(iso: string): string {
+function stamp(iso: string): string | null {
   const at = new Date(iso)
-  return Number.isNaN(at.getTime()) ? '알 수 없음' : at.toLocaleString()
+  return Number.isNaN(at.getTime()) ? null : at.toLocaleString()
 }
 
 /** `HH:MM`. 원작 요약창도 시·분까지만 보여준다 */

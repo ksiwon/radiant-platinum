@@ -11,6 +11,8 @@
 //
 // 마지막 줄이 정책이다 (COPYRIGHT.md §7). 호환 판정에 필요한 것은 "어느 지역판을
 // 깔았는가"뿐이고 "어떤 파일에서 깔았는가"는 필요 없다.
+import { frontWords } from '../../front/frontLocale'
+import { saveKo } from '../../front/words/save'
 import { CODEC, checksum, decodePayload, encodePayload } from './codec'
 import {
   APP_BUILD, CONTENT_SCHEMA, MIN_COMPATIBLE_BUILD, contentContract,
@@ -186,22 +188,16 @@ export function parsePortable(text: string): ParseResult {
 
 /** 사람이 읽을 실패 이유 */
 export function explainFailure(fail: ParseFailure): string {
+  const t = frontWords('save', saveKo)
   switch (fail.kind) {
-    case 'too-big':
-      return `파일이 너무 큽니다 (${mb(fail.bytes)} · 상한 ${mb(fail.limit)})`
-    case 'truncated':
-      return '파일이 손상됐습니다 (끝이 잘렸거나 깨졌습니다). 원본을 그대로 보관해 주세요'
+    case 'too-big': return t.tooBig(mb(fail.bytes), mb(fail.limit))
+    case 'truncated': return t.truncated
     case 'not-json':
-    case 'not-ours':
-      return '이 게임의 리포트 파일이 아닙니다'
-    case 'format-too-new':
-      return '더 새로운 버전에서 만든 파일입니다. 그 버전에서 열어 주세요'
-    case 'unknown-codec':
-      return `모르는 형식입니다 (${fail.found})`
-    case 'checksum':
-      return '파일이 손상됐습니다. 원본을 그대로 보관해 주세요'
-    case 'payload':
-      return '내용을 읽을 수 없습니다. 원본을 그대로 보관해 주세요'
+    case 'not-ours': return t.notOurs
+    case 'format-too-new': return t.newerFile
+    case 'unknown-codec': return t.unknownFormat(fail.found)
+    case 'checksum': return t.damaged
+    case 'payload': return t.unreadable
   }
 }
 

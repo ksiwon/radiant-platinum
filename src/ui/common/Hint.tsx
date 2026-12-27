@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import * as css from './hint.css'
 
 export function Hint({ label, children }: {
-  /** 무엇에 대한 설명인지. 눈에는 안 보이고 읽어 주는 이름이 된다 */
+  /** 물음표를 읽어 주는 이름. 눈에는 안 보인다 */
   label: string
   children: React.ReactNode
 }) {
@@ -39,7 +39,7 @@ export function Hint({ label, children }: {
       <button
         type="button"
         className={css.button}
-        aria-label={`${label} 설명`}
+        aria-label={label}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => { setOpen((o) => !o) }}

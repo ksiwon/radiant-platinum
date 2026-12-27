@@ -15,6 +15,9 @@
 | `manifest.webmanifest` | 자체 | PWA 매니페스트. 손으로 쓴 JSON |
 | `sw.js` | 자체 | 앱 셸 전용 service worker. 손으로 쓴 JS |
 | `_headers` | 자체 | Cloudflare Workers 응답 헤더(CSP·COOP·HSTS·nosniff·Referrer-Policy). 허용 목록에 없으면 빌드에서 빠져 **헤더가 한 줄도 안 나간다**(2026-09-13 실측) |
+| `robots.txt` | 자체 | 검색 로봇에게 sitemap 자리를 알리는 한 줄 |
+| `sitemap.xml` | 자체 | 첫 화면 주소 하나 |
+| `llms.txt` | 자체 | 게임 소개 글(영어). 비공식 고지와 롬 안내 포함 |
 | `assets/radiant-platinum-favicon.svg` | 자체 | 파비콘 31KB. 아이콘을 128px 무손실로 담은 SVG |
 | `assets/radiant-platinum-favicon.png` | 자체 | 파비콘 64px 7.4KB — SVG 파비콘을 안 받는 브라우저용 |
 | `assets/radiant-platinum-icon.png` | 자체 | 앱 아이콘 512px 254KB · apple-touch-icon |
@@ -27,6 +30,10 @@
 | `fonts/Galmuri-OFL.txt` | 자체 | Galmuri 허가문 |
 | `fonts/Pretendard-OFL.txt` | 자체 | Pretendard 허가문 |
 | `fonts/NotoSansJP-OFL.txt` | 자체 | Noto Sans JP 허가문 |
+
+**검색 글 셋과 `index.html`의 제목 · 설명 · JSON-LD · `noscript`는 `siwon-atelier`가 쓴다**
+(`node --experimental-strip-types tools/game-site.ts radiant-platinum`). 글을 고치려면 그쪽
+`src/data/intros.ts`를 고치고 다시 돌린다. 공유 그림(`og:image`)은 넣지 않는다 (COPYRIGHT.md §11).
 
 **일본어 글꼴 둘은 `pnpm gen:jpFont`이 굽는다** (`tools/fonts/jpSubset.py`).
 가나·전각기호만 남긴 서브셋이고 `@font-face`에 `unicode-range`가 걸려 있어서

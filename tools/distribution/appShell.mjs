@@ -33,6 +33,10 @@ export const PUBLIC_SHELL = [
   { path: 'manifest.webmanifest', origin: '자체', note: 'PWA 매니페스트. 손으로 쓴 JSON' },
   { path: 'sw.js', origin: '자체', note: '앱 셸 전용 service worker. 손으로 쓴 JS' },
   { path: '_headers', origin: '자체', note: 'Cloudflare 응답 헤더(CSP·COOP·HSTS·nosniff) — 빠지면 헤더가 한 줄도 안 나간다' },
+  // 검색 — `siwon-atelier`의 `tools/game-site.ts`가 쓴다. 손으로 고치지 않는다
+  { path: 'robots.txt', origin: '자체', note: '검색 로봇에게 sitemap 자리를 알리는 한 줄' },
+  { path: 'sitemap.xml', origin: '자체', note: '첫 화면 주소 하나' },
+  { path: 'llms.txt', origin: '자체', note: '게임 소개 글(영어). 비공식 고지와 롬 안내 포함' },
   { path: 'assets/radiant-platinum-favicon.svg', origin: '자체', note: '파비콘 (아이콘 원본 픽셀을 담은 SVG)' },
   { path: 'assets/radiant-platinum-favicon.png', origin: '자체', note: '파비콘 — SVG를 안 받는 브라우저용' },
   { path: 'assets/radiant-platinum-icon.png', origin: '자체', note: '앱 아이콘 · apple-touch-icon' },

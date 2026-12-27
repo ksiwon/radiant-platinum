@@ -5,6 +5,7 @@
 // (d′) 기다리는 동안 쥔 탭이 진행을 저장했으면 이어받지 않고 「옛 판」으로 남아 락을 놓는다 (REPAIR §185).
 // 탭은 「모듈을 새로 평가하고 `navigator.locks`를 같은 락 표의 창구로 바꾼 것」으로 흉낸다.
 import 'fake-indexeddb/auto'
+import { saveKo } from '../front/words/save'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clear, createStore, get } from 'idb-keyval'
 
@@ -109,7 +110,7 @@ describe('쓰는 탭', () => {
     await settle()
     expect(second.lock.isReadOnlyTab()).toBe(true)
 
-    const why = second.lock.NOT_WRITER_WHY
+    const why = saveKo.otherTab
     expect(await second.report.writeReportVerified(saveOf(second, '나중'))).toEqual({ ok: false, why })
     expect(await second.report.writeAutosaveVerified(saveOf(second, '나중자동'))).toEqual({ ok: false, why })
     const st = second.store.useSaveStore.getState()
@@ -229,7 +230,7 @@ describe('쓰는 탭', () => {
       expect(seen).toEqual(['stale'])
       expect(second.lock.canWrite()).toBe(false)
       expect(second.lock.isReadOnlyTab()).toBe(true)
-      const why = second.lock.STALE_TAB_WHY
+      const why = saveKo.staleTab
       expect(second.lock.refusalWhy()).toBe(why)
 
       const st = second.store.useSaveStore.getState()

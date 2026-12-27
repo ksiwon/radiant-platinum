@@ -1,0 +1,25 @@
+# Radiant Platinum
+
+> Radiant Platinum is an unofficial fan game that rebuilds Pokémon Platinum as a 3D game running in the browser.
+
+It is not an emulator. The game reads the maps, dialogue and rules from the files you own and builds a new 3D Sinnoh from them. Stairs, bridges and water levels follow the original data, and you can walk around in first or third person.
+
+It runs from Twinleaf Town through the Gyms, the Distortion World, the Elite Four and the Champion to the Hall of Fame. The Bag, Pokétch and menus that were split over two screens now share one.
+
+- Play: https://radiant.siwon.it.kr/
+- Also known as: 레디언트 플래티넘, ラディアントプラチナ
+- Price: free, no ads or payments
+- Game language: Korean, English and Japanese. In-game text follows the language of your own ROM. Patch notes are written in Korean only.
+- Devices: Computer only, with Chrome or Edge
+- Players: Solo
+- Sign-in: Not needed
+- Requires: Your own Platinum ROM and Brilliant Diamond game data. No game files are provided.
+
+This is an unofficial, non-profit fan project. Pokémon is a trademark of Nintendo, Creatures Inc. and GAME FREAK inc. The game is not affiliated with or endorsed by Nintendo, GAME FREAK or The Pokémon Company.
+
+## More
+
+- [게임 소개와 하는 방법 (한국어)](https://siwon.it.kr/games/radiant-platinum)
+- [About the game and how to play (English)](https://siwon.it.kr/en/games/radiant-platinum)
+- [ゲームの紹介と遊び方 (日本語)](https://siwon.it.kr/ja/games/radiant-platinum)
+- [Other games by the same developer](https://siwon.it.kr/llms.txt)

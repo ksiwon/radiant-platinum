@@ -29,6 +29,11 @@ import { pointerMoved } from '../pointerMoved'
 import { caret, pickBand } from '../theme/window.css'
 import { PopAbove } from './PopAbove'
 import { NOTES } from './patchLog'
+import {
+  chooseFrontLocale, FRONT_LOCALE_NAMES, FRONT_LOCALES, useFrontLocale, useFrontWords,
+} from '../../front/frontLocale'
+import { bootKo } from '../../front/words/boot'
+import { moreKo } from '../../front/words/more'
 import * as css from './moreMenu.css'
 
 /** 만든 사람의 게임 모음 — 「이런 게임은 어떠세요?」가 새 탭으로 여는 곳 */
@@ -49,20 +54,35 @@ interface Props {
 export function MoreMenu({
   onOptions, onPatchNotes, onDifferences, onBugReport, newPatch, anchor = null, onClose,
 }: Props) {
+  const t = useFrontWords('more', moreKo)
   const [cursor, setCursor] = useState(0)
   const items = useRef<(HTMLElement | null)[]>([])
 
+  // 타이틀의 언어 자리는 마우스로만 닿는다. 키로는 이 줄에서 하나씩 돌린다
+  const boot = useFrontWords('boot', bootKo)
+  const front = useFrontLocale()
+  const [languageFailed, setLanguageFailed] = useState(false)
+  const nextLanguage = (): void => {
+    const next = FRONT_LOCALES[(FRONT_LOCALES.indexOf(front) + 1) % FRONT_LOCALES.length]!
+    setLanguageFailed(false)
+    void chooseFrontLocale(next).then((ok) => { setLanguageFailed(!ok) })
+  }
+
   const latest = NOTES[0]
   const entries: { key: string, label: string, sub: string, go: () => void, dot?: boolean, href?: string }[] = [
-    { key: 'options', label: '설정', sub: '게임을 열기 전에도 바꿀 수 있습니다', go: onOptions },
+    { key: 'options', label: t.options, sub: t.optionsSub, go: onOptions },
     {
-      key: 'patch', label: '패치노트', go: onPatchNotes, dot: newPatch,
+      key: 'patch', label: t.patch, go: onPatchNotes, dot: newPatch,
       sub: latest === undefined ? '' : `${latest.v} · ${latest.date}`,
     },
-    { key: 'diff', label: '원작과 다른 점', sub: '바꾼 것과 없는 것', go: onDifferences },
-    { key: 'bug', label: '버그 제보', sub: '만든 사람에게 곧장 갑니다', go: onBugReport },
+    { key: 'diff', label: t.differences, sub: t.differencesSub, go: onDifferences },
+    { key: 'bug', label: t.bug, sub: t.bugSub, go: onBugReport },
+    {
+      key: 'language', label: boot.language, go: nextLanguage,
+      sub: languageFailed ? boot.languageFailed : FRONT_LOCALES.map((it) => FRONT_LOCALE_NAMES[it]).join(' · '),
+    },
     // 링크가 새 탭을 열고, `go`는 「더보기」만 닫는다
-    { key: 'more', label: '이런 게임은 어떠세요?', sub: '만든 사람의 게임 모음 · siwon.it.kr/games', href: GAMES_URL, go: onClose },
+    { key: 'more', label: t.games, sub: t.gamesSub, href: GAMES_URL, go: onClose },
   ]
 
   useMenuKeys({
@@ -124,7 +144,7 @@ export function MoreMenu({
             )
           })}
         </div>
-        <div className={css.foot}><KeyHints text="↑↓ 고르기 · Z 열기 · X 닫기" /></div>
+        <div className={css.foot}><KeyHints text={t.keys} /></div>
       </PopAbove>
     </>
   )

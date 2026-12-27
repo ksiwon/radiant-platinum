@@ -25,27 +25,34 @@ import {
 } from '../data/providers/packStore'
 import { verifiedPackStore, type VerifiedStore } from '../data/providers/verifiedPackStore'
 import { needsSource, planAssets } from '../import/install/assetFormat'
-import { installReady, readInstall, type InstallManifest } from '../import/install/installer'
+import { installReady, readInstall, type InstallManifest } from '../import/install/installRecord'
+import { installMark } from '../import/install/installMark'
 import { missingRequired } from '../import/install/required'
-import { groupLabels } from '../import/install/groupLabels'
 import { setContentContract } from '../state/save/contract'
 import { setAvailableLocales } from '../state/optionsStore'
 
 /** 왜 설치 화면인가. 화면이 할 말이 갈린다 */
 type InstallReason =
   | 'none'         // 아직 안 했다
+  | 'gone'         // 설치한 적은 있는데 설치본이 통째로 없다 (`installMark`)
   | 'partial'      // 하다 말았다. 이어서 할 수 있다
   | 'invalid'      // 기록이 깨졌다. 다시 설치해야 한다 (리포트는 그대로)
   | 'unsupported'  // 이 브라우저로는 못 한다 (OPFS가 없거나, 있는데 이 창에서 안 열린다)
   | 'outdated'     // 설치물 모양이 낡았거나 필수 그룹이 새로 생겼다 — **원본이 있어야** 만든다
+
+/** 덧붙임의 갈래. 그룹을 세는 둘은 그 그룹의 id를 든다. 문장은 설치 화면이 만든다 (`import/ui/bootDetail`) */
+export type BootDetail =
+  | { key: 'gone'; at: string }
+  | { key: 'blocked' | 'invalid' | 'stopped' | 'unverified' | 'partial' }
+  | { key: 'outdated' | 'added'; groups: readonly string[] }
 
 export type BootState =
   | { kind: 'play'; source: 'dev' | 'opfs'; manifest: InstallManifest | null }
   | {
       kind: 'install'
       reason: InstallReason
-      /** 화면에 그대로 나가는 문장. 합니다체고 그룹은 사람 이름으로 적는다 (`groupLabels`) */
-      detail?: string
+      /** 왜인지의 덧붙임. 문장은 화면이 제 언어로 만든다 (`bootDetail`) */
+      detail?: BootDetail
       /**
        * 브라우저·검사기가 준 원문. 설치 화면의 접힌 「자세히」에만 간다.
        *
@@ -92,6 +99,8 @@ export interface BootEnv {
    * 시험이 메모리 저장소를 줄 때다
    */
   probeOpfs?: () => Promise<void>
+  /** 전에 설치한 날. 설치본 밖에 남긴 표시라 설치본이 지워져도 남을 수 있다 */
+  installedOn?: () => string | null
 }
 
 function bootEnv(): BootEnv {
@@ -99,6 +108,7 @@ function bootEnv(): BootEnv {
   return {
     dev: import.meta.env.DEV,
     opfs,
+    installedOn: installMark,
     ...(opfs ? { probeOpfs: () => navigator.storage.getDirectory().then(() => undefined) } : {}),
     // 프로덕션에서는 `import.meta.env.DEV`가 상수 `false`라 이 줄이 통째로 접힌다
     ...(import.meta.env.DEV && typeof location !== 'undefined'
@@ -160,8 +170,7 @@ async function decide(env: BootEnv): Promise<BootState> {
       setAssetProvider(absentAssetProvider('이 창에서는 브라우저 저장소(OPFS)를 열 수 없습니다'))
       return {
         kind: 'install', reason: 'unsupported',
-        detail: '이 창에서는 브라우저 저장소를 열 수 없습니다 — 사생활 보호(시크릿) 창이면 '
-          + '일반 창에서 열어 주세요.',
+        detail: { key: 'blocked' },
         raw: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
       }
     }
@@ -176,19 +185,23 @@ async function decide(env: BootEnv): Promise<BootState> {
     if (got.kind === 'invalid') {
       return {
         kind: 'install', reason: 'invalid',
-        detail: '설치 기록이 손상되어 처음부터 다시 설치합니다. 리포트는 그대로입니다.',
+        detail: { key: 'invalid' },
         raw: got.why,
       }
     }
-    if (got.kind === 'none') return { kind: 'install', reason: 'none' }
+    if (got.kind === 'none') {
+      const at = env.installedOn?.() ?? null
+      return at === null
+        ? { kind: 'install', reason: 'none' }
+        : { kind: 'install', reason: 'gone', detail: { key: 'gone', at } }
+    }
     // 기록은 멀쩡한데 산출물 모양이 낡아서 원본이 필요한 경우를 따로 말한다 —
     // "하다 말았다"와 "다시 만들어야 한다"는 사용자가 할 일이 다르다
     const stale = planAssets(got.value.groups)
     if (got.value.state === 'ready' && needsSource(stale)) {
-      const names = stale.regenerate.map((r) => r.group)
       return {
         kind: 'install', reason: 'outdated',
-        detail: `만드는 방식이 바뀐 ${String(names.length)}가지만 다시 만들면 됩니다: ${groupLabels(names)}`,
+        detail: { key: 'outdated', groups: stale.regenerate.map((r) => r.group) },
       }
     }
     // ⚠️ **다 깔았는데 필수가 늘어난 사람도 `outdated`다.** 하다 만 것이 아니다 —
@@ -198,18 +211,16 @@ async function decide(env: BootEnv): Promise<BootState> {
     if (got.value.state === 'ready' && added.length > 0) {
       return {
         kind: 'install', reason: 'outdated',
-        detail: `새로 생긴 ${String(added.length)}가지만 더 만들면 됩니다: ${groupLabels(added)}`,
+        detail: { key: 'added', groups: added },
       }
     }
     // 상태 이름(`installing`·`partial`)은 화면에 안 낸다 — 무슨 일이 있었는지로 말한다.
     // 이름 자체는 `data-boot`(`install:partial`)과 원문 칸에 남는다
     return {
       kind: 'install', reason: 'partial',
-      detail: got.value.state === 'installing'
-        ? '지난번 설치가 중간에 멈췄습니다.'
-        : got.value.state === 'ready'
-          ? '지난번 설치가 마지막 확인을 끝내지 못했습니다.'
-          : '지난번 설치에서 일부를 만들지 못했습니다.',
+      detail: {
+        key: got.value.state === 'installing' ? 'stopped' : got.value.state === 'ready' ? 'unverified' : 'partial',
+      },
       raw: `state: ${got.value.state}`,
     }
   }

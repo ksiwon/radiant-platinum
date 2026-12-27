@@ -27,6 +27,9 @@ import { Component, useEffect, useId, useState, type ErrorInfo, type ReactNode }
 import { APP_ROOT } from '../../data/assetBase'
 import { useSessionStore } from '../../state/sessionStore'
 import { dayTheme } from '../theme/day.css'
+import { useFrontWords } from '../../front/frontLocale'
+import { bootKo } from '../../front/words/boot'
+import { frontShell } from '../theme/frontShell.css'
 import * as css from './rendererTrouble.css'
 
 /**
@@ -70,30 +73,13 @@ interface ChunkTroubleSaid {
  *               연결이 확실하다는 뜻은 아니지만, 거짓은 브라우저가 단정한 값이다
  * @param inField 필드(`phase === 'overworld'`)에 있는가
  */
-export function chunkTroubleSaid(chunk: boolean, online: boolean, inField: boolean): ChunkTroubleSaid {
-  const keep = inField
-    ? ['리포트와 자동 저장은 그대로 있습니다. 타이틀에서 더 최근 것을 골라 이어 하세요.']
-    : []
-  if (!chunk) {
-    return {
-      title: '화면을 그리다 멈췄습니다',
-      body: ['다시 불러오면 처음 화면부터 다시 엽니다.', ...keep],
-    }
-  }
-  if (!online) {
-    return {
-      title: '인터넷 연결을 확인해 주세요',
-      body: [
-        '이 화면은 아직 이 기기에 받아 두지 않아 연결 없이는 열 수 없습니다.',
-        '연결된 뒤 다시 불러와 주세요.',
-        ...keep,
-      ],
-    }
-  }
-  return {
-    title: '새 버전이 올라와 이 화면을 받지 못했습니다',
-    body: ['다시 불러오면 새 버전으로 열립니다.', ...keep],
-  }
+export function chunkTroubleSaid(
+  chunk: boolean, online: boolean, inField: boolean, t: typeof bootKo.chunk = bootKo.chunk,
+): ChunkTroubleSaid {
+  const keep = inField ? [t.keep] : []
+  if (!chunk) return { title: t.crashedTitle, body: [t.crashedBody, ...keep] }
+  if (!online) return { title: t.offlineTitle, body: [t.offlineBody, t.offlineNext, ...keep] }
+  return { title: t.staleTitle, body: [t.staleBody, ...keep] }
 }
 
 /**
@@ -114,7 +100,7 @@ function onlineNow(): boolean {
 
 interface TroubleProps {
   error: unknown
-  where: string
+  where: keyof typeof bootKo.where
 }
 
 /**
@@ -122,6 +108,8 @@ interface TroubleProps {
  * 다시 잡는 사람이 「연결을 확인해 주세요」를 계속 보면 무엇을 더 하라는지 모른다
  */
 export function ChunkTrouble({ error, where }: TroubleProps) {
+  const words = useFrontWords('boot', bootKo)
+  const t = words.chunk
   const [online, setOnline] = useState(onlineNow)
   // 필드인지는 **터진 그 순간**의 것이다. 창이 뜬 뒤로는 게임이 안 움직인다
   const [inField] = useState(() => useSessionStore.getState().phase === 'overworld')
@@ -138,22 +126,22 @@ export function ChunkTrouble({ error, where }: TroubleProps) {
   }, [])
 
   const chunk = isChunkLoadError(error)
-  const said = chunkTroubleSaid(chunk, online, inField)
+  const said = chunkTroubleSaid(chunk, online, inField, t)
   const message = error instanceof Error ? error.message : String(error)
 
   return (
     // ⚠️ **테마 클래스를 여기서도 붙인다.** 맨 바깥 경계는 `App`의 테마 `<div>`
     // 바깥(`main.tsx`)에 있다 — 안 붙이면 창의 색·글꼴 변수가 하나도 안 풀린다
     // (`BootGate`가 같은 까닭으로 붙인다)
-    <div className={dayTheme}>
+    <div className={`${dayTheme} ${frontShell}`}>
       <div className={css.over} role="alertdialog" aria-modal="true" aria-labelledby={titleId}>
         <div className={css.panel}>
           <h2 id={titleId} className={css.title}>{said.title}</h2>
           {said.body.map((line) => <p key={line} className={css.body}>{line}</p>)}
           <div>
-            <p className={css.head}>지금 관찰된 것</p>
+            <p className={css.head}>{t.observed}</p>
             {/* 브라우저가 준 말은 다듬지 않는다 — `RendererTrouble`과 같은 까닭이다 */}
-            <pre className={css.detail}>{`받지 못한 자리: ${where}\n브라우저가 준 말: ${message}`}</pre>
+            <pre className={css.detail}>{t.detail(words.where[where], message)}</pre>
           </div>
           <div className={css.row}>
             {/*
@@ -169,7 +157,7 @@ export function ChunkTrouble({ error, where }: TroubleProps) {
                 else globalThis.location.assign(APP_ROOT)
               }}
             >
-              다시 불러오기
+              {t.reload}
             </button>
           </div>
         </div>
@@ -181,7 +169,7 @@ export function ChunkTrouble({ error, where }: TroubleProps) {
 interface Props {
   children: ReactNode
   /** 어느 화면을 받다 멈췄는지 — 창의 「지금 관찰된 것」에 붙는다 */
-  where: string
+  where: keyof typeof bootKo.where
   /**
    * 맨 바깥 경계인가 (`main.tsx`). 넘길 곳이 없으므로 청크 실패가 아닌
    * 오류도 받아서 창을 띄운다 — 안 받으면 루트가 내려가 빈 화면이 된다

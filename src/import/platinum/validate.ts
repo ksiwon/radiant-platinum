@@ -14,6 +14,7 @@
 // 이 함수 안에서 끝나고, 화면에 남는 것도 "지원됨/안 됨"과 감지한 지역판뿐이다.
 // 지원되지 않는다고 해서 "잘못된 소유권"이라고 말하지 않는다 — 우리가 아는
 // 판이 아닐 뿐이다 (IMPORT.md §5 끝).
+import { installKo } from '../../front/words/install'
 import table from './supported.json'
 import { narcCount, openNds, type ByteSource, type NdsFileSystem } from './nds'
 
@@ -189,21 +190,6 @@ function hexAt(s: string, gameCode: string, what: string): number {
 type ValidationStep =
   | 'size' | 'truncated' | 'header' | 'release' | 'files' | 'samples'
 
-/**
- * 단계의 사람 이름. 진행 줄에 이것을 쓴다.
- *
- * ⚠️ **식별자를 그대로 내지 않는다.** 한동안 진행 줄이 「Platinum 확인: header」였다 —
- * 무엇을 보고 있는지 알리려고 둔 줄이 정작 사람에게는 안 읽혔다
- */
-export const STEP_LABEL: Readonly<Record<ValidationStep, string>> = {
-  size: '파일 크기 확인',
-  truncated: '잘림 확인',
-  header: '헤더 확인',
-  release: '지역판 확인',
-  files: '필수 파일 확인',
-  samples: '내용 표본 확인',
-}
-
 export type Validation =
   | {
       ok: true
@@ -214,24 +200,67 @@ export type Validation =
       /** 화면에 보여 줄 실측 — 파일 수, 오버레이 수, 표본 엔트리 수 */
       measured: { files: number; overlays: number; samples: Record<string, number> }
     }
-  | { ok: false; step: ValidationStep; why: string; detail?: string }
+  | { ok: false; step: ValidationStep; fault: RomFault; why: string; detail?: string }
+
+/**
+ * 못 받는 까닭. **문장이 아니라 잰 값이다** — 검사는 Worker에서 돌아 화면의 언어를 모른다.
+ * `why`·`detail`은 같은 값으로 만든 한국어 글이다 (시험과 기록이 읽는다)
+ */
+type RomFault =
+  | { kind: 'tooSmall' | 'tooBig'; size: string; limit: string }
+  | { kind: 'badTable' | 'noOverlays' }
+  | { kind: 'truncated'; size: string; used: string }
+  | { kind: 'otherGame'; title: string }
+  | { kind: 'otherRegion'; code: string }
+  | { kind: 'otherSize'; locale: string; size: string; need: string }
+  | { kind: 'otherCount'; found: number; need: number }
+  | { kind: 'missing'; paths: readonly string[] }
+  | { kind: 'sampleUnreadable'; path: string }
+  | { kind: 'sampleCount'; path: string; got: number; need: number }
+  | { kind: 'banks'; got: string; locale: string; need: number }
+
+type RomWords = typeof installKo.rom
+
+/** 판의 이름. 롬 표의 이름(`release.label`)과 같은 글이다 */
+function releaseName(locale: string, t: RomWords): string {
+  return (t.release as Readonly<Record<string, string>>)[locale] ?? locale
+}
+
+/** 까닭 하나를 화면 문장과 접힌 「자세히」로 */
+export function romFaultSaid(fault: RomFault, t: RomWords = installKo.rom): { why: string; detail?: string } {
+  switch (fault.kind) {
+    case 'tooSmall': return { why: t.tooSmall(fault.size, fault.limit) }
+    case 'tooBig': return { why: t.tooBig(fault.size, fault.limit) }
+    case 'badTable': return { why: t.badTable }
+    case 'noOverlays': return { why: t.noOverlays }
+    case 'truncated': return { why: t.truncated(fault.size, fault.used) }
+    case 'otherGame': return { why: t.otherGame, detail: t.otherGameDetail(fault.title) }
+    case 'otherRegion': return { why: t.otherRegion(fault.code) }
+    case 'otherSize':
+      return { why: t.otherSize(releaseName(fault.locale, t), fault.size, fault.need), detail: t.revision }
+    case 'otherCount': return { why: t.otherCount(fault.found, fault.need), detail: t.revision }
+    case 'missing': return { why: t.missing(fault.paths.length), detail: fault.paths.slice(0, 5).join(' · ') }
+    // 화면에는 한 문장만 간다. 경로와 숫자는 접힌 「자세히」로 (`detail`)
+    case 'sampleUnreadable': return { why: t.sampleUnreadable, detail: fault.path }
+    case 'sampleCount': return { why: t.sampleCount, detail: t.sampleDetail(fault.path, fault.got, fault.need) }
+    case 'banks':
+      return { why: t.banks, detail: t.banksDetail(fault.got, releaseName(fault.locale, t), fault.need) }
+  }
+}
+
+const failed = (step: ValidationStep, fault: RomFault): Validation =>
+  ({ ok: false, step, fault, ...romFaultSaid(fault) })
 
 /** 사람이 읽을 안내. 다음에 무엇을 하라는 것까지 적는다 */
-export function explain(v: Validation): string {
-  if (v.ok) return `${v.release.label} — 지원됩니다`
-  switch (v.step) {
-    case 'size': return `${v.why} 다른 파일을 선택해 주세요.`
-    // ⚠️ **여기서 "다른 파일을 고르라"고 하면 안 된다.** 파일은 맞는데 뒤가
-    // 잘려 있는 것이므로, 사용자가 할 일은 파일을 바꾸는 것이 아니라 **덤프를
-    // 다시 뜨는 것**이다
-    case 'truncated': return `${v.why} 덤프가 중간에 끊겼을 수 있습니다.`
-    case 'header': return `${v.why} Pokémon Platinum의 .nds 파일이 필요합니다.`
-    case 'release': return `${v.why} 지원하는 지역판인지 확인해 주세요.`
-    // ⚠️ **계약 판 번호를 안 적는다.** 「지원 계약 3판과 다릅니다」는 우리 쪽 장부의
-    // 말이라 사람에게는 아무 뜻이 없다. 숫자와 경로는 `detail`(접힌 「자세히」)에 있다
-    case 'files':
-    case 'samples': return `${v.why} 이 앱이 지원하는 판의 파일과 다릅니다.`
-  }
+export function explain(
+  v: { ok: true; release: Release } | Extract<Validation, { ok: false }>, t: RomWords = installKo.rom,
+): string {
+  if (v.ok) return t.supported(releaseName(v.release.locale, t))
+  // ⚠️ **잘린 파일에 "다른 파일을 고르라"고 하면 안 된다.** 파일은 맞는데 뒤가 잘려 있는 것이므로, 사용자가 할 일은 파일을
+  // 바꾸는 것이 아니라 **덤프를 다시 뜨는 것**이다.
+  // ⚠️ **계약 판 번호를 안 적는다.** 「지원 계약 3판과 다릅니다」는 우리 쪽 장부의 말이라 사람에게는 아무 뜻이 없다.
+  // 숫자와 경로는 `detail`(접힌 「자세히」)에 있다
+  return `${romFaultSaid(v.fault, t).why} ${t.next[v.step]}`
 }
 
 /**
@@ -249,78 +278,52 @@ export async function validatePlatinum(
   // 작은 지역판이 실제로 쓰는 크기다. 꼬리를 자른 덤프가 이 사이에 들어온다.
   // 진짜 판정은 헤더 0x80과 맞대는 ②·③이 한다
   if (src.size < MIN_BYTES) {
-    return {
-      ok: false, step: 'size',
-      why: `너무 작습니다 (${mb(src.size)} · 적어도 ${mb(MIN_BYTES)}).`,
-    }
+    return failed('size', { kind: 'tooSmall', size: mb(src.size), limit: mb(MIN_BYTES) })
   }
   if (src.size > SUPPORTED.sizeBytes) {
-    return {
-      ok: false, step: 'size',
-      why: `너무 큽니다 (${mb(src.size)} · 최대 ${mb(SUPPORTED.sizeBytes)}).`,
-    }
+    return failed('size', { kind: 'tooBig', size: mb(src.size), limit: mb(SUPPORTED.sizeBytes) })
   }
 
   onStep?.('header')
   const fs = await openNds(src)
   // ② 헤더·FNT·FAT가 파일 안에 있는가
-  if (!fs) return { ok: false, step: 'header', why: '헤더나 파일시스템 표가 깨져 있습니다.' }
+  if (!fs) return failed('header', { kind: 'badTable' })
   // 헤더가 스스로 적은 "쓰인 크기"보다 파일이 짧으면 **정말로 잘린 것**이다.
   // 꼬리 패딩을 자른 덤프는 여기를 지나고, 중간에 끊긴 덤프는 여기서 선다
   if (src.size < fs.header.usedRomSize) {
-    return {
-      ok: false, step: 'truncated',
-      why: `파일이 ${mb(src.size)}인데 헤더는 ${mb(fs.header.usedRomSize)}를 쓴다고 적혀 있습니다.`,
-    }
+    return failed('truncated', { kind: 'truncated', size: mb(src.size), used: mb(fs.header.usedRomSize) })
   }
   if (fs.header.title !== SUPPORTED.title || fs.header.makerCode !== SUPPORTED.makerCode) {
-    return {
-      ok: false, step: 'header',
-      why: '다른 게임입니다.',
-      detail: `고른 파일의 게임 이름: ${fs.header.title}`,
-    }
+    return failed('header', { kind: 'otherGame', title: fs.header.title })
   }
   if (fs.overlays === 0) {
-    return { ok: false, step: 'header', why: '오버레이 표가 없습니다.' }
+    return failed('header', { kind: 'noOverlays' })
   }
 
   onStep?.('release')
   // ③ 지역판 지문
   const release = SUPPORTED.releases.find((r) => r.gameCode === fs.header.gameCode)
   if (!release) {
-    return {
-      ok: false, step: 'release',
-      why: `아직 지원하지 않는 지역판입니다 (${fs.header.gameCode}).`,
-    }
+    return failed('release', { kind: 'otherRegion', code: fs.header.gameCode })
   }
   // ⚠️ **파일 크기가 아니라 헤더가 적은 크기로 판을 가른다.** 자른 덤프도
   // 안 자른 덤프도 이 값은 같으므로, 예전의 "정확히 128MB" 검사가 하던 일을
   // 여기가 **더 좁게** 이어받는다 — 128MB짜리는 온 세상 DS 롬이 다 그렇지만
   // 이 값은 이 판 하나를 가리킨다
   if (fs.header.usedRomSize !== release.usedBytes) {
-    return {
-      ok: false, step: 'release',
-      why: `${release.label}의 크기와 다릅니다 (${mb(fs.header.usedRomSize)} · 필요 ${mb(release.usedBytes)}).`,
-      detail: '리비전이 다르거나 손댄 롬일 수 있습니다.',
-    }
+    return failed('release', {
+      kind: 'otherSize', locale: release.locale, size: mb(fs.header.usedRomSize), need: mb(release.usedBytes),
+    })
   }
   if (fs.files.size !== release.fileCount) {
-    return {
-      ok: false, step: 'release',
-      why: `파일 수가 다릅니다 (${String(fs.files.size)} · 필요 ${String(release.fileCount)}).`,
-      detail: '리비전이 다르거나 손댄 롬일 수 있습니다.',
-    }
+    return failed('release', { kind: 'otherCount', found: fs.files.size, need: release.fileCount })
   }
 
   onStep?.('files')
   // ④ 필수 엔트리
   const missing = SUPPORTED.requiredFiles.filter((p) => !fs.files.has(p))
   if (missing.length > 0) {
-    return {
-      ok: false, step: 'files',
-      why: `있어야 할 파일이 ${String(missing.length)}개 없습니다.`,
-      detail: missing.slice(0, 5).join(' · '),
-    }
+    return failed('files', { kind: 'missing', paths: missing })
   }
 
   onStep?.('samples')
@@ -330,27 +333,16 @@ export async function validatePlatinum(
     const bytes = await fs.read(path)
     const got = bytes ? narcCount(bytes) : null
     if (got === null) {
-      return { ok: false, step: 'samples', why: '게임 데이터 일부를 읽지 못했습니다.', detail: path }
+      return failed('samples', { kind: 'sampleUnreadable', path })
     }
     samples[path] = got
-    // 화면에는 한 문장만 간다. 경로와 숫자는 접힌 「자세히」로 (`detail`)
-    if (got !== want) {
-      return {
-        ok: false, step: 'samples',
-        why: '게임 데이터 일부의 개수가 맞지 않습니다.',
-        detail: `${path} — ${String(got)}개 · 필요 ${String(want)}개`,
-      }
-    }
+    if (got !== want) return failed('samples', { kind: 'sampleCount', path, got, need: want })
   }
   // 지역판마다 다른 것 하나 — 대사 뱅크 수 (DATA.md §4.2.1)
   const msg = await fs.read('/msgdata/pl_msg.narc')
   const banks = msg ? narcCount(msg) : null
   if (banks !== release.messageBanks) {
-    return {
-      ok: false, step: 'samples',
-      why: '대사 데이터의 개수가 맞지 않습니다.',
-      detail: `대사 뱅크 ${String(banks)}개 · ${release.label}는 ${String(release.messageBanks)}개`,
-    }
+    return failed('samples', { kind: 'banks', got: String(banks), locale: release.locale, need: release.messageBanks })
   }
   samples['/msgdata/pl_msg.narc'] = banks
 

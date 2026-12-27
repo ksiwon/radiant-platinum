@@ -38,3 +38,12 @@ export const OPTIONS_KEY = 'radiant-platinum.options'
 
 /** 이름을 바꾸기 전 설정 키. 위와 같은 이유로 여기 남는다 */
 export const LEGACY_OPTIONS_KEY = 'pt3d.options'
+
+/** 앞 화면(타이틀 · 설치 · 오류 안내)의 언어. 설정과 따로 둔다 (`front/frontLocale`) */
+export const FRONT_LOCALE_KEY = 'radiant-platinum.front-language'
+
+/** 설치한 적이 있다는 표시 — 날짜만 든다 (`import/install/installMark`) */
+export const INSTALL_MARK_KEY = 'radiant-platinum.installed'
+
+/** 저장 보호의 허락 창을 이미 띄웠다는 표시 */
+export const PERSIST_ASKED_KEY = 'radiant-platinum.persist-asked'

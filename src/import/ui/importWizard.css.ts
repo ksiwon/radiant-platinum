@@ -21,6 +21,13 @@ import { scrollList } from '../../ui/common/parts.css'
  */
 const PHONE = 'screen and (max-width: 640px), screen and (max-height: 500px)'
 
+/** 넓은 화면 — 자리가 남으므로 창과 글을 키우고 ①~④를 스크롤 없이 다 보인다 */
+const ROOMY = 'screen and (min-width: 1600px) and (min-height: 880px)'
+
+/** 글자 크기 한 단. 넓은 화면에서는 `big`이다 */
+const text = (base: number, big: number) =>
+  ({ fontSize: base, '@media': { [ROOMY]: { fontSize: big } } })
+
 export const wrap = style({
   position: 'fixed',
   inset: 0,
@@ -32,7 +39,7 @@ export const wrap = style({
   padding: `${String(GAP.loose)}px ${String(GAP.loose + 8)}px`,
   color: vars.ink.normal,
   fontFamily: vars.font.ui,
-  '@media': { [PHONE]: { padding: GAP.base } },
+  '@media': { [PHONE]: { padding: GAP.base }, [ROOMY]: { padding: `${String(GAP.base)}px ${String(GAP.loose + 8)}px` } },
 })
 
 /**
@@ -73,6 +80,7 @@ export const crest = style({
   gap: `${String(GAP.tight)}px ${String(GAP.base)}px`,
   paddingBottom: GAP.base,
   borderBottom: RULE,
+  '@media': { [ROOMY]: { gridArea: '1 / 1 / 2 / -1' } },
 })
 
 /** 키보드 안내 — 머리 줄 바로 밑. 본문보다 한 단 크다 */
@@ -81,17 +89,20 @@ export const keyboard = style({
   fontSize: TEXT.base,
   fontWeight: 700,
   lineHeight: 1.6,
+  '@media': { [ROOMY]: { fontSize: TEXT.title - 2, gridArea: '2 / 1 / 3 / -1', marginTop: GAP.base } },
 })
 
 export const crestName = style({
   margin: 0,
-  fontSize: TEXT.title,
+  ...text(TEXT.title, TEXT.big - 4),
   fontWeight: 700,
   color: vars.ink.strong,
 })
 
+/** 언어 고르는 자리가 오른쪽 끝에 선다 */
 export const crestNote = style({
-  fontSize: TEXT.tiny,
+  marginRight: 'auto',
+  ...text(TEXT.tiny, TEXT.small),
   color: vars.ink.dim,
 })
 
@@ -122,6 +133,9 @@ export const disclaimer = style({
   paddingTop: GAP.base,
   borderTop: RULE,
   fontSize: TEXT.tiny,
+  '@media': {
+    [ROOMY]: { fontSize: TEXT.small, gridArea: '4 / 1', marginTop: GAP.base, paddingRight: GAP.base, borderRight: RULE },
+  },
   lineHeight: 1.7,
   // 흐리게 두지 않는다 — 이건 **보여야 하는** 고지다 (COPYRIGHT.md §11)
   color: vars.ink.normal,
@@ -147,10 +161,18 @@ export const sheet = style({
   flexDirection: 'column',
   gap: GAP.base,
   padding: `${String(GAP.wide)}px ${String(GAP.loose)}px`,
-  // 이 화면은 한국어 한 벌이다. 낱말 가운데에서 줄이 안 꺾이고, 한 줄보다 긴 것(파일 이름 · 원문)만 끊는다
+  // 낱말 가운데에서 줄이 안 꺾이고, 한 줄보다 긴 것(파일 이름 · 원문)만 끊는다. 일본어는 `frontShell`이 푼다
   wordBreak: 'keep-all',
   overflowWrap: 'anywhere',
-  '@media': { [PHONE]: { height: '100%', overflowY: 'auto', padding: `${String(GAP.wide)}px ${String(GAP.wide)}px` } },
+  '@media': {
+    [PHONE]: { height: '100%', overflowY: 'auto', padding: `${String(GAP.wide)}px ${String(GAP.wide)}px` },
+    // 고지는 왼쪽 칸의 빈 아래로 옮긴다 — 오른쪽 ①~④가 폭 1600 · 높이 880에서도 스크롤 없이 다 선다
+    [ROOMY]: {
+      width: 1360, height: 'min(960px, 100%)', padding: `${String(GAP.loose - 4)}px ${String(GAP.loose + 8)}px`,
+      display: 'grid', gridTemplateColumns: '360px minmax(0, 1fr)', gridTemplateRows: 'auto auto minmax(0, 1fr) auto',
+      columnGap: GAP.loose + 8, rowGap: 0,
+    },
+  },
 })
 
 /** 가운데 — 왼쪽 사실 · 오른쪽 준비물과 설치 */
@@ -160,14 +182,20 @@ export const split = style({
   display: 'grid',
   gridTemplateColumns: '296px minmax(0, 1fr)',
   columnGap: GAP.loose,
-  '@media': { [PHONE]: { flex: '0 0 auto', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: GAP.wide } },
+  '@media': {
+    [PHONE]: { flex: '0 0 auto', gridTemplateColumns: 'minmax(0, 1fr)', rowGap: GAP.wide },
+    [ROOMY]: { display: 'contents' },
+  },
 })
 
 /** 왼쪽 — 「이 기기 안에서만」의 사실 넷. 접지 않는다 (IMPORT.md §4). 모자라면 이 칸만 스크롤한다 */
 export const facts = style({
   minHeight: 0,
   borderRight: RULE,
-  '@media': { [PHONE]: { borderRight: 'none', borderBottom: RULE, paddingBottom: GAP.wide } },
+  '@media': {
+    [PHONE]: { borderRight: 'none', borderBottom: RULE, paddingBottom: GAP.wide },
+    [ROOMY]: { gridArea: '3 / 1', marginTop: GAP.base },
+  },
 })
 export const factsScroll = style([scrollList, {
   flex: '1 1 auto',
@@ -184,7 +212,7 @@ export const factList = style({
   display: 'flex',
   flexDirection: 'column',
   gap: GAP.base,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   lineHeight: 1.7,
 })
 
@@ -202,6 +230,7 @@ export const main = style({
   display: 'flex',
   flexDirection: 'column',
   gap: GAP.base,
+  '@media': { [ROOMY]: { gridArea: '3 / 2 / 5 / 3', marginTop: GAP.base } },
 })
 
 export const scroll = style({
@@ -213,9 +242,13 @@ export const scrollInner = style([scrollList, {
   minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
-  gap: GAP.wide,
+  // 1280×720에서 ②의 단추까지 스크롤 없이 보이는 간격이다
+  gap: GAP.base,
   paddingRight: GAP.base + 6,
-  '@media': { [PHONE]: { overflowY: 'visible', maskImage: 'none', paddingRight: 0 } },
+  '@media': {
+    [PHONE]: { overflowY: 'visible', maskImage: 'none', paddingRight: 0 },
+    [ROOMY]: { gap: GAP.base - 2 },
+  },
 }])
 
 /** 설치 줄 — 준비물과 같은 구획 안이라 눈이 안 움직인다. 길어지면 이 줄만 스크롤한다 */
@@ -234,19 +267,19 @@ export const actions = style({
 
 export const title = style({
   margin: 0,
-  fontSize: TEXT.title,
+  ...text(TEXT.title, TEXT.big - 4),
   color: vars.ink.strong,
 })
 
 /** 지금 판이 어디까지인지. **첫 화면에서 감추지 않는다** */
 export const banner = style({
   padding: `${String(GAP.small)}px 0`,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   lineHeight: 1.7,
   whiteSpace: 'pre-line',
   color: vars.ink.normal,
+  // 아래 선은 안 긋는다 — 뒤에 오는 단계나 안내가 제 위 선을 긋는다
   borderTop: RULE,
-  borderBottom: RULE,
 })
 
 /**
@@ -271,20 +304,22 @@ export const stepHead = style({
   position: 'relative',
   display: 'flex',
   alignItems: 'baseline',
-  gap: GAP.small + 2,
-  fontSize: TEXT.base,
+  // 덧붙인 말이 길면 이름을 꺾지 않고 다음 줄로 내려간다
+  flexWrap: 'wrap',
+  gap: `${String(GAP.tight)}px ${String(GAP.small + 2)}px`,
+  ...text(TEXT.base, TEXT.title - 2),
   fontWeight: 700,
   color: vars.ink.strong,
 })
 
 export const stepNote = style({
-  fontSize: TEXT.tiny,
+  ...text(TEXT.tiny, TEXT.small),
   color: vars.ink.dim,
   fontWeight: 400,
 })
 
 export const body = style({
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   lineHeight: 1.7,
   whiteSpace: 'pre-line',
 })
@@ -313,7 +348,7 @@ export const button = style({
   appearance: 'none',
   padding: `${GAP.small}px ${GAP.base + 2}px`,
   fontFamily: vars.font.ui,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   fontWeight: 700,
   color: vars.pick.text,
   background: vars.pick.face,
@@ -330,7 +365,7 @@ export const groups = style({
   display: 'grid',
   gridTemplateColumns: 'auto 1fr auto',
   gap: `${GAP.tight}px ${GAP.base}px`,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   alignItems: 'baseline',
 })
 
@@ -344,7 +379,7 @@ export const progressHead = style({
   display: 'flex',
   alignItems: 'baseline',
   gap: GAP.base,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   fontVariantNumeric: 'tabular-nums',
 })
 
@@ -354,7 +389,7 @@ export const progressHead = style({
  * 펼친 사람은 그것을 복사해 지원 문의에 붙인다 — 그래서 고를 수 있게 둔다
  */
 export const fold = style({
-  fontSize: TEXT.tiny,
+  ...text(TEXT.tiny, TEXT.small),
   color: vars.ink.dim,
 })
 
@@ -384,10 +419,43 @@ export const barFill = style({
   transition: 'width 120ms linear',
 })
 
+/**
+ * 「아래에 더 있습니다」 — 스크롤 칸의 바닥에 늘 붙어 선다 (`ScrollPane`).
+ *
+ * 단추지만 준비물의 단추와 다른 꼴이다 — 금 단추로 두면 ③ 앞에 할 일이 하나 더 있는 것처럼 보인다
+ */
+export const below = style({
+  position: 'absolute',
+  left: 0,
+  right: GAP.base + 6,
+  bottom: 0,
+  appearance: 'none',
+  padding: `${String(GAP.wide)}px 0 ${String(GAP.tight)}px`,
+  border: 'none',
+  background: `linear-gradient(transparent 0, ${vars.window.faceBottom} 45%)`,
+  color: vars.ink.strong,
+  fontFamily: vars.font.ui,
+  ...text(TEXT.small, TEXT.base),
+  fontWeight: 700,
+  textAlign: 'center',
+  cursor: 'pointer',
+})
+
+/** 「전에 설치했는데 이 화면이 나오나요?」 — 제목 바로 아래의 한 줄. 처음 온 사람은 지나치고, 다시 온 사람은 찾는다 */
+export const before = style({ ...text(TEXT.small, TEXT.base) })
+export const beforeHead = style({
+  cursor: 'pointer',
+  width: 'fit-content',
+  color: vars.ink.strong,
+  fontWeight: 700,
+  textDecoration: 'underline',
+  textUnderlineOffset: 3,
+})
+
 export const list = style({
   margin: 0,
   paddingLeft: GAP.wide + 2,
-  fontSize: TEXT.small,
+  ...text(TEXT.small, TEXT.base),
   lineHeight: 1.8,
   color: vars.ink.normal,
 })

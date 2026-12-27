@@ -206,7 +206,7 @@ try {
   const port = await freePort()
   vite = await startVite(port)
   browser = await chromium.launch({ args: gpuArgs(GPU) })
-  const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 })
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: VIEWPORT, deviceScaleFactor: 1 })
   page.setDefaultNavigationTimeout(300_000)
   // 표현 레시피 모드 — 페이지가 뜨기 전에 적는다 (`scene/visual/recipes.recipeMode`).
   // baseline은 기본(verified), candidate는 초안까지 켠다

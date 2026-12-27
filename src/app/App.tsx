@@ -140,13 +140,13 @@ export function App() {
         대사창도 메뉴도 없는 흰 화면이 남는다
       */}
       {stageMounted && (
-        <SceneBoundary where="3D 무대">
+        <SceneBoundary where="stage">
           {/*
             ⚠️ **청크 경계는 지연 화면마다 따로 둔다** (`ChunkBoundary`). 하나로
             뭉치면 배틀 화면 청크 하나를 못 받아도 3D 무대와 필드가 같이 내려간다.
             청크 실패가 아닌 오류는 그대로 위(`SceneBoundary`)로 간다
           */}
-          <ChunkBoundary where="3D 무대">
+          <ChunkBoundary where="stage">
             <Suspense fallback={null}>
               <Stage />
             </Suspense>
@@ -175,12 +175,12 @@ export function App() {
       */}
       {/* 첫 live 전에는 오류 단계에서만 청크를 부른다 — 첫 화면에 안 얹는다 */}
       {(troubleArmed || (rendererPhase !== 'live' && rendererPhase !== 'ready' && rendererPhase !== 'initializing')) && (
-        <ChunkBoundary where="그래픽 오류 창">
+        <ChunkBoundary where="trouble">
           <Suspense fallback={null}><RendererTrouble /></Suspense>
         </ChunkBoundary>
       )}
       {battleUp && (
-        <ChunkBoundary where="배틀 화면">
+        <ChunkBoundary where="battle">
           <Suspense fallback={null}>
             <BattleScreen />
           </Suspense>
@@ -192,7 +192,7 @@ export function App() {
           <Route
             path="/intro"
             element={
-              <ChunkBoundary where="오프닝">
+              <ChunkBoundary where="intro">
                 <Suspense fallback={null}>
                   <IntroRoute />
                 </Suspense>
@@ -202,7 +202,7 @@ export function App() {
           <Route
             path="/play"
             element={
-              <ChunkBoundary where="필드 화면">
+              <ChunkBoundary where="field">
                 {/* 누른 순간부터 덮는다 — 조각을 받는 동안 뒤의 빈 무대가 비친다 (`ui/screens/RestoreScreen`) */}
                 <Suspense fallback={<WorldCover />}>
                   <PlayRoute />

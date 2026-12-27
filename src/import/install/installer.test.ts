@@ -13,10 +13,11 @@ import { memoryPackStore, type WritablePackStore } from '../../data/providers/pa
 import { opfsAssetProvider } from '../../data/providers/opfsAssetProvider'
 import { Cancelled, type GroupSpec } from '../platinum/convert'
 import {
-  clearAssets, installReady, JOURNAL_FILE, INSTALL_FILE, readInstall, resumableGroups,
+  clearAssets, JOURNAL_FILE, resumableGroups,
   runInstall, SAVES_PREFIX, verifyGroups,
   type InstallEvent, type InstallJournal, type InstallStores, type Producer,
 } from './installer'
+import { INSTALL_FILE, installReady, readInstall } from './installRecord'
 import { groupFormat, needsSource, planAssets } from './assetFormat'
 import { CONTRACT_VERSION } from './manifestSchema'
 import { REQUIRED_GROUPS } from './required'

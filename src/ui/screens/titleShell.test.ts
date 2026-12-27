@@ -31,6 +31,8 @@ vi.mock('@vanilla-extract/css', async (importOriginal) => {
 // 오는데 대역에 그 함수가 없다 (`chunkBoundary.test`와 같다 — 경계가 테마를 잡는다)
 vi.mock('../theme/day.css', () => ({ dayTheme: 'dayTheme' }))
 
+const { titleKo } = await import('../../front/words/title')
+const { moreKo } = await import('../../front/words/more')
 const { guardTitleShell } = await import('./TitleScreen')
 const moreMenu = await import('./moreMenu.css')
 
@@ -171,7 +173,8 @@ describe('「이런 게임은 어떠세요?」는 창이 아니라 새 탭 링�
 
   it('만든 사람의 게임 모음을 새 탭으로 연다', () => {
     expect(more).toContain("const GAMES_URL = 'https://siwon.it.kr/games'")
-    expect(more).toMatch(/label: '이런 게임은 어떠세요\?', sub: '만든 사람의 게임 모음 · siwon\.it\.kr\/games', href: GAMES_URL/)
+    expect(more).toContain('label: t.games, sub: t.gamesSub, href: GAMES_URL')
+    expect([moreKo.games, moreKo.gamesSub]).toEqual(['이런 게임은 어떠세요?', '만든 사람의 게임 모음 · siwon.it.kr/games'])
     expect(more).toContain('target="_blank"')
     expect(more).toContain('rel="noopener noreferrer"')
   })
@@ -192,9 +195,9 @@ describe('「이런 게임은 어떠세요?」는 창이 아니라 새 탭 링�
 describe('세이브 확인 도구가 찾는 글', () => {
   it('리포트 불러오기의 계약 경고를 화면의 말 그대로 찾는다', () => {
     const tool = readFileSync(resolve('tools/saves/check.mjs'), 'utf8')
-    const title = readFileSync(resolve('src/ui/screens/TitleScreen.tsx'), 'utf8')
     const sought = [...tool.matchAll(/getByText\('([^']+)'\)/g)].map((m) => m[1]!)
     expect(sought.length).toBeGreaterThanOrEqual(2)
+    const title = Object.values(titleKo).filter((v) => typeof v === 'string').join('\n')
     for (const said of sought) expect(title, said).toContain(said)
   })
 })
@@ -208,16 +211,19 @@ const titleSource = readFileSync(resolve('src/ui/screens/TitleScreen.tsx'), 'utf
 describe('타이틀 접근 이름 — 하네스가 이름으로 찾는다', () => {
   it('「시작」 · 「이어하기」는 글 그대로가 이름이다 (aria-label로 덮지 않는다)', () => {
     // `getByRole('button', { name: '시작', exact: true })` — 요약 · 점 · 커서 글이 이름에 섞이면 깨진다
-    expect(titleSource).toMatch(/label: '시작',\r?\n\s+group: 'main',/)
-    expect(titleSource).toMatch(/label: '이어하기',\r?\n\s+group: 'main',/)
-    expect(titleSource).not.toMatch(/label: '(시작|이어하기)',[^}]*name:/)
+    expect(titleSource).toMatch(/label: t\.newGame,\r?\n\s+group: 'main',/)
+    expect(titleSource).toMatch(/label: t\.continue_,\r?\n\s+group: 'main',/)
+    expect(titleSource).not.toMatch(/label: t\.(newGame|continue_),[^}]*name:/)
+    expect([titleKo.newGame, titleKo.continue_]).toEqual(['시작', '이어하기'])
   })
 
   it('세이브 파일 둘은 눈에는 짧고 접근 이름은 옛 이름 그대로다', () => {
-    expect(titleSource).toContain("shown: '내보내기', name: '세이브 파일 내보내기'")
-    expect(titleSource).toContain("shown: '불러오기', name: '세이브 파일 불러오기'")
+    expect(titleSource).toContain('shown: t.exportShort, name: t.export_')
+    expect(titleSource).toContain('shown: t.importShort, name: t.import_')
+    expect([titleKo.exportShort, titleKo.export_]).toEqual(['내보내기', '세이브 파일 내보내기'])
+    expect([titleKo.importShort, titleKo.import_]).toEqual(['불러오기', '세이브 파일 불러오기'])
     // 묶음 이름표는 읽지 않는다
-    expect(titleSource).toMatch(/<span className=\{css\.groupLabel\} aria-hidden>세이브 파일<\/span>/)
+    expect(titleSource).toMatch(/<span className=\{css\.groupLabel\} aria-hidden>\{t\.saveFile\}<\/span>/)
   })
 
   it('줄 묶음은 toolbar이고 radiogroup이 아니다 — 첫 radiogroup은 시작 메뉴다', () => {
@@ -231,13 +237,17 @@ describe('타이틀 접근 이름 — 하네스가 이름으로 찾는다', () =
   })
 
   it('확인 창 단추 이름 셋이 그대로 있다', () => {
-    for (const label of ['이 리포트로 이어하기', '처음부터 시작하기', '그만두기']) {
-      expect(titleSource).toContain(`label: '${label}'`)
+    for (const key of ['importConfirm', 'newConfirm', 'cancel'] as const) {
+      expect(titleSource).toContain(`label: t.${key}`)
     }
+    expect([titleKo.importConfirm, titleKo.newConfirm, titleKo.cancel])
+      .toEqual(['이 리포트로 이어하기', '처음부터 시작하기', '그만두기'])
   })
 
   it('고지 문단은 화면 안(고지 창)에 있고 5가지를 담는다', () => {
-    expect(titleSource).toContain('비공식·비제휴 팬 프로젝트입니다.')
+    expect(titleKo.disclaimer).toContain('비공식·비제휴 팬 프로젝트입니다.')
+    expect(titleSource).toContain('{t.disclaimer}')
+    expect(titleSource).toContain('{t.disclaimerData}')
     expect(titleSource).toContain('<p className={css.disclaimer}>')
   })
 })
@@ -388,13 +398,14 @@ describe('「이어하기」는 더 최근인 자동 저장이 있으면 한 번
     const at = titleSource.indexOf('{confirmContinue && (')
     expect(at).toBeGreaterThan(0)
     const block = titleSource.slice(at, titleSource.indexOf('{notice !== null && (', at))
-    const order = ["label: '자동 저장에서 이어하기'", "label: '리포트에서 이어하기'", "label: '그만두기'"].map((s) => block.indexOf(s))
+    const order = ['label: t.continueAuto', 'label: t.continueReport', 'label: t.cancel'].map((s) => block.indexOf(s))
     expect(order.every((n) => n > 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(block).toContain("initial={auto !== null ? 'auto' : 'cancel'}")
+    expect([titleKo.continueAuto, titleKo.continueReport]).toEqual(['자동 저장에서 이어하기', '리포트에서 이어하기'])
     // 리포트 갈래는 `go(false)`, 자동 저장 갈래는 `goAuto()` — 서로 안 바뀌었다
-    expect(block).toMatch(/label: '자동 저장에서 이어하기', go: \(\) => \{ setConfirmContinue\(false\); goAuto\(\) \}/)
-    expect(block).toMatch(/label: '리포트에서 이어하기', go: \(\) => \{ setConfirmContinue\(false\); go\(false\) \}/)
+    expect(block).toMatch(/label: t\.continueAuto, go: \(\) => \{ setConfirmContinue\(false\); goAuto\(\) \}/)
+    expect(block).toMatch(/label: t\.continueReport, go: \(\) => \{ setConfirmContinue\(false\); go\(false\) \}/)
   })
 
   it('확인 창은 한 번에 하나만 선다 — 여는 쪽마다 이 창도 닫는다', () => {
@@ -441,12 +452,14 @@ describe('덮기 전 리포트 받기가 막히면 타이틀에 남아 다시 �
     const blocked = bringIn.slice(bringIn.indexOf('if (blockedBackup(done.backedUp)) {'))
     const notice = blocked.slice(0, blocked.indexOf('moved.current = true'))
     // 갈 곳 한 줄은 `slotted`가 참일 때만 붙는다 — 안 옮겼으면 그 칸에 이 리포트가 없다
-    expect(notice).toMatch(/done\.slotted \? '[^']*「백업에서 되찾기」에 남겨 두었습니다\\n' : ''/)
-    expect(notice.match(/백업에서 되찾기/g)).toHaveLength(1)
+    expect(notice).toContain("setNotice(t.importedNoFile + (done.slotted ? t.importedSlotted : '') + t.startWithContinue)")
+    expect(titleKo.importedSlotted).toContain(`「${titleKo.restore}」에 남겨 두었습니다`)
+    for (const other of [titleKo.importedNoFile, titleKo.startWithContinue]) expect(other).not.toContain(titleKo.restore)
     // 알림은 세 줄을 넘기지 않는다
-    const lines = notice.match(/\\n/g) ?? []
-    expect(lines.length).toBeLessThanOrEqual(2)
+    const said = titleKo.importedNoFile + titleKo.importedSlotted + titleKo.startWithContinue
+    expect(said.split('\n').length).toBeLessThanOrEqual(3)
     // 되찾기는 백업 칸을 안 건드리므로(`restoreBackup`) 그 길을 가리키지 않는다
-    expect(bodyOf('bringBack')).not.toContain('백업에서 되찾기')
+    expect(bodyOf('bringBack')).not.toContain('importedSlotted')
+    expect(titleKo.restoredNoFile).not.toContain(titleKo.restore)
   })
 })

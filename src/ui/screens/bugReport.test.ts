@@ -43,7 +43,7 @@ describe('함께 가는 것', () => {
     vi.stubGlobal('window', { innerWidth: 960, innerHeight: 640 })
     vi.stubGlobal('navigator', { userAgent: 'UA/1.0' })
     const rows = describeMachine()
-    expect(rows.map((r) => r.label)).toEqual(['게임 판', '창 크기', '브라우저'])
+    expect(rows.map((r) => r.key)).toEqual(['version', 'size', 'browser'])
     expect(rows[1]?.value).toBe('960×640')
     expect(rows[2]?.value).toBe('UA/1.0')
     vi.unstubAllGlobals()
@@ -52,7 +52,7 @@ describe('함께 가는 것', () => {
   it('롬에서 나온 값을 담지 않는다', () => {
     vi.stubGlobal('window', { innerWidth: 1, innerHeight: 1 })
     vi.stubGlobal('navigator', { userAgent: '' })
-    const text = describeMachine().map((r) => `${r.label} ${r.value}`).join(' ')
+    const text = describeMachine().map((r) => `${r.key} ${r.value}`).join(' ')
     expect(text).not.toMatch(/롬|rom|해시|hash|리포트|rpsave/i)
     vi.unstubAllGlobals()
   })

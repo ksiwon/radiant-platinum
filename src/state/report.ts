@@ -31,6 +31,8 @@ import { checksum, encodePayload } from './save/codec'
 import type { MigrateResult } from './save/migrate'
 import { LEGACY_REPORT_DB, REPORT_DB } from './storageNames'
 import { canWrite, refusalWhy } from './writerLock'
+import { frontWords } from '../front/frontLocale'
+import { saveKo } from '../front/words/save'
 
 const dbStore = createStore(REPORT_DB, 'save')
 /** 슬롯 하나. 원작도 세이브가 한 벌이다 */
@@ -190,10 +192,11 @@ export async function clearAutosave(): Promise<void> {
 }
 
 async function writeSlotVerified(data: SaveData, slot: string, tmp: string): Promise<WriteResult> {
+  const t = frontWords('save', saveKo)
   // 디스크를 건드리기 전에 먼저 본다. 못 쓸 것을 임시 슬롯에라도 남길 이유가 없다
   const { safeParseSave } = await import('./save/schema')
   const before = safeParseSave(data)
-  if (!before.ok) return { ok: false, why: `쓰려는 리포트가 스키마를 어긴다 — ${before.why}` }
+  if (!before.ok) return { ok: false, why: t.badReport(before.why) }
 
   // ⚠️ **스키마를 지난 모양을 쓰고, 그것으로 잰다.** 검사합이 `JSON.stringify`라 칸
   // 차례까지 보는데, 되읽은 쪽은 늘 스키마 차례로 선다. 스토어의 값을 그대로 재면
@@ -210,23 +213,23 @@ async function writeSlotVerified(data: SaveData, slot: string, tmp: string): Pro
   try {
     await set(tmp, canonical, dbStore)
   } catch (e) {
-    return { ok: false, why: `임시 슬롯에 못 썼다 — ${message(e)}` }
+    return { ok: false, why: t.tempFailed(message(e)) }
   }
 
   const back: unknown = await get(tmp, dbStore)
   const after = safeParseSave(back)
   if (!after.ok) {
-    return { ok: false, why: `다시 읽은 리포트가 스키마를 어긴다 — ${after.why}` }
+    return { ok: false, why: t.rereadBad(after.why) }
   }
   const found = checksum(encodePayload(after.save))
   if (found !== want) {
-    return { ok: false, why: `다시 읽은 리포트가 다르다 (${want} ≠ ${found})` }
+    return { ok: false, why: t.rereadDiffers(want, found) }
   }
 
   try {
     await set(slot, after.save, dbStore)
   } catch (e) {
-    return { ok: false, why: `현재 슬롯을 못 바꿨다 — ${message(e)}` }
+    return { ok: false, why: t.slotFailed(message(e)) }
   }
   // 여기서 실패해도 리포트는 이미 제자리다. 다음 쓰기가 덮는다
   await del(tmp, dbStore).catch(() => undefined)

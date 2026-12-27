@@ -13,6 +13,8 @@ import {
   writeAutosaveVerified, writeReportVerified,
 } from './report'
 import { canWrite, refusalWhy, setStaleProbe } from './writerLock'
+import { frontWords } from '../front/frontLocale'
+import { saveKo } from '../front/words/save'
 import { downloadPortable, saveFileName, type DownloadOutcome } from './save/download'
 import {
   buildPortable, buildPortableRaw, explainFailure, parsePortable, type PortableSave,
@@ -1206,17 +1208,10 @@ export const useSaveStore = create<SaveStore>()(
 
         const { migrateSave } = await import('./save/migrate')
         const moved = migrateSave(parsed.data, SAVE_VERSION)
-        if (moved.kind === 'too-new') {
-          return { ok: false, why: '더 새로운 버전에서 만든 리포트입니다. 그 버전에서 열어 주세요' }
-        }
-        if (moved.kind === 'unsupported-old') {
-          return {
-            ok: false,
-            why: `너무 옛 리포트라 옮길 수 없습니다 (버전 ${String(moved.found)}). `
-              + '원본 파일은 그대로 보관해 주세요',
-          }
-        }
-        if (moved.kind === 'invalid') return { ok: false, why: `내용이 어긋납니다 — ${moved.why}` }
+        const t = frontWords('save', saveKo)
+        if (moved.kind === 'too-new') return { ok: false, why: t.newerReport }
+        if (moved.kind === 'unsupported-old') return { ok: false, why: t.olderReport(String(moved.found)) }
+        if (moved.kind === 'invalid') return { ok: false, why: t.mismatch(moved.why) }
 
         return {
           ok: true,
@@ -1394,12 +1389,10 @@ async function newerAutosave(): Promise<SaveData | null> {
  * 받아 두고 보관해라」다. 셋 다 **현재 슬롯에는 안 쓴다**
  */
 function explainBackup(reason: Exclude<MigrateResult, { kind: 'ok' }>): string {
+  const t = frontWords('save', saveKo)
   switch (reason.kind) {
-    case 'too-new':
-      return `더 새로운 버전(${String(reason.found)})에서 남긴 백업입니다. 그 버전에서 열어 주세요`
-    case 'unsupported-old':
-      return `너무 옛 백업이라 지금 버전으로 옮길 수 없습니다 (버전 ${String(reason.found)})`
-    case 'invalid':
-      return `백업의 내용이 어긋납니다 — ${reason.why}`
+    case 'too-new': return t.newerBackup(String(reason.found))
+    case 'unsupported-old': return t.olderBackup(String(reason.found))
+    case 'invalid': return t.backupMismatch(reason.why)
   }
 }

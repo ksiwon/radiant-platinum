@@ -24,14 +24,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ValidationReport } from '../worker/protocol'
 import { spawnImportWorker, WorkerCancelled, type ImportClient } from '../worker/client'
-import { explain, STEP_LABEL, SUPPORTED, type Validation } from '../platinum/validate'
+import { explain, romFaultSaid, SUPPORTED } from '../platinum/validate'
 import { ALL_GROUPS, groupsBlocked, groupsReady } from '../groups'
-import type { BdspScan } from '../bdsp/scan'
+import { dirFaultSaid, type BdspScan } from '../bdsp/scan'
 import { formatBytes, NEEDED_BYTES, requestPersist, storageState, type StorageState } from '../install/storage'
 import {
-  clearAssets, readInstall, runInstall,
+  clearAssets, runInstall,
   type GroupFailure, type InstallEvent, type InstallStores, type Producer,
 } from '../install/installer'
+import { readInstall } from '../install/installRecord'
 import { REQUIRED_BDSP_GROUPS, missingRequired } from '../install/required'
 import { groupLabel, groupLabels } from '../install/groupLabels'
 import {
@@ -40,10 +41,15 @@ import {
 } from '../install/sourceHandles'
 import { describeWipe, wipeSiteData } from '../install/wipe'
 import { opfsAvailable, opfsPackStore, OPFS_ASSETS, OPFS_ROOT } from '../../data/providers/packStore'
-import { activateInstall } from '../../app/boot'
+import { activateInstall, type BootState } from '../../app/boot'
+import { bootDetail } from './bootDetail'
+import { frontLocale, frontWords, useFrontLocale, useFrontWords } from '../../front/frontLocale'
+import { installKo } from '../../front/words/install'
+import { FrontLanguage } from '../../ui/screens/FrontLanguage'
 import { Hint, HintCaveat, HintTree } from '../../ui/common/Hint'
+import { frontShell } from '../../ui/theme/frontShell.css'
 import { ScrollPane } from './ScrollPane'
-import { explainInstallError, type ExplainedError } from './installErrors'
+import { explainInstallError } from './installErrors'
 import { keyboardLikelyMissing } from './inputProbe'
 import * as css from './importWizard.css'
 
@@ -55,27 +61,21 @@ import * as css from './importWizard.css'
  * 이 프로젝트가 하지 않기로 한 것이다. 여기가 사람들이 "그럼 그건 어디서
  * 구하나요"를 묻는 자리라, 그 자리에서 안 한다고 말한다
  */
-function AssetAssistantHelp() {
+function AssetAssistantHelp({ t }: { t: typeof installKo.help }) {
   return (
-    <Hint label="AssetAssistant 폴더">
-      {'BDSP(브릴리언트 다이아몬드 · 샤이닝 펄)의 에셋이 들어 있는 폴더입니다. '}
-      {'사람과 포켓몬의 3D 모델과 동작, 배틀 무대가 여기서 나옵니다.\n'}
-      {'게임을 풀면 romfs 안 이 자리에 생깁니다:'}
+    <Hint label={t.label}>
+      {t.body}
       <HintTree>
         {'romfs/\n'
           + '└─ Data/\n'
           + '   └─ StreamingAssets/\n'
-          + '      └─ AssetAssistant/   ← 이것을 고릅니다\n'
-          + '         ├─ Characters/    사람 · 포켓몬 · 소품\n'
-          + '         ├─ Pokemon/       종 · 폼별 모델\n'
-          + '         └─ Environments/  배틀 무대'}
+          + `      └─ AssetAssistant/   ← ${t.this_}\n`
+          + `         ├─ Characters/    ${t.characters}\n`
+          + `         ├─ Pokemon/       ${t.pokemon}\n`
+          + `         └─ Environments/  ${t.environments}`}
       </HintTree>
-      {'romfs · Data · StreamingAssets 중 위쪽 폴더를 골라도 앱이 아래에서 '}
-      {'AssetAssistant를 찾아 내려갑니다.'}
-      <HintCaveat>
-        {'파일을 구하는 방법, 콘솔 개조, 키 획득, 복호화는 안내하지 않습니다. '}
-        {'원본 게임 파일이나 키를 요구하지도 않습니다.'}
-      </HintCaveat>
+      {t.above}
+      <HintCaveat>{t.refuse}</HintCaveat>
     </Hint>
   )
 }
@@ -85,9 +85,6 @@ const FAILURES_SHOWN = 6
 
 /** 「진단 정보」에 남길 줄 수. 파일마다 한 줄이라 설치 한 번에 수천 줄이 된다 */
 const DIAG_KEPT = 200
-
-/** 설치될 언어의 이름. `optionsStore`를 안 끌어온다 — 첫 화면 청크에 얹힌다 */
-const LOCALE_NAME: Readonly<Record<string, string>> = { ko: '한국어', en: '영어(Beta)', ja: '일본어(Beta)' }
 
 interface Capability {
   ok: boolean
@@ -169,18 +166,6 @@ function stores(): InstallStores {
   }
 }
 
-/** 왜 이 화면이 떴는가를 한 문장으로 (`app/boot`의 `InstallReason`) */
-function reasonText(reason: string): string {
-  switch (reason) {
-    case 'outdated':
-      return '설치본은 그대로 있습니다. 바뀌거나 새로 생긴 것만 만들고 나머지는 건너뜁니다.'
-    case 'partial': return '지난 설치가 끝나지 않았습니다. 끝난 것은 그대로 두고 이어서 합니다.'
-    case 'invalid': return '설치 기록을 읽지 못했습니다. 다시 만듭니다.'
-    case 'unsupported': return '이 브라우저에서는 설치본을 둘 곳이 없습니다.'
-    default: return '아직 설치하지 않았습니다.'
-  }
-}
-
 export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   /**
    * 화면을 닫는다. **무엇을 뜻하는지는 `from`이 정한다** — 타이틀에서 열었으면
@@ -196,7 +181,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
    * 판이 올라 **그 그룹만** 다시 만들면 되는 것은 사용자가 할 일이 아주 다른데,
    * 그동안 그 이유가 `document.documentElement.dataset.boot`에만 있었다
    */
-  why?: { reason: string; detail?: string; raw?: string }
+  why?: Omit<Extract<BootState, { kind: 'install' }>, 'kind'>
   /**
    * 누가 열었는가.
    *
@@ -206,6 +191,8 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
    */
   from?: 'boot' | 'title'
 }) {
+  const t = useFrontWords('install', installKo)
+  const locale = useFrontLocale()
   const [caps] = useState(capabilities)
   // 게임 입력은 키보드뿐이다. 터치 화면뿐인 기기는 막지 않고 알린 뒤 「설치 시작」을 한 번 더 누르게 한다
   const touchOnly = useMemo(() => keyboardLikelyMissing(window), [])
@@ -225,7 +212,8 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   const [progress, setProgress] = useState<Progress | null>(null)
   /** 이번 설치가 지금까지 쓴 바이트 (IMPORT.md §4 「쓴 용량」) */
   const [wrote, setWrote] = useState(0)
-  const [failure, setFailure] = useState<ExplainedError | null>(null)
+  /** 설치를 멈춘 예외. 문장은 그릴 때 만든다 — 언어를 바꾸면 같이 바뀐다 */
+  const [failure, setFailure] = useState<{ error: unknown; space?: { need: number; free: number } } | null>(null)
   const [missing, setMissing] = useState<string[]>([])
   /** 죽은 그룹과 그 이유. **이름만 적지 않는다** — 왜 죽었는지가 다음 걸음이다 */
   const [failed, setFailed] = useState<GroupFailure[]>([])
@@ -256,6 +244,8 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
    * 권한 한 번만 다시 받으면 된다
    */
   const [remembered, setRemembered] = useState<RememberedSources>({ rom: null, bdsp: null })
+  /** 리포트(또는 자동 저장)가 이 브라우저에 남아 있는가. 설치본이 없을 때만 묻는다. 못 읽었으면 null이다 */
+  const [reportHere, setReportHere] = useState<boolean | null>(null)
   const romPicker = useRef<HTMLInputElement>(null)
   const dirPicker = useRef<HTMLInputElement>(null)
   /**
@@ -299,6 +289,19 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   useEffect(() => {
     void recallSources().then((got) => { setRemembered(got) })
   }, [])
+
+  // 설치본이 없는 사람에게 리포트는 남았는지 알려 준다. 표시(`installMark`)가 없어도 리포트가 있으면 전에 설치한 사람이다 —
+  // 타이틀까지 가 본 적이 없으면 리포트가 생길 수 없다
+  const noInstall = why?.reason === 'none' || why?.reason === 'gone'
+  useEffect(() => {
+    if (!noInstall) return
+    let alive = true
+    void import('../../state/report')
+      .then(({ readSaveTimes }) => readSaveTimes())
+      .then((at) => { if (alive) setReportHere(at.report !== null || at.auto !== null) })
+      .catch(() => { /* 못 읽었으면 있다고도 없다고도 하지 않는다 */ })
+    return () => { alive = false }
+  }, [noInstall])
 
   // 3D를 그릴 길이 있는지 설치 **전에** 본다. 타이틀에서 연 것이면 이미 3D가 돌고
   // 있으므로 안 잰다 — 그 자리에서 컨텍스트를 또 열 까닭이 없다
@@ -354,6 +357,12 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     setLog((prev) => [...prev.slice(-40), line])
   }, [])
 
+  /**
+   * 기록에 쌓을 말. ⚠️ **부르는 순간의 언어다** — 설치는 몇 분을 도는데 `t`는 누른 순간의 렌더 것이라,
+   * 도는 중에 언어를 바꾸면 그 뒤의 줄도 옛 언어로 쌓인다
+   */
+  const said = (): typeof installKo.log => frontWords('install', installKo).log
+
   /** 사람에게는 안 읽히지만 지원 문의에 필요한 줄. 「진단 정보」로 간다 */
   const note = useCallback((line: string) => {
     setDiag((prev) => [...prev.slice(-(DIAG_KEPT - 1)), line])
@@ -367,12 +376,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     // ⚠️ `File`을 그대로 넘긴다. 바이트를 읽어 넘기면 여기서 128MB가 복사된다 —
     // `File`은 structured clone이 되고 Worker가 필요한 범위만 `slice`한다
     void worker.validate(file, (s) => {
-      say(`Platinum 확인: ${(STEP_LABEL as Readonly<Record<string, string>>)[s] ?? s}`)
+      const steps: Readonly<Record<string, string>> = frontWords('install', installKo).rom.step
+      say(said().rom(steps[s] ?? s))
     })
       .then((got) => { setPlatinum(got) })
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
-        say(`Platinum 확인 실패: ${got.text}`)
+        say(said().romFailed(got.text))
         note(`Platinum 확인: ${got.raw}`)
       })
       .finally(() => { setChecking(false) })
@@ -389,7 +399,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       .then((got) => { setBdsp(got) })
       .catch((e: unknown) => {
         const got = explainInstallError(e, { during: 'read' })
-        say(`폴더 확인 실패: ${got.text}`)
+        say(said().dirFailed(got.text))
         note(`폴더 확인: ${got.raw}`)
       })
       .finally(() => { setScanning(false) })
@@ -411,7 +421,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     }).showOpenFilePicker
     if (!open) { romPicker.current?.click(); return }
     void open({
-      types: [{ description: 'DS 롬', accept: { 'application/octet-stream': ['.nds'] } }],
+      types: [{ description: t.romType, accept: { 'application/octet-stream': ['.nds'] } }],
       multiple: false,
     })
       .then(async ([handle]) => {
@@ -421,7 +431,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         pickPlatinum(await handle.getFile())
       })
       // 권한 거부는 오류가 아니라 **취소**다 (IMPORT.md §3)
-      .catch(() => { say('파일 선택을 취소했습니다') })
+      .catch(() => { say(said().romCancelled) })
   }
 
   /**
@@ -435,14 +445,14 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     const handle = remembered.rom
     if (!handle) return
     void regrant(handle).then(async (granted) => {
-      if (!granted) { say('Platinum 파일 읽기 권한을 못 받았습니다'); return }
+      if (!granted) { say(said().romDenied); return }
       try {
         pickPlatinum(await handle.getFile())
       } catch {
         // 파일이 옮겨졌거나 지워졌다. 기억이 낡은 것이므로 지우고 다시 고르게 한다
         await forgetSources()
         setRemembered({ rom: null, bdsp: null })
-        say('지난번 Platinum 파일이 그 자리에 없습니다. 다시 골라 주세요')
+        say(said().romGone)
       }
     })
   }
@@ -452,7 +462,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     const handle = remembered.bdsp
     if (!handle) return
     void regrant(handle).then((granted) => {
-      if (!granted) { say('BDSP 폴더 읽기 권한을 못 받았습니다'); return }
+      if (!granted) { say(said().dirDenied); return }
       scanDir({ handle })
     })
   }
@@ -469,7 +479,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         scanDir({ handle })
       })
       // 권한 거부는 오류가 아니라 **취소**다 (IMPORT.md §3)
-      .catch(() => { say('폴더 선택을 취소했습니다') })
+      .catch(() => { say(said().dirCancelled) })
   }
 
   /**
@@ -490,7 +500,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     setWipeArmed(false)
     const signal = { aborted: false }
     abort.current = signal
-    say('설치를 시작합니다. 탭을 닫거나 취소해도 다음에 이어서 합니다')
+    say(said().started)
 
     // ⚠️ **설치 전에 보호를 청한다** (`navigator.storage.persist`). 이 버튼 클릭이
     // 그 제스처다 — 나중에 부르면 브라우저가 그냥 거절한다. 거절을 실패로 다루지
@@ -498,10 +508,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     void requestPersist().then(async () => {
       const got = await storageState(want)
       setStorage(got)
-      say(got.persisted
-        ? '브라우저가 설치본을 지우지 않도록 보호를 켰습니다. 사이트 데이터를 지우기 전에는 설치본이 남습니다'
-        : '브라우저가 설치본 보호를 켜 주지 않았습니다. 공간이 모자라면 브라우저가 설치본을 지울 수 있으니 '
-          + '리포트는 .rpsave 파일로 따로 내보내 두세요')
+      say(got.persisted ? said().persisted : said().notPersisted)
     })
 
     // Worker가 만들고 메인이 커밋한다 (`worker/client.ts` 머리말)
@@ -522,13 +529,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             if (e.total > 0) setProgress({ stage: 'checking', value: e.done / e.total })
             return
           case 'resumed':
-            say(`이미 만든 것 ${String(e.skipped.length)}가지는 건너뜁니다`)
+            say(said().skipped(e.skipped.length))
             if (e.rebuilt.length > 0) {
-              say(`깨진 것 ${String(e.rebuilt.length)}가지는 다시 만듭니다: ${groupLabels(e.rebuilt)}`)
+              say(said().rebuilt(e.rebuilt.length, groupLabels(e.rebuilt, frontLocale())))
             }
             return
           case 'group':
-            say(`만드는 중: ${groupLabel(e.name)} (${String(e.index + 1)}/${String(e.total)})`)
+            say(frontWords('install', installKo).making(groupLabel(e.name, frontLocale()), e.index + 1, e.total))
             note(`group ${e.name} (${String(e.index + 1)}/${String(e.total)})`)
             setProgress({
               stage: 'converting', value: e.index / e.total, name: e.name, index: e.index, total: e.total,
@@ -551,7 +558,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             if (e.total > 0) setProgress({ stage: 'verifying', value: e.done / e.total })
             return
           case 'groupFailed':
-            say(`못 만든 것: ${groupLabel(e.name)} (건너뛰고 계속합니다)`)
+            say(said().groupFailed(groupLabel(e.name, frontLocale())))
             note(`${e.name} 실패: ${e.why}`)
             return
           case 'done':
@@ -565,7 +572,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         // 지운 뒤에 무엇이든 다시 썼으므로 남은 것이 있다 — 「전부 지우기」의 조건
         setLeftover(true)
         if (manifest.state === 'ready') {
-          say('설치를 마쳤습니다')
+          say(said().done)
           // ⚠️ **다시 켜지 않고** 그 자리에서 OPFS로 갈아 끼운다. 갈아 끼웠으므로
           // 타이틀로 돌아갈 때 새로 열 까닭도 없어진다 (`wiped`)
           activateInstall(manifest)
@@ -573,19 +580,18 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
           onReady?.()
           return
         }
-        say('일부만 설치되었습니다. 다시 누르면 남은 것부터 합니다')
+        say(said().partly)
       })
       .catch((e: unknown) => {
         // 취소는 오류가 아니다 (IMPORT.md §3)
         if (e instanceof WorkerCancelled || (e as Error).name === 'Cancelled') {
           setPhase('cancelled')
-          say('설치를 취소했습니다')
+          say(said().cancelled)
           return
         }
         setPhase('failed')
-        const got = explainInstallError(e, { space: storage ? { need: want, free: storage.free } : undefined })
-        setFailure(got)
-        note(`설치 실패: ${got.raw}`)
+        setFailure({ error: e, space: storage ? { need: want, free: storage.free } : undefined })
+        note(`설치 실패: ${explainInstallError(e).raw}`)
       })
   }
 
@@ -608,15 +614,15 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
         // 지웠으니 이제 전체가 필요하다 — 이어하기로 줄여 잰 값을 버린다
         const room = await measure()
         if (platinum?.ok && bdsp?.ok && supported && room.enough) {
-          say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다). 처음부터 다시 만듭니다')
+          say(said().clearedGoing)
           install(NEEDED_BYTES)
           return
         }
-        say('에셋과 설치 기록을 지웠습니다 (리포트는 그대로입니다). 파일과 폴더를 고른 뒤 「설치 시작」을 누르세요')
+        say(said().cleared)
       })
       .catch((e: unknown) => {
         const got = explainInstallError(e)
-        say(`지우지 못했습니다: ${got.text}`)
+        say(said().clearFailed(got.text))
         note(`에셋 지우기: ${got.raw}`)
       })
   }
@@ -636,13 +642,12 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     void import('../../state/saveStore')
       .then(async ({ useSaveStore }) => useSaveStore.getState().exportReport())
       .then((got) => {
-        if (got.kind === 'none') { say('받을 리포트가 없습니다'); return }
+        if (got.kind === 'none') { say(said().exportNone); return }
         say(got.outcome.started
-          ? `리포트를 파일로 받았습니다: ${got.fileName}`
-            + `${got.raw ? ' (이 버전이 못 읽는 리포트라 원본 그대로 담았습니다)' : ''}`
-          : '브라우저가 다운로드를 막았습니다. 한 번 더 눌러 주세요')
+          ? said().exported(got.fileName) + (got.raw ? said().exportedRaw : '')
+          : said().downloadBlocked)
       })
-      .catch(() => { say('리포트를 못 읽었습니다') })
+      .catch(() => { say(said().exportFailed) })
   }
 
   /**
@@ -654,7 +659,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
    */
   const wipeAll = (): void => {
     setWipeArmed(false)
-    say('브라우저에 남은 것을 지우는 중…')
+    say(said().wiping)
     void wipeSiteData().then((got) => {
       say(describeWipe(got))
       // 못 지운 것이 있으면 그 문구를 읽을 틈을 준다 — 바로 새로 열면 사라진다
@@ -673,6 +678,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
     if (wiped.current) { location.reload(); return }
     onClose()
   }
+  const reason = why?.reason === 'none' && reportHere === true ? 'gone' : why?.reason ?? 'none'
   const rechecked = askedWith !== null && askedWith.why !== why && why !== undefined
 
   /**
@@ -703,26 +709,21 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
 
   /** 안 되는 것만, 할 일과 함께 (IMPORT.md §3 「지원 환경을 설명한다」) */
   const envProblems = [
-    caps.secure ? null : '안전한 연결이 아닙니다. https 주소로 열어 주세요.',
-    caps.opfs && !unsupportedHere ? null
-      : '이 브라우저는 설치본을 둘 저장 공간을 주지 않습니다. 시크릿 창이 아닌 Chrome·Edge 최신판에서 열어 주세요.',
-    caps.worker ? null : '백그라운드에서 변환할 수 없습니다. Chrome·Edge 최신판에서 열어 주세요.',
+    caps.secure ? null : t.insecure,
+    caps.opfs && !unsupportedHere ? null : t.noOpfs,
+    caps.worker ? null : t.noWorker,
   ].filter((s): s is string => s !== null)
 
-  const gpuWarning = gpu === 'none'
-    ? '이 브라우저에서는 3D 그래픽을 열 수 없습니다. 설치는 되지만 게임 화면이 뜨지 않습니다. '
-      + '설치 전에 브라우저 설정에서 하드웨어 가속을 켜고, 그래픽 드라이버를 최신으로 맞춰 주세요.'
-    : gpu === 'software'
-      ? '그래픽 카드 대신 소프트웨어로 그리고 있어 게임이 매우 느립니다. '
-        + '설치 전에 브라우저 설정에서 하드웨어 가속을 켜 주세요.'
-      : null
+  const gpuWarning = gpu === 'none' ? t.noGpu : gpu === 'software' ? t.softGpu : null
+  const stopped = failure === null ? null : explainInstallError(failure.error, { space: failure.space }, t.error)
 
   const pct = (v: number): string => `${String(Math.round(Math.max(0, Math.min(1, v)) * 100))}%`
 
   /** 사람이 뭔가를 해야 하는가 — 그러면 환경이 파일 고르기보다 위에 선다 */
   const envTrouble = !supported || envProblems.length > 0 || gpuWarning !== null
   /** 키보드가 없는 기기면 「설치할 수 있습니다」를 안 적는다 — 맨 위의 경고와 말이 어긋난다. 그러고 나서 적을 것이 없으면 구획도 없다 */
-  const envSays = !touchOnly || envTrouble || !caps.directoryPicker || import.meta.env.DEV
+  // 전에 설치했던 사람에게도 안 적는다 — 되는 줄 이미 알고, 까닭을 적은 글이 길어 단계가 접힌 아래로 밀린다
+  const envSays = (!touchOnly && reason === 'none') || envTrouble || !caps.directoryPicker || import.meta.env.DEV
 
   /**
    * 환경 확인.
@@ -733,10 +734,10 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   const environment = (
     <section className={css.step}>
       <div className={css.stepHead}>
-        환경 확인
+        {t.env}
         {(!supported || !touchOnly) && (
           <span className={supported ? css.ok : css.bad}>
-            {supported ? '이 브라우저에서 설치할 수 있습니다' : '이 브라우저에서는 설치할 수 없습니다'}
+            {supported ? t.envOk : t.envBad}
           </span>
         )}
       </div>
@@ -748,7 +749,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       {/* 고장이 아니라 다른 길이다 — 빨갛게 칠하지 않는다 (IMPORT.md §3) */}
       {!caps.directoryPicker && (
         <div className={css.stepNote}>
-          {'이 브라우저에서는 이어서 설치할 때 폴더를 한 번 더 골라야 합니다.'}
+          {t.noPicker}
         </div>
       )}
       {gpuWarning !== null && <div className={`${css.body} ${css.bad}`}>{gpuWarning}</div>}
@@ -765,7 +766,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
   )
 
   return (
-    <div className={css.wrap}>
+    <div className={`${css.wrap} ${frontShell}`}>
       {/* 타이틀 그림. 설치 전에는 이 화면이 곧 첫 화면이다 (`importWizard.css`) */}
       <div className={css.sky} />
       {/*
@@ -778,53 +779,60 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
       <div className={css.sheet}>
         <header className={css.crest}>
           <h1 className={css.crestName}>Radiant Platinum</h1>
-          <span className={css.crestNote}>비공식 팬 프로젝트 · 비영리</span>
+          <span className={css.crestNote}>{t.unofficial}</span>
+          <FrontLanguage />
         </header>
 
         {/* 폰은 이 게임을 못 한다 — 다른 설명을 다 읽고 나서야 알면 늦다. 첫 화면 맨 앞에 선다 */}
         {touchOnly && (
           <div className={`${css.keyboard} ${css.bad}`} role="note" data-keyboard-note>
-            {'이 게임은 키보드로 조작합니다. 터치 화면만으로는 걷거나 대사를 넘길 수 없습니다. '
-              + '키보드가 있는 기기(노트북 · PC)에서 설치해 주세요.'}
+            {t.keyboard}
           </div>
         )}
 
         <div className={css.split}>
-          <ScrollPane pane={css.facts} inner={css.factsScroll}>
+          <ScrollPane pane={css.facts} inner={css.factsScroll} more={t.below}>
             {/* ⚠️ **이 네 사실은 접지 않는다** (IMPORT.md §4 표) — 서버로 안 보낸다,
                 다시 안 고른다, 사이트 데이터를 지우면 사라진다, 브라우저·기기·주소마다 따로다 */}
             <ul className={css.factList}>
-              <li>{'고른 파일과 파일 이름은 서버로 보내지 않습니다. 변환도 이 브라우저 안에서 합니다.'}</li>
-              <li>{'설치가 끝나면 다음부터는 파일을 다시 고르지 않아도 됩니다.'}</li>
-              <li>{'설치본은 이 브라우저에만 있습니다. 다른 브라우저나 기기, 다른 주소에서는 다시 설치해야 합니다.'}</li>
-              <li>{'사이트 데이터를 지우면 설치본과 리포트가 함께 사라집니다. 리포트는 타이틀에서 파일로 받아 둘 수 있습니다.'}</li>
+              <li>{t.factLocal}</li>
+              <li>{t.factOnce}</li>
+              <li>{t.factHere}</li>
+              <li>{t.factWipe}</li>
             </ul>
-            <Fold label="고른 파일을 기억하는 방식">
-              {'다시 변환할 때 또 묻지 않도록, 지난번에 고른 파일과 폴더를 이 브라우저가 기억합니다. '}
-              {'다시 읽을 때는 권한을 한 번 더 묻습니다. '}
-              {'「고른 파일·폴더 기억 지우기」나 「전부 지우기」로 지울 수 있습니다.'}
-            </Fold>
+            <Fold label={t.memoryHead}>{t.memoryBody}</Fold>
 
           </ScrollPane>
 
           <div className={css.main}>
-            <ScrollPane pane={css.scroll} inner={css.scrollInner}>
-              <h2 className={css.title}>에셋 설치</h2>
+            <ScrollPane pane={css.scroll} inner={css.scrollInner} more={t.below}>
+              <h2 className={css.title}>{t.title}</h2>
               <div className={css.body}>
-                {'게임 파일 하나와 폴더 하나를 고르면 이 브라우저가 변환해서 설치합니다. '}
+                {t.lead}
                 {/* 부팅에서 떴으면 끝난 순간 게임으로 넘어가고, 타이틀에서 열었으면 그리로 돌아간다 */}
-                {from === 'boot' ? '끝나면 바로 게임이 열립니다.' : '끝나면 타이틀로 돌아갑니다.'}
+                {from === 'boot' ? t.leadBoot : t.leadTitle}
               </div>
 
               {/* ⚠️ **이유를 적는다.** 설치본이 아예 없는 것과, 산출물 판이 올라 그
                   그룹만 다시 만들면 되는 것은 사용자가 할 일이 다르다. 그동안 이 값이
                   `data-boot`에만 있어서 화면에는 늘 처음 설치처럼 보였다 */}
-              {why && why.reason !== 'none' && (
-                <div className={css.banner}>
-                  {reasonText(why.reason)}
-                  {why.detail ? `\n${why.detail}` : ''}
-                  {why.raw && <Fold label="자세히">{why.raw}</Fold>}
+              {why && reason !== 'none' && (
+                <div className={css.banner} role="note" data-install-reason={reason}>
+                  {t.reason[reason]}
+                  {why.detail ? `\n${bootDetail(why.detail, t.why, locale)}` : ''}
+                  {reason === 'gone' && reportHere !== null && `\n${reportHere ? t.reportKept : t.reportGone}`}
+                  {(remembered.rom ?? remembered.bdsp) && !(platinum?.ok && bdsp?.ok) && `\n${t.remembered}`}
+                  {why.raw && <Fold label={t.details}>{why.raw}</Fold>}
                 </div>
+              )}
+              {/* 표시도 리포트도 없으면 처음 온 사람인지 다 지워진 사람인지 알 수 없다. 물어 온 사람만 펼친다 */}
+              {why && reason === 'none' && (
+                <details className={css.before} data-installed-before>
+                  <summary className={css.beforeHead}>{t.beforeHead}</summary>
+                  <ul className={css.list}>
+                    {Object.values(t.before).map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                </details>
               )}
 
               {/* ⚠️ **여기 적힌 것이 사실이어야 한다.** 한때 "설치를 끝내도 아직 게임은
@@ -835,23 +843,22 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                   (사용자 결정 2026-10-02: 남기고 사람 말로만 다듬는다) */}
               {stillMissing.length > 0 && (
                 <div className={css.banner}>
-                  {`이 버전은 게임에 필요한 것 ${String(stillMissing.length)}가지를 아직 만들 수 없습니다. `
-                    + `설치를 마쳐도 게임을 시작할 수 없습니다.\n${groupLabels(stillMissing)}`}
+                  {t.cannotMake(stillMissing.length, groupLabels(stillMissing, locale))}
                 </div>
               )}
 
               {envTrouble && environment}
 
               {/* ── 1. Platinum ─────────────────────────────────────────── */}
-              <section className={css.step}>
+              <section className={css.step} data-step={t.romHead}>
                 <div className={css.stepHead}>
                   <span
                     className={`${css.needDot} ${platinum?.ok ? css.needDotOn : ''}`}
                     role="img"
-                    aria-label={platinum?.ok ? '준비됨' : '아직 없음'}
+                    aria-label={platinum?.ok ? t.ready : t.notYet}
                   />
-                  ① Platinum 파일 (.nds)
-                  <span className={css.stepNote}>직접 가진 것 · 영어, 한국어, 일본어판</span>
+                  {t.romHead}
+                  <span className={css.stepNote}>{t.romNote}</span>
                 </div>
                 <div className={css.row}>
                   <button
@@ -859,11 +866,11 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     disabled={checking || !caps.worker}
                     onClick={pickRom}
                   >
-                    {checking ? '확인하는 중…' : '이 기기에서 파일 고르기'}
+                    {checking ? t.romBusy : t.romPick}
                   </button>
                   {remembered.rom && !platinum && (
                     <button className={css.button} disabled={checking || !caps.worker} onClick={reuseRom}>
-                      {`지난번 그대로 (${remembered.rom.name})`}
+                      {t.again(remembered.rom.name)}
                     </button>
                   )}
                   <input
@@ -880,36 +887,38 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 </div>
                 {platinum && (
                   <div className={`${css.body} ${platinum.ok ? css.ok : css.bad}`}>
-                    {explain(platinum as Validation)}
-                    {platinum.ok && `\n설치될 언어: ${platinum.locales.map((l) => LOCALE_NAME[l] ?? l).join(' · ')}`}
+                    {explain(platinum, t.rom)}
+                    {platinum.ok && t.romLocale(platinum.locales
+                      .map((l) => (t.localeName as Readonly<Record<string, string>>)[l] ?? l).join(' · '))}
                     {platinum.ok && import.meta.env.DEV
                       && `\n파일 ${String(platinum.measured.files)}개 · 오버레이 ${String(platinum.measured.overlays)}개`
                         + `\n상점 표: ARM9+${platinum.release.marts.common.arm9RelativeOffset}`
                         + ` · ${String(SUPPORTED.martCounts.common)}줄`}
-                    {!platinum.ok && platinum.detail !== undefined && <Fold label="자세히">{platinum.detail}</Fold>}
+                    {!platinum.ok && platinum.detail !== undefined
+                      && <Fold label={t.details}>{romFaultSaid(platinum.fault, t.rom).detail}</Fold>}
                   </div>
                 )}
               </section>
 
               {/* ── 2. BDSP ─────────────────────────────────────────────── */}
-              <section className={css.step}>
+              <section className={css.step} data-step={t.dirHead}>
                 <div className={css.stepHead}>
                   <span
                     className={`${css.needDot} ${bdsp?.ok ? css.needDotOn : ''}`}
                     role="img"
-                    aria-label={bdsp?.ok ? '준비됨' : '아직 없음'}
+                    aria-label={bdsp?.ok ? t.ready : t.notYet}
                   />
-                  ② AssetAssistant 폴더
-                  <AssetAssistantHelp />
-                  <span className={css.stepNote}>BDSP에서 이미 추출한 것 · 위쪽 폴더를 골라도 됩니다</span>
+                  {t.dirHead}
+                  <AssetAssistantHelp t={t.help} />
+                  <span className={css.stepNote}>{t.dirNote}</span>
                 </div>
                 <div className={css.row}>
                   <button className={css.button} disabled={scanning || !caps.worker} onClick={pickDirectory}>
-                    {scanning ? '살펴보는 중…' : '이 기기에서 폴더 고르기'}
+                    {scanning ? t.dirBusy : t.dirPick}
                   </button>
                   {remembered.bdsp && !bdsp && (
                     <button className={css.button} disabled={scanning || !caps.worker} onClick={reuseBdsp}>
-                      {`지난번 그대로 (${remembered.bdsp.name})`}
+                      {t.again(remembered.bdsp.name)}
                     </button>
                   )}
                   <input
@@ -928,16 +937,15 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 {/* ⚠️ 여기가 사람들이 "그럼 그건 어디서 구하나요"를 묻는 자리다.
                     안내하지 않는다는 것을 그 자리에서 말한다 (COPYRIGHT.md §4) — 접지 않는다 */}
                 <div className={css.stepNote}>
-                  {'파일을 구하거나 추출하는 방법, 키와 복호화는 안내하지 않습니다. 키를 요구하지도 않습니다.'}
+                  {t.dirRefuse}
                 </div>
-                <Fold label="이 폴더로 만드는 것">{groupLabels(REQUIRED_BDSP_GROUPS)}</Fold>
+                <Fold label={t.dirMakes}>{groupLabels(REQUIRED_BDSP_GROUPS, locale)}</Fold>
                 {bdsp && (
                   <>
                     <div className={`${css.body} ${bdsp.ok ? css.ok : css.bad}`}>
                       {bdsp.ok
-                        ? `찾았습니다: ${bdsp.root || '고른 폴더'}`
-                          + `\n파일 ${bdsp.files.toLocaleString()}개 · ${formatBytes(bdsp.bytes)}`
-                        : bdsp.why}
+                        ? t.dirFound(bdsp.root || t.dirChosen, bdsp.files.toLocaleString(), formatBytes(bdsp.bytes))
+                        : dirFaultSaid(bdsp, t.dir)}
                     </div>
                     {import.meta.env.DEV && bdsp.groups && (
                       <div className={css.groups}>
@@ -958,31 +966,27 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
               {/* ── 3. 공간 ─────────────────────────────────────────────── */}
               {/* ⚠️ **누르지 않아도 잰다.** 예전에는 「공간 확인하고 자리 잡기」를 눌러야만
                   값이 채워졌고, 그 전에는 「설치 시작」이 이유 없이 잠겨 있었다 */}
-              <section className={css.step}>
+              <section className={css.step} data-step={t.spaceHead}>
                 <div className={css.stepHead}>
-                  ③ 저장 공간
-                  <span className={css.stepNote}>변환한 파일과 작업에 쓰는 여유를 더한 크기</span>
+                  {t.spaceHead}
+                  <span className={css.stepNote}>{t.spaceNote}</span>
                 </div>
                 {storage === null
-                  ? <div className={css.body}>{'저장 공간을 재는 중…'}</div>
+                  ? <div className={css.body}>{t.spaceBusy}</div>
                   : (
                     <div className={`${css.body} ${storage.enough ? css.ok : css.bad}`}>
                       {storage.measurable
-                        ? `여유 ${formatBytes(storage.free)} / 전체 ${formatBytes(storage.quota)}`
-                          + ` · 필요 ${formatBytes(need)}`
-                          + (need < NEEDED_BYTES ? ' (이미 설치된 것은 뺐습니다)' : '')
-                          + (storage.enough ? ''
-                            : `\n${formatBytes(need - storage.free)}가 더 필요합니다. 디스크를 비우고 다시 재 주세요. `
-                              + '시크릿 창은 쓸 수 있는 공간이 작으니 일반 창에서 열어 주세요.')
-                          + `\n브라우저가 설치본을 지우지 않도록 보호: ${storage.persisted ? '켜짐' : '안 켜짐 (브라우저가 정합니다)'}`
-                        : '이 브라우저는 저장 공간을 알려 주지 않아 설치를 시작할 수 없습니다. '
-                          + '데스크톱 Chrome·Edge 최신판의 일반 창에서 열어 주세요.'}
+                        ? t.space(formatBytes(storage.free), formatBytes(storage.quota), formatBytes(need))
+                          + (need < NEEDED_BYTES ? t.spaceLess : '')
+                          + (storage.enough ? '' : t.spaceShort(formatBytes(need - storage.free)))
+                          + (storage.persisted ? t.persistOn : t.persistOff)
+                        : t.spaceUnknown}
                     </div>
                   )}
                 {/* 디스크를 비운 사람이 다시 잴 길이다. 넉넉하면 누를 까닭이 없다 */}
                 {storage !== null && !storage.enough && (
                   <div className={css.row}>
-                    <button className={css.button} onClick={() => { void measure() }}>다시 재기</button>
+                    <button className={css.button} onClick={() => { void measure() }}>{t.measure}</button>
                   </div>
                 )}
               </section>
@@ -994,7 +998,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             <div className={css.actions}>
             {/* ── 4. 설치 ─────────────────────────────────────────────── */}
             <section className={`${css.step} ${css.stepFirst}`}>
-              <div className={css.stepHead}>④ 설치</div>
+              <div className={css.stepHead}>{t.runHead}</div>
               <div className={css.row}>
                 <button
                   className={css.button}
@@ -1003,13 +1007,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     // 터치뿐인 기기는 첫 클릭에 알리기만 하고, 두 번째 클릭부터 설치한다
                     if (touchOnly && !keyboardAck) {
                       setKeyboardAck(true)
-                      say('키보드가 없으면 설치해도 플레이할 수 없습니다. 그래도 설치하려면 「설치 시작」을 한 번 더 누르세요')
+                      say(said().noKeyboard)
                       return
                     }
                     install()
                   }}
                 >
-                  {phase === 'installing' ? '변환하는 중…' : '설치 시작'}
+                  {phase === 'installing' ? t.running : t.start}
                 </button>
                 {phase === 'installing' && (
                   <button
@@ -1020,17 +1024,17 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                       client.current?.cancel()
                     }}
                   >
-                    취소
+                    {t.stop}
                   </button>
                 )}
                 {canReinstall && (reinstallArmed
                   ? (
                     <>
                       <button className={`${css.button} ${css.bad}`} onClick={reinstall}>
-                        정말 처음부터 다시 만듭니다
+                        {t.reinstallConfirm}
                       </button>
                       <button className={css.button} onClick={() => { setReinstallArmed(false) }}>
-                        그만두기
+                        {t.cancel}
                       </button>
                     </>
                   )
@@ -1039,7 +1043,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                       className={css.button}
                       onClick={() => { setReinstallArmed(true); setWipeArmed(false) }}
                     >
-                      에셋 다시 설치 (리포트는 남습니다)
+                      {t.reinstall}
                     </button>
                   ))}
                 {/* 기억한 파일·폴더를 지운다. 위 안내문이 약속한 그 단추다 — 없으면
@@ -1051,23 +1055,22 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     onClick={() => {
                       void forgetSources().then(() => {
                         setRemembered({ rom: null, bdsp: null })
-                        say('고른 파일·폴더 기억을 지웠습니다. 다음에는 다시 골라야 합니다')
+                        say(said().forgot)
                       })
                     }}
                   >
-                    고른 파일·폴더 기억 지우기
+                    {t.forget}
                   </button>
                 )}
                 {/* ⚠️ **설치 중에는 못 누른다.** 타이틀에서는 닫으면 화면이 내려가 설치가
                     주인을 잃고, 부팅에서는 다시 물어도 「설치 중」이라 할 말이 없다 */}
                 <button className={css.button} disabled={phase === 'installing'} onClick={leave}>
-                  {from === 'boot' ? '설치 상태 다시 확인' : '타이틀로 돌아가기'}
+                  {from === 'boot' ? t.recheck : t.toTitle}
                 </button>
               </div>
               {canReinstall && reinstallArmed && (
                 <div className={css.body}>
-                  {'변환한 파일과 설치 기록을 지우고 처음부터 다시 만듭니다. 리포트는 남습니다. '}
-                  {'깨진 것만 고치려면 「설치 시작」을 누르세요 (멀쩡한 것은 건너뜁니다).'}
+                  {t.reinstallBody}
                 </div>
               )}
               {/* ⚠️ **하다 죽었을 때만 보인다.** 늘 띄워 두면 리포트를 지우는 단추가
@@ -1080,13 +1083,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                     <>
                       {/* 지우기 전에 받아 둘 마지막 기회다 — 위 ⚠️ 참고 */}
                       <button className={css.button} onClick={backupReportFile}>
-                        먼저 리포트를 파일로 받기
+                        {t.wipeSaveFirst}
                       </button>
                       <button className={`${css.button} ${css.bad}`} onClick={wipeAll}>
-                        정말 전부 지웁니다
+                        {t.wipeConfirm}
                       </button>
                       <button className={css.button} onClick={() => { setWipeArmed(false) }}>
-                        그만두기
+                        {t.cancel}
                       </button>
                     </>
                   ) : (
@@ -1095,29 +1098,26 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                       disabled={phase === 'installing'}
                       onClick={() => { setWipeArmed(true); setReinstallArmed(false) }}
                     >
-                      전부 지우고 처음부터 (리포트도 사라집니다)
+                      {t.wipe}
                     </button>
                   )}
                 </div>
               )}
               {broke && wipeArmed && (
                 <div className={`${css.body} ${css.bad}`}>
-                  {'이 사이트가 이 브라우저에 남긴 에셋, 설치 기록, 설정, 리포트를 전부 지웁니다.\n'}
-                  {'하던 모험이 있으면 먼저 리포트를 파일로 받아 두세요.\n'}
-                  {'에셋만 다시 만들 거라면 「에셋 다시 설치」를 쓰세요. 지운 뒤에는 화면이 새로 열립니다.'}
+                  {t.wipeBody}
                 </div>
               )}
               {!canInstall && phase !== 'installing' && (
                 <div className={css.body}>
-                  {'설치를 시작하려면 필요한 것: '}
-                  {[
-                    platinum?.ok ? null : 'Platinum 파일',
-                    bdsp?.ok ? null : 'AssetAssistant 폴더',
-                    storage === null ? '저장 공간 재는 중'
-                      : !storage.measurable ? '저장 공간을 잴 수 없음'
-                        : storage.enough ? null : '저장 공간 부족',
-                    supported ? null : '브라우저 지원',
-                  ].filter(Boolean).join(' · ')}
+                  {t.needs([
+                    platinum?.ok ? null : t.needRom,
+                    bdsp?.ok ? null : t.needDir,
+                    storage === null ? t.needMeasuring
+                      : !storage.measurable ? t.needUnmeasurable
+                        : storage.enough ? null : t.needSpace,
+                    supported ? null : t.needBrowser,
+                  ].filter(Boolean).join(' · '))}
                 </div>
               )}
               {/* ⚠️ **막대 위에 지금 무엇을 하는지 적는다.** 이어하기는 먼저 이미 만든 것을
@@ -1127,14 +1127,13 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 <>
                   <div className={css.progressHead}>
                     <span>
-                      {progress === null ? '준비하는 중'
-                        : progress.stage === 'checking' ? '이미 만든 것 확인 중'
-                          : progress.stage === 'verifying' ? '마지막 확인 중'
-                            : `만드는 중: ${groupLabel(progress.name)} `
-                              + `(${String(progress.index + 1)}/${String(progress.total)})`}
+                      {progress === null ? t.preparing
+                        : progress.stage === 'checking' ? t.checking
+                          : progress.stage === 'verifying' ? t.verifying
+                            : t.making(groupLabel(progress.name, locale), progress.index + 1, progress.total)}
                     </span>
                     <span>{progress === null ? '' : pct(progress.value)}</span>
-                    <span className={css.stepNote}>{`지금까지 ${formatBytes(wrote)}`}</span>
+                    <span className={css.stepNote}>{t.soFar(formatBytes(wrote))}</span>
                   </div>
                   <div className={css.bar}>
                     <div
@@ -1144,29 +1143,28 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                   </div>
                 </>
               )}
-              {failure !== null && (
+              {stopped !== null && (
                 <div className={`${css.body} ${css.bad}`}>
-                  {failure.text}
-                  <Fold label="자세히">{failure.raw}</Fold>
+                  {stopped.text}
+                  <Fold label={t.details}>{stopped.raw}</Fold>
                 </div>
               )}
               {phase === 'cancelled' && (
-                <div className={css.body}>{'취소했습니다. 다시 누르면 남은 것부터 이어서 합니다.'}</div>
+                <div className={css.body}>{t.cancelled}</div>
               )}
               {phase === 'done' && missing.length > 0 && (
                 <div className={`${css.body} ${css.bad}`}>
-                  {`만든 것은 설치됐지만 게임을 시작하려면 ${String(missing.length)}가지가 더 필요합니다:\n`}
-                  {groupLabels(missing)}
+                  {t.stillNeeds(missing.length, groupLabels(missing, locale))}
                   {/* ⚠️ **왜 없는지가 이름보다 중요하다.** 무엇을 다시 고르면 되는지
                       알려면 "arenas가 없다"가 아니라 "무대를 하나도 못 만들었다"가
                       필요하다 — 설치는 죽은 그룹을 건너뛰고 끝까지 간다. 이름은 여기,
                       변환기가 준 원문 이유는 바로 아래 「자세히」에 둔다 */}
                   {/* Worker가 죽으면 남은 그룹이 줄줄이 같은 말을 하므로 몇 개만 */}
-                  {failed.length > 0 && `\n\n못 만든 것 ${String(failed.length)}가지: `
-                    + groupLabels(failed.slice(0, FAILURES_SHOWN).map((f) => f.name))
-                    + (failed.length > FAILURES_SHOWN ? ` … 외 ${String(failed.length - FAILURES_SHOWN)}가지` : '')}
+                  {failed.length > 0 && t.notMade(failed.length,
+                    groupLabels(failed.slice(0, FAILURES_SHOWN).map((f) => f.name), locale))
+                    + (failed.length > FAILURES_SHOWN ? t.andMore(failed.length - FAILURES_SHOWN) : '')}
                   {failed.length > 0 && (
-                    <Fold label="자세히">
+                    <Fold label={t.details}>
                       {failed.slice(0, FAILURES_SHOWN).map((f) => `${f.name}: ${f.why}`).join('\n')}
                     </Fold>
                   )}
@@ -1178,26 +1176,25 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
                 </ul>
               )}
               {/* 파일 경로·바이트·원문. 기본으로 접혀 있다 — 여는 사람은 지원 문의를 쓰는 사람이다 */}
-              {diag.length > 0 && <Fold label="진단 정보">{diag.slice(-40).join('\n')}</Fold>}
+              {diag.length > 0 && <Fold label={t.diagnostics}>{diag.slice(-40).join('\n')}</Fold>}
             </section>
 
             {/* ── 남은 일 ─────────────────────────────────────────────── */}
-            {(import.meta.env.DEV || blocked.length > 0) && (
+            {blocked.length > 0 && (
               <section className={css.step}>
                 <div className={css.stepHead}>
-                  아직 만들지 못하는 것
-                  <span className={css.stepNote}>{`${String(blocked.length)}가지`}</span>
+                  {t.blockedHead}
+                  <span className={css.stepNote}>{t.blockedCount(blocked.length)}</span>
                 </div>
                 <ul className={css.list}>
-                  {blocked.map((g) => <li key={g.name}><b>{groupLabel(g.name)}</b>: {g.blockedBy}</li>)}
-                  {blocked.length === 0 && <li>{'없습니다.'}</li>}
+                  {blocked.map((g) => <li key={g.name}><b>{groupLabel(g.name, locale)}</b>: {g.blockedBy}</li>)}
                 </ul>
               </section>
             )}
 
             {rechecked && (
               <div className={css.body}>
-                {`다시 확인했습니다. 아직 게임을 열 수 없습니다. ${reasonText(why.reason)}`}
+                {t.rechecked(t.reason[reason])}
               </div>
             )}
             </div>
@@ -1210,10 +1207,7 @@ export function ImportWizard({ onClose, onReady, why, from = 'title' }: {
             ⚠️ **첫 화면 안에 둔다.** 아래쪽 끝에 두었더니 세 화면쯤 스크롤해야
             나왔다 — 문서에 있는 것과 눈에 띄는 것은 다르다 */}
         <p className={css.disclaimer}>
-          비공식·비제휴 팬 프로젝트입니다. 관련 상표와 저작물은 각 권리자의 것이며,
-          직접 가진 게임 파일을 쓰는 무료·비영리 방식이어도 권리자의 허가를 뜻하지는 않습니다.
-          적법하게 보유한 게임 데이터만 고르세요. 서버는 원본도 변환 결과도
-          받거나 저장하지 않습니다.
+          {t.disclaimer}
         </p>
 
       </div>

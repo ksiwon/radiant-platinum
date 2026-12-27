@@ -27,13 +27,11 @@
 //
 // 이 모듈은 가볍게 둔다 — 타이틀 첫 청크에 얹힌다(`app/App`).
 
+import { frontWords } from '../front/frontLocale'
+import { saveKo } from '../front/words/save'
+
 /** 락 이름. 같은 출처의 모든 탭이 같은 이름을 다툰다 */
 const LOCK_NAME = 'rp-save-writer'
-
-/** 쓰기를 거절할 때의 이유 문장 — 저장 실패의 `why`와 안내 띠가 같이 쓴다 (이 앱 껍데기의 안내는 한국어 한 벌이다) */
-export const NOT_WRITER_WHY = '다른 탭에서 이미 게임이 열려 있어 이 탭에서는 저장하지 않습니다'
-/** 옛 판 탭의 거절 문장 — 쥔 탭은 이미 닫혔으므로 「열려 있어」가 아니다. 할 일(새로고침)까지 적는다 */
-export const STALE_TAB_WHY = '다른 탭에서 저장한 더 최근 진행이 있어 이 탭(옛 판)에서는 저장하지 않습니다 — 새로고침해 주세요'
 
 /**
  * 이어받기 전의 물음을 기다리는 상한. 넘으면 「옛 판이 아니다」로 친다 — 저장소가 대답을 안 한다고 이 탭이 락을 쥔 채
@@ -91,9 +89,16 @@ export function isStaleTab(): boolean {
   return state.role === 'stale'
 }
 
-/** 지금 쓰기를 거절하는 까닭 문장 — 역할에 맞는 쪽을 준다. 쓸 수 있는 탭에서 부르면 읽기 전용 문장이다 */
+/** 지금 쓰기를 거절하는 까닭 문장(저장 실패의 `why`, 앞 화면의 언어) — 역할에 맞는 쪽을 준다. 쓸 수 있는 탭에서 부르면 읽기 전용 문장이다 */
 export function refusalWhy(): string {
-  return state.role === 'stale' ? STALE_TAB_WHY : NOT_WRITER_WHY
+  const t = frontWords('save', saveKo)
+  return state.role === 'stale' ? t.staleTab : t.otherTab
+}
+
+/** 저장 실패의 원문이 위 거절 문장인가 — 문장은 앞 화면의 언어로 적히므로 견주는 쪽도 여기서 한다 */
+export function isRefusal(why: string): boolean {
+  const t = frontWords('save', saveKo)
+  return why.includes(t.staleTab) || why.includes(t.otherTab)
 }
 
 /**

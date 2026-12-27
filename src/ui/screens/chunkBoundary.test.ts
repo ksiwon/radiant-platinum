@@ -76,14 +76,14 @@ describe('경계', () => {
   const bug = new TypeError("Cannot read properties of undefined (reading 'hp')")
 
   const crashed = (error: unknown, outermost = false): ChunkBoundary => {
-    const b = new ChunkBoundary({ children: null, where: '배틀 화면', outermost })
+    const b = new ChunkBoundary({ children: null, where: 'battle', outermost })
     b.state = ChunkBoundary.getDerivedStateFromError(error)
     return b
   }
 
   it('청크 실패는 받아서 창을 그린다', () => {
     const out = crashed(chunk).render()
-    expect(out).toMatchObject({ type: ChunkTrouble, props: { error: chunk, where: '배틀 화면' } })
+    expect(out).toMatchObject({ type: ChunkTrouble, props: { error: chunk, where: 'battle' } })
   })
 
   it('⚠️ 다른 오류는 위로 넘긴다 — 배틀의 버그를 새 버전 탓으로 덮지 않는다', () => {
@@ -108,7 +108,7 @@ describe('창', () => {
   })
 
   const draw = (error: unknown): string =>
-    renderToStaticMarkup(createElement(ChunkTrouble, { error, where: '배틀 화면' }))
+    renderToStaticMarkup(createElement(ChunkTrouble, { error, where: 'battle' }))
 
   it('⚠️ 그리기만으로는 다시 불러오지 않는다 (PLAN §4.6)', () => {
     useSessionStore.getState().setPhase('overworld')
@@ -306,6 +306,18 @@ describe('서비스 워커의 화면 이동', () => {
     sw.net.mockResolvedValue(html('bad gateway', 502))
     await sw.request('/', 'navigate')
     expect(await (await storage.match('./index.html'))!.text()).toBe('good shell')
+  })
+
+  it('주소로 바로 연 글(`/llms.txt`)은 껍데기로 안 담는다 — 오프라인에서 게임 대신 그 글이 뜬다', async () => {
+    const storage = new FakeStorage()
+    await (await storage.open('shell-b2')).put('./index.html', html('good shell'))
+    const sw = bootWorker('b2', storage)
+    sw.net.mockResolvedValue(new Response('# Radiant Platinum', { headers: { 'content-type': 'text/plain; charset=utf-8' } }))
+    await sw.request('/llms.txt', 'navigate')
+    expect(await (await storage.match('./index.html'))!.text()).toBe('good shell')
+    sw.net.mockResolvedValue(html('newer shell'))
+    await sw.request('/', 'navigate')
+    expect(await (await storage.match('./index.html'))!.text()).toBe('newer shell')
   })
 })
 

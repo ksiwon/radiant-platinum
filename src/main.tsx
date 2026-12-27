@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { BootGate } from './app/BootGate'
 import { registerOffline } from './app/offline'
 import { attachGamepad } from './engine/input/gamepad'
+import { startFront } from './front/frontLocale'
 import { startWriterLock } from './state/writerLock'
 import { ChunkBoundary } from './ui/screens/ChunkBoundary'
 
@@ -17,11 +18,15 @@ startWriterLock()
 // 패드는 타이틀에서부터 쓴다 — 꽂힌 뒤에만 돈다
 attachGamepad()
 
-createRoot(document.getElementById('root')!).render(
-  <ChunkBoundary where="앱" outermost>
-    <BootGate />
-  </ChunkBoundary>,
-)
+// ⚠️ **앞 화면의 언어를 정한 뒤에 그린다** (`front/frontLocale`). 한국어면 받을 것이 없어 곧바로 그리고, 영어 · 일본어면
+// 그 표를 먼저 받는다 — 한국어로 한 번 떴다가 바뀌지 않게. 표를 못 받아도 한국어로 뜬다
+void startFront().finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <ChunkBoundary where="app" outermost>
+      <BootGate />
+    </ChunkBoundary>,
+  )
+})
 
 // 껐다 켜도, 인터넷이 없어도 열리게 한다. 실패해도 게임은 그대로 돈다
 registerOffline()

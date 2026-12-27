@@ -16,12 +16,14 @@
 // R3F 나무 안이라 three 객체여야 하고, 3D를 못 쓰는 상황에서 3D로 사과문을
 // 그리는 꼴이 된다. 사람에게 보이는 것은 DOM 쪽 `RendererTrouble`이다
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { frontWords } from '../../front/frontLocale'
+import { bootKo } from '../../front/words/boot'
 import { useRendererStore } from '../../state/rendererStore'
 
 interface Props {
   children: ReactNode
   /** 어느 나무에서 터졌는지 — 사람에게 보일 한 줄(「3D 무대에서 오류가 났습니다」)이 된다 */
-  where: string
+  where: keyof typeof bootKo.where
 }
 
 interface State {
@@ -43,8 +45,10 @@ export class SceneBoundary extends Component<Props, State> {
     // …」`로 이으면 창이 그 줄 전체를 오류 원문으로 적는다. 사람에게는 어디서
     // 터졌는지 한 줄을 보이고, 원문은 접힌 칸으로 따로 보낸다 (`RendererTrouble`)
     console.error(`[scene] ${this.props.where}에서 터졌다`, error, info.componentStack)
+    const t = frontWords('boot', bootKo)
     useRendererStore.getState().markSceneCrashed(
-      String(error.message || error), `${this.props.where}에서 오류가 났습니다`)
+      String(error.message || error),
+      t.crashedAt(t.where[this.props.where]))
   }
 
   override render(): ReactNode {

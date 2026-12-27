@@ -5,9 +5,10 @@
 // 타이틀이 게임 모음 링크(siwon.it.kr/games)로 바뀌면서 지웠고, 이제 이 화면의 목록이
 // 이 저장소에 남은 하나다. 감사 줄은
 // 저장소 경로(`pret/pokeplatinum`) 그대로였고, 고지에는 줄임말 「BYOR」가 찍혔다.
+import { en } from '../../front/words/en'
+import { ja } from '../../front/words/ja'
+import { titleKo } from '../../front/words/title'
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { MAKER, MAKER_TEXT } from './CreditsScreen'
 
 const host = (url: string): string => new URL(url).host
@@ -40,10 +41,10 @@ describe('고지', () => {
   })
 
   it('타이틀 화면의 고지와 같은 문장이다 (COPYRIGHT §11)', () => {
-    // 타이틀은 JSX 글이라 줄바꿈·들여쓰기를 접어서 잰다
-    const titleSrc = readFileSync(resolve(import.meta.dirname, '../screens/TitleScreen.tsx'), 'utf8')
-    const flat = titleSrc.replace(/\s+/g, ' ')
-    for (const n of MAKER.notice) expect(flat).toContain(n.replace(/,$/, ''))
+    const said = (t: { disclaimer: string, disclaimerData: string }): string => `${t.disclaimer} ${t.disclaimerData}`
+    for (const [lang, t] of [['ko', titleKo], ['en', en.title], ['ja', ja.title]] as const) {
+      for (const n of MAKER_TEXT[lang].notice) expect(said(t), lang).toContain(n.replace(/[,、]$/, ''))
+    }
   })
 })
 

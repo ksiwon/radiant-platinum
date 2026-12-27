@@ -25,6 +25,9 @@ import { menuBeep } from '../../engine/audio/lazy'
 import { KeyHints } from '../common/KeyHints'
 import { useMenuKeys } from '../menu/useMenuKeys'
 import { APP_VERSION } from '../../state/save/contract'
+import { useFrontWords } from '../../front/frontLocale'
+import { bugKo } from '../../front/words/bug'
+import { frontShell } from '../theme/frontShell.css'
 import * as win from './appWindow.css'
 import * as css from './bugReport.css'
 
@@ -56,12 +59,12 @@ export type Phase = 'idle' | 'sending' | 'done' | 'fail'
  * ⚠️ **여기에 롬에서 온 것을 넣지 않는다.** 지역판·설치 해시·리포트는 손만 뻗으면
  * 닿지만, 그것이 곧 COPYRIGHT.md가 「안 나간다」고 적은 그것이다
  */
-export function describeMachine(): { label: string, value: string }[] {
+export function describeMachine(): { key: 'version' | 'size' | 'browser', value: string }[] {
   return [
     // 판은 `package.json`의 것이다 — 패치노트 맨 앞 판은 안쪽 정리만 한 판을 안 센다
-    { label: '게임 판', value: `v${APP_VERSION}` },
-    { label: '창 크기', value: `${String(window.innerWidth)}×${String(window.innerHeight)}` },
-    { label: '브라우저', value: navigator.userAgent },
+    { key: 'version', value: `v${APP_VERSION}` },
+    { key: 'size', value: `${String(window.innerWidth)}×${String(window.innerHeight)}` },
+    { key: 'browser', value: navigator.userAgent },
   ]
 }
 
@@ -74,7 +77,7 @@ export function machine(reply: string): string {
   return [
     `답장 받을 메일: ${reply === '' ? '안 적음' : reply}`,
     ...describeMachine().map((row) => (
-      row.label === '게임 판' ? `판 ${row.value}` : row.label === '창 크기' ? `창 ${row.value}` : row.value
+      row.key === 'version' ? `판 ${row.value}` : row.key === 'size' ? `창 ${row.value}` : row.value
     )),
   ].join('\n')
 }
@@ -86,7 +89,7 @@ export function machine(reply: string): string {
  * 입력칸 안에서도 맞는 것은 Esc 하나다(`escClosesForm`). 적은 글을 붙잡아 두지
  * 않으므로 사라진다는 것을 같은 줄에서 말한다
  */
-export const BUG_HINT = 'Esc 닫기 (적은 글은 사라집니다)'
+export const BUG_HINT = bugKo.keys
 
 /**
  * 폼 안에서 누른 키가 창을 닫는가.
@@ -109,6 +112,7 @@ export function escClosesForm(key: string, composing: boolean, repeat: boolean, 
 interface Props { onClose: () => void }
 
 export function BugReport({ onClose }: Props) {
+  const t = useFrontWords('bug', bugKo)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [email, setEmail] = useState('')
@@ -169,7 +173,7 @@ export function BugReport({ onClose }: Props) {
 
   return (
     <div
-      className={win.over}
+      className={`${win.over} ${frontShell}`}
       onClick={(e) => { if (e.target === e.currentTarget && phase !== 'sending') onClose() }}
     >
       <div
@@ -177,26 +181,25 @@ export function BugReport({ onClose }: Props) {
         style={{ ['--w' as string]: `${String(css.WIDTH)}px`, ['--h' as string]: `${String(css.HEIGHT)}px` }}
       >
         <div className={win.head}>
-          <h2 className={win.title}>버그 제보</h2>
-          <span className={win.note}>만든 사람에게 곧장 갑니다. 계정도 로그인도 없습니다.</span>
+          <h2 className={win.title}>{t.title}</h2>
+          <span className={win.note}>{t.lead}</span>
         </div>
 
         {phase === 'done' ? (
           <>
             <div className={css.doneBody}>
               <p className={css.done}>
-                {sentTo === '' ? '보냈습니다. 읽고 고치겠습니다.' : `보냈습니다. 고치면 ${sentTo} 주소로 알려 드리겠습니다.`}
+                {sentTo === '' ? t.sent : t.sentTo(sentTo)}
                 <br />
-                대학원생이라 답이 조금 늦을 수 있습니다.
+                {t.sentSlow}
               </p>
               <p className={css.intro}>
-                같은 것이 또 보이면 한 번 더 적어 주세요. 어디서 무엇을 하다가 났는지가
-                적혀 있으면 훨씬 빨리 찾습니다.
+                {t.sentAgain}
               </p>
             </div>
             <div className={win.foot}>
               <span className={win.hint} />
-              <button type="button" className={win.plain} onClick={onClose}>돌아가기</button>
+              <button type="button" className={win.plain} onClick={onClose}>{t.back}</button>
             </div>
           </>
         ) : (
@@ -216,91 +219,90 @@ export function BugReport({ onClose }: Props) {
             <div className={css.split}>
               <div className={css.write}>
                 <label className={css.row}>
-                  <span className={css.label}>무엇이</span>
+                  <span className={css.label}>{t.what}</span>
                   <input
                     ref={first}
                     className={css.input}
                     type="text"
                     value={title}
                     maxLength={MAX_TITLE}
-                    placeholder="한 줄로 적어 주세요. 예: 연고시티에서 못 나감"
+                    placeholder={t.whatHint}
                     onChange={(e) => { setTitle(e.target.value) }}
                   />
                 </label>
 
                 <label className={`${css.row} ${css.rowGrow}`}>
-                  <span className={css.label}>어떻게</span>
+                  <span className={css.label}>{t.how}</span>
                   <textarea
                     className={css.textarea}
                     value={body}
                     maxLength={MAX_BODY}
-                    placeholder={'어디서 무엇을 하다가 났는지 적어 주시면 가장 빠릅니다.'}
+                    placeholder={t.howHint}
                     onChange={(e) => { setBody(e.target.value) }}
                   />
                 </label>
 
                 <label className={css.row}>
-                  <span className={css.label}>답장 받을 메일 (선택)</span>
+                  <span className={css.label}>{t.email}</span>
                   <input
                     className={css.input}
                     type="email"
                     autoComplete="email"
                     value={email}
                     maxLength={MAX_EMAIL}
-                    placeholder="고친 뒤 알림을 받고 싶으면 적어 주세요"
+                    placeholder={t.emailHint}
                     aria-invalid={badEmail}
                     onChange={(e) => { setEmail(e.target.value) }}
                   />
-                  {badEmail && <span className={css.fieldError} role="alert">메일 주소 모양이 아닙니다</span>}
+                  {badEmail && <span className={css.fieldError} role="alert">{t.emailBad}</span>}
                 </label>
 
                 {/* ⚠️ 누르기 전에 같은 화면에서 늘 보인다 — 늦는 까닭과 메일을 받는 까닭을 같이 말한다 */}
                 <p className={css.notice}>
-                  만든 사람이 대학원생이라 확인과 수정이 늦을 수 있습니다. 메일을 남기시면 고친 뒤 알려 드립니다.
+                  {t.slow}
                 </p>
 
                 {phase === 'fail' && (
                   <p className={css.fail}>
-                    못 보냈습니다. 잠시 뒤에 다시 눌러 보세요. 인터넷이 끊겨 있어도 게임은
-                    그대로 됩니다.
+                    {t.failed}
                   </p>
                 )}
               </div>
 
               {/* ⚠️ 접지 않는다 — 첫 화면이 「서버로 안 간다」를 약속한 게임이다 */}
               <div className={css.promise}>
-                <h3 className={css.promiseHead}>함께 가는 것</h3>
+                <h3 className={css.promiseHead}>{t.goes}</h3>
                 <dl className={css.table}>
-                  <dt className={css.cellHead}>적으신 글</dt>
-                  <dd className={css.cellValue}>제목과 내용</dd>
-                  <dt className={css.cellHead}>적으신 메일</dt>
-                  <dd className={css.cellValue}>적은 경우만</dd>
+                  <dt className={css.cellHead}>{t.yourText}</dt>
+                  <dd className={css.cellValue}>{t.yourTextValue}</dd>
+                  <dt className={css.cellHead}>{t.yourMail}</dt>
+                  <dd className={css.cellValue}>{t.yourMailValue}</dd>
                   {machineRows.map((row) => (
-                    <Fragment key={row.label}>
-                      <dt className={css.cellHead}>{row.label}</dt>
+                    <Fragment key={row.key}>
+                      <dt className={css.cellHead}>{t[row.key]}</dt>
                       <dd className={css.cellValue}>{row.value}</dd>
                     </Fragment>
                   ))}
                 </dl>
-                <h3 className={css.promiseHead}>가지 않는 것</h3>
+                <h3 className={css.promiseHead}>{t.stays}</h3>
                 <p className={css.never}>
-                  롬에서 나온 것은 보내지 않습니다. 설치본과 리포트, 파일 이름도 마찬가지입니다.
+                  {t.staysBody}
                 </p>
               </div>
             </div>
 
             <div className={win.foot}>
-              <span className={win.hint}><KeyHints text={BUG_HINT} /></span>
+              <span className={win.hint}><KeyHints text={t.keys} /></span>
               <button
                 type="button"
                 className={win.plain}
                 onClick={onClose}
                 disabled={phase === 'sending'}
               >
-                그만두기
+                {t.cancel}
               </button>
               <button type="submit" className={win.primary} disabled={!ready}>
-                {phase === 'sending' ? '보내는 중…' : '보내기'}
+                {phase === 'sending' ? t.sending : t.send}
               </button>
             </div>
           </form>

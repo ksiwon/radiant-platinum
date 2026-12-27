@@ -12,7 +12,8 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, statSync, openSync, readSync, closeSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { bytesSource, narcCount, openNds, readHeader, type ByteSource } from './nds'
-import { explain, STEP_LABEL, SUPPORTED, validatePlatinum, type Validation } from './validate'
+import { explain, romFaultSaid, SUPPORTED, validatePlatinum, type Validation } from './validate'
+import { installKo } from '../../front/words/install'
 import { withRom, romPath } from '../../data/romData.testkit'
 
 // ── 가짜 롬 ──────────────────────────────────────────────────────────────────
@@ -118,17 +119,16 @@ describe('가짜 롬 — 거절해야 하는 것들', () => {
   })
 
   it('진행 줄의 단계마다 사람 이름이 있다', async () => {
-    const steps: string[] = []
+    const steps: (keyof typeof installKo.rom.step)[] = []
     await validatePlatinum(fakeRom({ gameCode: 'CPUF' }), (s) => { steps.push(s) })
     expect(steps.length).toBeGreaterThan(1)
-    for (const s of steps) expect(STEP_LABEL[s as keyof typeof STEP_LABEL], s).toMatch(/확인$/)
+    for (const s of steps) expect(installKo.rom.step[s], s).toMatch(/확인$/)
   })
 
   it('파일·표본에서 걸리면 계약 판 번호 대신 사람 말을 한다', () => {
-    const v: Validation = {
-      ok: false, step: 'samples',
-      why: '게임 데이터 일부의 개수가 맞지 않습니다.', detail: '/a.narc — 1개 · 필요 2개',
-    }
+    const fault = { kind: 'sampleCount', path: '/a.narc', got: 1, need: 2 } as const
+    const v: Extract<Validation, { ok: false }> = { ok: false, step: 'samples', fault, ...romFaultSaid(fault) }
+    expect(v.detail).toContain('/a.narc')
     expect(explain(v)).toBe('게임 데이터 일부의 개수가 맞지 않습니다. 이 앱이 지원하는 판의 파일과 다릅니다.')
     expect(explain({ ...v, step: 'files' })).not.toMatch(/계약|\d+판/)
   })

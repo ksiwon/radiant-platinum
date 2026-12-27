@@ -5,6 +5,8 @@
 //
 // 지어낸 수치가 없다: 글 머무름 30프레임(`WaitButtonABTime 30`)에 `BATTLE_PACE`를 곱한 값, 롬 뱅크 368의 835번 물음,
 // 롬 이름(팽도리 · 찌르꼬 · 롱스톤 · 강석 · 물대포)이다.
+import { useFrontWords } from '../../front/frontLocale'
+import { titleKo } from '../../front/words/title'
 import { Fragment, useEffect, useState } from 'react'
 import { useAssetImage } from '../../data/providers/useAssetUrl'
 import {
@@ -248,10 +250,12 @@ function VerifySample(
 
 /** 처음부터: 하는 일 세 걸음 */
 function ResetSample({ language }: { language: Language }) {
+  // 타이틀에 실제로 보이는 이름 (`resetText`)
+  const { restore } = useFrontWords('title', titleKo)
   const steps = pickLang(language,
-    ['세이브 파일로 받는다', '「백업에서 되찾기」에 한 벌 남긴다', '지우고 타이틀로 간다'],
-    ['Save it as a file', 'Keep a copy under 「백업에서 되찾기」', 'Erase it and go to the title'],
-    ['セーブファイルとして保存する', '「백업에서 되찾기」に一つ残す', '消してタイトルへ戻る'],
+    ['세이브 파일로 받는다', `「${restore}」에 한 벌 남긴다`, '지우고 타이틀로 간다'],
+    ['Save it as a file', `Keep a copy under “${restore}”`, 'Erase it and go to the title'],
+    ['セーブファイルとして保存する', `「${restore}」に一つ残す`, '消してタイトルへ戻る'],
   )
   return <ol className={own.steps}>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
 }

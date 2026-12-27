@@ -74,7 +74,7 @@ let browserChecked = false
 try {
   const { chromium } = await import('playwright')
   const browser = await chromium.launch()
-  const page = await browser.newPage()
+  const page = await browser.newPage({ locale: 'ko-KR' })
   const outside = []
   page.on('request', (r) => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) outside.push(r.url()) })
   const failed = []
@@ -90,7 +90,9 @@ try {
 } catch (e) {
   notes.push(`playwright로 못 열었다 (${e.message.split('\n')[0]}) — 요청 검사는 약한 갈래로 갔다`)
   const html = await (await fetch(base)).text()
-  for (const m of html.matchAll(/(?:src|href)=["'](https?:\/\/[^"']+)/g)) {
+  // 누르면 가는 링크와 대표 주소는 요청이 아니다 — 받아 오는 것(src · 스타일시트 · 아이콘)만 본다
+  const fetched = html.replace(/<a\b[^>]*>|<link\s+rel=["']canonical["'][^>]*>/gi, '')
+  for (const m of fetched.matchAll(/(?:src|href)=["'](https?:\/\/[^"']+)/g)) {
     if (!m[1].startsWith(origin)) problems.push(`index.html이 바깥을 가리킨다: ${m[1]}`)
   }
 }

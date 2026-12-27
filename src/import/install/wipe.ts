@@ -16,9 +16,12 @@
 // 세어서 돌려주고, 부르는 쪽이 그것을 화면에 적는다.
 import { OPFS_ROOT } from '../../data/providers/packStore'
 import {
-  LEGACY_OPTIONS_KEY, LEGACY_REPORT_DB, OPTIONS_KEY, REPORT_DB, SOURCES_DB,
+  FRONT_LOCALE_KEY, INSTALL_MARK_KEY, LEGACY_OPTIONS_KEY, LEGACY_REPORT_DB, OPTIONS_KEY, PERSIST_ASKED_KEY,
+  REPORT_DB, SOURCES_DB,
 } from '../../state/storageNames'
-import { canWrite, NOT_WRITER_WHY } from '../../state/writerLock'
+import { canWrite, refusalWhy } from '../../state/writerLock'
+import { frontWords } from '../../front/frontLocale'
+import { installKo } from '../../front/words/install'
 
 interface WipeReport {
   /** OPFS 나무를 지웠는가 (애초에 없었으면 지운 것으로 친다) */
@@ -78,7 +81,7 @@ export async function wipeSiteData(): Promise<WipeReport> {
 
   // ⚠️ **다른 탭이 저장소를 쥐고 있으면 아무것도 안 지운다** — 이 함수는 리포트 칸(IndexedDB)과 세이브 폴더(OPFS)를 통째로
   // 지우므로, 읽기 전용 탭이 하면 쓰는 탭의 진행이 날아간다 (`state/writerLock`). 못 지운 것으로 돌려 화면이 그대로 적는다
-  if (!canWrite()) { out.failed.push(NOT_WRITER_WHY); return out }
+  if (!canWrite()) { out.failed.push(refusalWhy()); return out }
 
   // ① OPFS — 에셋·세이브 폴더·저널·매니페스트가 다 이 아래다
   try {
@@ -102,7 +105,7 @@ export async function wipeSiteData(): Promise<WipeReport> {
     for (const name of await caches.keys()) {
       if (await caches.delete(name)) out.caches.push(name)
     }
-  } catch { out.failed.push('캐시') }
+  } catch { out.failed.push(frontWords('install', installKo).wiped.cache) }
   try {
     const regs = await navigator.serviceWorker.getRegistrations()
     for (const reg of regs) if (await reg.unregister()) out.workers += 1
@@ -110,27 +113,29 @@ export async function wipeSiteData(): Promise<WipeReport> {
 
   // ④ 설정 — 글자 속도·시점처럼 사소하지만 "깨끗이"의 일부다
   try {
-    for (const key of [OPTIONS_KEY, LEGACY_OPTIONS_KEY]) {
+    for (const key of [
+      OPTIONS_KEY, LEGACY_OPTIONS_KEY, FRONT_LOCALE_KEY, INSTALL_MARK_KEY, PERSIST_ASKED_KEY,
+    ]) {
       if (localStorage.getItem(key) !== null) {
         localStorage.removeItem(key)
         out.keys.push(key)
       }
     }
-  } catch { out.failed.push('설정') }
+  } catch { out.failed.push(frontWords('install', installKo).wiped.settings) }
 
   return out
 }
 
 /** 화면에 적을 한 줄. 무엇을 지웠는지 세어서 말한다 */
 export function describeWipe(got: WipeReport): string {
+  const t = frontWords('install', installKo).wiped
   const parts = [
-    got.opfs ? '에셋과 설치 기록' : null,
-    got.databases.length > 0 ? `리포트 ${String(got.databases.length)}벌` : null,
-    got.caches.length > 0 ? `캐시 ${String(got.caches.length)}개` : null,
-    got.workers > 0 ? `워커 ${String(got.workers)}개` : null,
-    got.keys.length > 0 ? '설정' : null,
+    got.opfs ? t.assets : null,
+    got.databases.length > 0 ? t.reports(got.databases.length) : null,
+    got.caches.length > 0 ? t.caches(got.caches.length) : null,
+    got.workers > 0 ? t.workers(got.workers) : null,
+    got.keys.length > 0 ? t.settings : null,
   ].filter((s): s is string => s !== null)
-  const done = parts.length > 0 ? `${parts.join(' · ')}을 지웠습니다` : '지울 것이 없었습니다'
-  if (got.failed.length === 0) return done
-  return `${done}. 못 지운 것: ${got.failed.join(' · ')}`
+  const done = parts.length > 0 ? t.done(parts.join(' · ')) : t.nothing
+  return got.failed.length === 0 ? done : t.failed(done, got.failed.join(' · '))
 }

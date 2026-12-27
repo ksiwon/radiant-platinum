@@ -8,9 +8,11 @@
 //
 // 가르는 열쇠는 `DOMException.name`이다. 메시지는 브라우저와 언어마다 다르지만
 // 이름은 표준이 정한다.
+import { frontWords } from '../../front/frontLocale'
+import { installKo } from '../../front/words/install'
 import { formatBytes } from '../install/storage'
 
-export interface ExplainedError {
+interface ExplainedError {
   /** 화면에 보이는 한 문장. 합니다체다 */
   text: string
   /** 원문. 접힌 「자세히」에만 둔다 */
@@ -40,43 +42,24 @@ export function explainInstallError(
     space?: { need: number; free: number }
     during?: 'install' | 'read'
   } = {},
+  t: typeof installKo.error = frontWords('install', installKo).error,
 ): ExplainedError {
   const raw = rawOf(e)
+  const install = during === 'install'
   switch (nameOf(e)) {
-    case 'QuotaExceededError': {
-      const short = space && space.need > space.free
-        ? ` (${formatBytes(space.need - space.free)}가 더 필요합니다)`
-        : ''
+    case 'QuotaExceededError':
       return {
-        text: `저장 공간이 모자라 멈췄습니다${short}. 끝난 것은 남아 있습니다. `
-          + '디스크를 비운 뒤 다시 누르면 이어서 합니다.',
+        text: space && space.need > space.free ? t.quotaShort(formatBytes(space.need - space.free)) : t.quota,
         raw,
       }
-    }
     // 고른 파일·폴더를 브라우저가 더 못 읽는다 — 옮겨졌거나, 권한이 풀렸거나,
     // 창을 닫았다 열어 손잡이가 낡았다. 할 일은 하나다: 다시 고른다
     case 'NotAllowedError':
     case 'SecurityError':
     case 'NotReadableError':
-    case 'NotFoundError':
-      return {
-        text: '브라우저가 고른 파일이나 폴더를 더 읽지 못합니다. 파일과 폴더를 다시 골라 주세요.',
-        raw,
-      }
+    case 'NotFoundError': return { text: t.unreadable, raw }
     // 변환 스레드가 끊겼다 (`worker/client.ts`의 `WorkerFailed('Terminated')`)
-    case 'Terminated':
-      return {
-        text: during === 'install'
-          ? '변환 작업이 멈췄습니다. 탭을 새로 고친 뒤 다시 누르면 끝난 데부터 이어서 합니다.'
-          : '변환 작업이 멈췄습니다. 탭을 새로 고친 뒤 다시 골라 주세요.',
-        raw,
-      }
-    default:
-      return {
-        text: during === 'install'
-          ? '알 수 없는 문제로 멈췄습니다. 다시 누르면 끝난 것은 건너뛰고 이어서 합니다.'
-          : '파일을 읽다가 알 수 없는 문제로 멈췄습니다. 다시 골라 주세요.',
-        raw,
-      }
+    case 'Terminated': return { text: install ? t.stoppedInstall : t.stoppedRead, raw }
+    default: return { text: install ? t.unknownInstall : t.unknownRead, raw }
   }
 }

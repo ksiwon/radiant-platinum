@@ -25,7 +25,7 @@ import { SaveInfo } from './SaveInfo'
 import * as pop from '../common/choiceMenu.css'
 import * as own from './saveScreen.css'
 import { menuUiText } from './menuUiText'
-import { NOT_WRITER_WHY, STALE_TAB_WHY } from '../../state/writerLock'
+import { isRefusal } from '../../state/writerLock'
 import { readSaveTimes } from '../../state/report'
 
 type Phase = 'ask' | 'overwrite' | 'writing' | 'done' | 'failed'
@@ -183,7 +183,7 @@ type FailedWhy = 'quota' | 'otherTab' | 'unknown'
  */
 export function failedWhyKind(why: string): FailedWhy {
   if (/quota/i.test(why)) return 'quota'
-  if (why.includes(NOT_WRITER_WHY) || why.includes(STALE_TAB_WHY)) return 'otherTab'
+  if (isRefusal(why)) return 'otherTab'
   return 'unknown'
 }
 

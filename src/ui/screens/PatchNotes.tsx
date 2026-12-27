@@ -17,6 +17,9 @@ import { clampCursor, useMenuKeys } from '../menu/useMenuKeys'
 import { vars } from '../theme/contract.css'
 import { KIND_NAME, NOTES } from './patchLog'
 import { markPatchSeen, unreadPatch } from './patchSeen'
+import { useFrontWords } from '../../front/frontLocale'
+import { moreKo } from '../../front/words/more'
+import { frontShell } from '../theme/frontShell.css'
 import * as win from './appWindow.css'
 import * as css from './patchNotes.css'
 
@@ -35,6 +38,7 @@ export function kindCounts(items: readonly { kind: keyof typeof KIND_NAME }[]): 
 const SCROLL_STEP = 56
 
 export function PatchNotes({ onClose }: Props) {
+  const t = useFrontWords('more', moreKo)
   // 열기 전에 안 본 판이 있었나 — `markPatchSeen`이 곧 지우므로 한 번만 읽는다
   const [fresh] = useState(unreadPatch)
   const [at, setAt] = useState(0)
@@ -57,24 +61,25 @@ export function PatchNotes({ onClose }: Props) {
 
   return (
     // 창 바깥을 누르면 닫힌다. 창 안에서 시작한 클릭은 여기까지 안 온다
-    <div className={win.over} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className={`${win.over} ${frontShell}`} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div
         className={win.window_}
         style={{ ['--w' as string]: `${String(css.WIDTH)}px`, ['--h' as string]: `${String(css.HEIGHT)}px` }}
       >
         <div className={win.head}>
-          <h2 className={win.title}>패치노트</h2>
-          <span className={win.note}>무엇이 언제 바뀌었는지 적어 둡니다.</span>
+          <h2 className={win.title}>{t.patch}</h2>
+          <span className={win.note}>{t.patchNote}</span>
         </div>
         <div className={css.tabs}>
           <PageTabs
-            label="판"
+            label={t.versions}
             pages={NOTES.map((n, i) => ({ key: n.v, label: n.v, ...(i === 0 && fresh ? { mark: vars.pick.edge } : {}) }))}
             at={at}
             onPick={setAt}
           />
         </div>
-        <div className={css.split}>
+        {/* 본문은 한국어 한 벌이다 — 영어 · 일본어 화면에서도 한국어 줄바꿈과 글꼴로 읽힌다 */}
+        <div className={css.split} lang="ko">
           <div className={css.hero}>
             <h3 className={css.version}>{note.v}</h3>
             <span className={css.date}>{note.date}</span>
@@ -100,8 +105,8 @@ export function PatchNotes({ onClose }: Props) {
           </div>
         </div>
         <div className={win.foot}>
-          <span className={win.hint}><KeyHints text="←→ 판 고르기 · X · Esc 닫기" /></span>
-          <button type="button" className={win.plain} onClick={onClose}>돌아가기</button>
+          <span className={win.hint}><KeyHints text={t.patchKeys} /></span>
+          <button type="button" className={win.plain} onClick={onClose}>{t.back}</button>
         </div>
       </div>
     </div>

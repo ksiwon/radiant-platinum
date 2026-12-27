@@ -7,7 +7,8 @@ import {
   ASSET_FORMAT, GROUP_FORMAT, MIGRATIONS, groupFormat, migrationFor, needsSource, planAssets,
 } from './assetFormat'
 import { CONTRACT_VERSION, InstallManifestSchema } from './manifestSchema'
-import { installReady, runInstall, INSTALL_FILE, type InstallStores } from './installer'
+import { runInstall, type InstallStores } from './installer'
+import { installReady, INSTALL_FILE } from './installRecord'
 import { memoryPackStore } from '../../data/providers/packStore'
 import { REQUIRED_GROUPS } from './required'
 import { GROUPS } from '../platinum/convert'

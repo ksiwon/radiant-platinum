@@ -15,7 +15,7 @@ import { fieldScripts } from '../../engine/script/field'
 import { FLAG_HAS_POKEDEX } from '../../engine/script/vars'
 import { dexSet } from '../../engine/pokemon/dex'
 import { useSaveStore } from '../../state/saveStore'
-import { NOT_WRITER_WHY, STALE_TAB_WHY } from '../../state/writerLock'
+import { saveKo } from '../../front/words/save'
 import { MENU_UI_TEXT } from './menuUiText'
 
 const {
@@ -207,10 +207,10 @@ describe('못 쓴 까닭', () => {
   })
 
   it('다른 탭 — 읽기 전용 탭과 옛 판 탭의 거절 문장', () => {
-    expect(failedWhyKind(NOT_WRITER_WHY)).toBe('otherTab')
-    expect(failedWhyKind(STALE_TAB_WHY)).toBe('otherTab')
+    expect(failedWhyKind(saveKo.otherTab)).toBe('otherTab')
+    expect(failedWhyKind(saveKo.staleTab)).toBe('otherTab')
     // 던져진 오류로 왔을 때는 이름이 앞에 붙는다
-    expect(failedWhyKind(`Error ${STALE_TAB_WHY}`)).toBe('otherTab')
+    expect(failedWhyKind(`Error ${saveKo.staleTab}`)).toBe('otherTab')
   })
 
   it('그 밖 — 스키마 위반 · 되읽기 불일치 · 빈 원문은 한 줄로 뭉친다', () => {

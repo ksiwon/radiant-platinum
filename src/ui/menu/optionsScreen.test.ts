@@ -11,17 +11,23 @@ vi.mock('../../import/install/groupLabels', () => ({
   groupLabel: (id: string, lang = 'ko') => `<${lang}:${id}>`,
 }))
 
+const { titleKo } = await import('../../front/words/title')
+const { en } = await import('../../front/words/en')
+const { ja } = await import('../../front/words/ja')
 const { optionsFoot, resetText, verifyNote } = await import('./OptionsScreen')
 
 const LANGS = [0, 1, 2] as const
 
 describe('「처음부터」의 설명', () => {
-  it('세 언어 모두 타이틀 단추 이름을 글자 그대로 가리킨다', () => {
+  it('세 언어 모두 타이틀에 실제로 보이는 단추 이름을 글자 그대로 가리킨다', () => {
+    // 타이틀의 언어는 게임 글의 언어와 따로다 — 아홉 짝이 다 있을 수 있다
     for (const lang of LANGS) {
-      const { help, prompt } = resetText(lang)
-      // 타이틀 단추(`TitleScreen`의 label)는 한국어 한 벌이다
-      expect(help).toContain('「백업에서 되찾기」')
-      expect(prompt).toContain('「백업에서 되찾기」')
+      for (const { restore } of [titleKo, en.title, ja.title]) {
+        const { help, prompt } = resetText(lang, restore)
+        const named = lang === 1 ? `“${restore}”` : `「${restore}」`
+        expect(help).toContain(named)
+        expect(prompt).toContain(named)
+      }
     }
   })
 
@@ -70,9 +76,11 @@ describe('「에셋 확인」의 결과', () => {
 
   it('깨진 것이 있으면 타이틀의 고칠 단추를 글자 그대로 가리킨다', () => {
     for (const lang of LANGS) {
-      const got = verifyNote(broken(1, ['rooms']), lang)
-      expect(got.warn).toBe(true)
-      expect(got.text).toContain('「어긋난 에셋 다시 만들기」')
+      for (const { repair } of [titleKo, en.title, ja.title]) {
+        const got = verifyNote(broken(1, ['rooms']), lang, repair)
+        expect(got.warn).toBe(true)
+        expect(got.text).toContain(lang === 1 ? `“${repair}”` : `「${repair}」`)
+      }
     }
   })
 

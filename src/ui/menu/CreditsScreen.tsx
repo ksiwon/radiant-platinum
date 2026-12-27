@@ -111,7 +111,7 @@ export const MAKER_TEXT: Record<DataLocale, MakerText> = {
     notice: [
       'This is an unofficial, unaffiliated fan project.',
       'All related trademarks and works belong to their respective owners.',
-      'Using game files you own, free and non-commercially, does not mean the rights holders have given permission.',
+      'Using game files you own, for free and not for profit, does not mean the rights holders have given permission.',
     ],
   },
   ja: {

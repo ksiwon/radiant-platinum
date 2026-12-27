@@ -12,14 +12,16 @@
 //   ④ partial·invalid·미지원이 각각 다른 이유로 갈린다
 //   ⑤ 설치 직후 갈아 끼운 것이 다시 켜도 복구된다
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { bootDetail } from '../import/ui/bootDetail'
 import { boot, activateInstall, type BootEnv } from './boot'
 import { assets, setAssetProvider } from '../data/providers/assetProvider'
 import { memoryPackStore, type WritablePackStore } from '../data/providers/packStore'
 import { contentContract, setContentContract } from '../state/save/contract'
 import { availableLanguages, LANGUAGES } from '../state/optionsStore'
 import {
-  CONTRACT_VERSION, INSTALL_FILE, runInstall, type InstallStores,
+  CONTRACT_VERSION, runInstall, type InstallStores,
 } from '../import/install/installer'
+import { INSTALL_FILE } from '../import/install/installRecord'
 import { REQUIRED_GROUPS } from '../import/install/required'
 import type { GroupSpec } from '../import/platinum/convert'
 
@@ -172,9 +174,29 @@ describe('공개판 + 설치본 없음', () => {
     const state = await boot(prod(s.root, s.assets))
     // 그룹은 id(`monVariants`)가 아니라 사람 이름으로 적는다
     expect(state).toEqual({
-      kind: 'install', reason: 'outdated', detail: '새로 생긴 1가지만 더 만들면 됩니다: 이로치·암컷 모습',
+      kind: 'install', reason: 'outdated', detail: { key: 'added', groups: ['monVariants'] },
     })
+    expect(bootDetail({ key: 'added', groups: ['monVariants'] })).toBe('새로 생긴 1가지만 더 만들면 됩니다: 이로치·암컷 모습')
     expect(assets().kind).toBe('absent')
+  })
+
+  // 브라우저가 공간을 비우며 OPFS를 통째로 지우면 설치 기록도 같이 없어진다. 처음 온 사람과 같은 말을 하면
+  // 「지난번에 설치했는데 왜 또」가 된다
+  it('⚠️ 설치한 표시만 남고 설치본이 없으면 gone이다 — 처음 온 사람(none)과 구별한다', async () => {
+    const env = prod(memoryPackStore())
+    expect(await boot({ ...env, installedOn: () => '2026-12-01' })).toEqual({
+      kind: 'install', reason: 'gone', detail: { key: 'gone', at: '2026-12-01' },
+    })
+    expect(bootDetail({ key: 'gone', at: '2026-12-01' })).toBe('이 브라우저에 설치한 날: 2026-12-01')
+    // 표시도 없다 (사이트 데이터를 통째로 지웠거나, 저장소가 막혔거나, 정말 처음이다)
+    expect(await boot({ ...env, installedOn: () => null })).toEqual({ kind: 'install', reason: 'none' })
+  })
+
+  it('표시가 있어도 설치본이 있으면 그 사정을 말한다', async () => {
+    const root = memoryPackStore()
+    await root.write(INSTALL_FILE, enc.encode('{ 반쯤 쓰다 만'))
+    const state = await boot({ ...prod(root), installedOn: () => '2026-12-01' })
+    expect(state.kind === 'install' && state.reason).toBe('invalid')
   })
 
   it('기록이 깨졌으면 invalid다 — none과 구별한다', async () => {
@@ -185,7 +207,7 @@ describe('공개판 + 설치본 없음', () => {
     if (state.kind !== 'install') return
     expect(state.reason).toBe('invalid')
     // 화면 문장은 사람 말이고, 검사기가 준 원문은 따로 든다
-    expect(state.detail).toContain('다시 설치합니다')
+    expect(bootDetail(state.detail!)).toContain('다시 설치합니다')
     expect(state.raw).toContain('install.json')
   })
 
@@ -219,8 +241,8 @@ describe('공개판 + 설치본 없음', () => {
     const state = await boot(prod(s.root, s.assets))
     expect(state.kind === 'install' && state.reason).toBe('partial')
     if (state.kind !== 'install') return
-    expect(state.detail).toBe('지난번 설치가 중간에 멈췄습니다.')
-    expect(state.detail).not.toMatch(/[a-z]{4,}/)
+    expect(bootDetail(state.detail!)).toBe('지난번 설치가 중간에 멈췄습니다.')
+    expect(bootDetail(state.detail!)).not.toMatch(/[a-z]{4,}/)
     expect(state.raw).toBe('state: installing')
   })
 
@@ -239,7 +261,7 @@ describe('공개판 + 설치본 없음', () => {
     })
     expect(state.kind === 'install' && state.reason).toBe('unsupported')
     if (state.kind !== 'install') return
-    expect(state.detail).toContain('일반 창')
+    expect(bootDetail(state.detail!)).toContain('일반 창')
     expect(state.raw).toBe('SecurityError: denied')
     expect(assets().kind).toBe('absent')
     expect(fetched).toEqual([])
@@ -264,7 +286,7 @@ describe('설치 직후', () => {
 
     // 설치가 끝났다
     const s = await installed('ko')
-    const { installReady } = await import('../import/install/installer')
+    const { installReady } = await import('../import/install/installRecord')
     const manifest = (await installReady(s.root))!
     activateInstall(manifest, s.assets)
 

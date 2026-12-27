@@ -22,6 +22,8 @@
 // ⚠️ **파일 목록과 지문을 서버로 보내지 않는다** (COPYRIGHT.md §2). 판정은 전부
 // 여기서 끝나고, 화면에 남는 것은 찾은 상대 경로와 그룹별 있음/없음이다.
 
+import { installKo } from '../../front/words/install'
+
 /** 폴더 하나를 읽는 길. 핸들이든 `webkitdirectory`든 이 모양으로 감싼다 */
 export interface DirEntry {
   /** 고른 폴더 기준 상대 경로 (POSIX) */
@@ -79,7 +81,34 @@ export type BdspScan =
       /** 찾았다면 어디서 찾았는지. 화면이 이걸 보여 준다 */
       root?: string
       groups?: GroupState[]
+      /** 모자란 표본 종을 적을 때의 종마다 번들 수 */
+      samples?: Record<string, number>
     }
+
+/** 한 종에 여러 벌(프리팹 · 메시 · 텍스처)이 있어야 한다. 모자란 종만 */
+const thinSamples = (samples: Record<string, number> = {}): [string, number][] =>
+  Object.entries(samples).filter(([, n]) => n < 2)
+
+/**
+ * 못 받는 까닭을 화면 문장으로. 훑기는 Worker에서 돌아 화면의 언어를 모르므로, 결과가 든 값으로 화면이 제 언어의
+ * 문장을 만든다. 결과의 `why`는 같은 값으로 만든 한국어다
+ */
+export function dirFaultSaid(
+  got: Pick<Extract<BdspScan, { ok: false }>, 'reason' | 'groups' | 'samples'>,
+  t: typeof installKo.dir = installKo.dir,
+): string {
+  const { groups = [] } = got
+  switch (got.reason) {
+    case 'no-root': return t.noRoot
+    case 'missing-groups': {
+      const gone = groups.filter((g) => !g.index)
+      return t.missing(gone.length, gone.map((g) => `${g.name}.bin`).join(' · '))
+    }
+    case 'empty-groups': return t.empty(groups.filter((g) => g.bundles === 0).map((g) => g.name).join(', '))
+    case 'no-samples':
+      return t.thin(thinSamples(got.samples).map(([s, n]) => `${s}:${String(n)}`).join(' · '))
+  }
+}
 
 const ASSET_ASSISTANT = 'assetassistant'
 
@@ -135,9 +164,7 @@ export async function scanBdsp(dir: DirSource): Promise<BdspScan> {
   if (root === null) {
     return {
       ok: false, reason: 'no-root',
-      why: '이 폴더 아래에서 AssetAssistant를 못 찾았습니다. '
-        + '이미 추출된 지원 폴더가 필요합니다. '
-        + 'AssetAssistant 폴더 자체를 골라도 되고, 그 위 아무 폴더를 골라도 됩니다.',
+      why: dirFaultSaid({ reason: 'no-root' }),
     }
   }
 
@@ -158,8 +185,7 @@ export async function scanBdsp(dir: DirSource): Promise<BdspScan> {
   if (noIndex.length > 0) {
     return {
       ok: false, reason: 'missing-groups', root, groups,
-      why: `필요한 묶음이 ${String(noIndex.length)}개 없습니다 — `
-        + noIndex.map((g) => `${g.name}.bin`).join(' · '),
+      why: dirFaultSaid({ reason: 'missing-groups', groups }),
     }
   }
 
@@ -169,8 +195,7 @@ export async function scanBdsp(dir: DirSource): Promise<BdspScan> {
   if (empty.length > 0) {
     return {
       ok: false, reason: 'empty-groups', root, groups,
-      why: `색인은 있는데 번들이 없는 묶음이 있습니다: ${empty.map((g) => g.name).join(', ')}. `
-        + '추출이 중간에 끊겼을 수 있습니다.',
+      why: dirFaultSaid({ reason: 'empty-groups', groups }),
     }
   }
 
@@ -179,12 +204,10 @@ export async function scanBdsp(dir: DirSource): Promise<BdspScan> {
   for (const species of SAMPLE_SPECIES) {
     samples[species] = inside.filter((e) => e.path.includes(species)).length
   }
-  const thin = Object.entries(samples).filter(([, n]) => n < 2)
-  if (thin.length > 0) {
+  if (thinSamples(samples).length > 0) {
     return {
-      ok: false, reason: 'no-samples', root, groups,
-      why: `표본 종의 번들이 모자랍니다 — ${thin.map(([s, n]) => `${s}:${String(n)}`).join(' · ')}. `
-        + '포켓몬 번들이 빠진 추출로 보입니다.',
+      ok: false, reason: 'no-samples', root, groups, samples,
+      why: dirFaultSaid({ reason: 'no-samples', samples }),
     }
   }
 
