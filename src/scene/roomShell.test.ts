@@ -12,6 +12,8 @@ import {
 import {
   CEIL_GLOW, DECAL_LIFT, isBlackCover, isCeiling, isFloorDecal, isLightShaft, isSmoke, LIGHT_SHAFT, shellRoom, SMOKE_OPACITY,
 } from './roomShell'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
+import { liveMotionMaterials } from './bdspMotion'
 import { withModels } from '../data/romData.testkit'
 import { splitEliteFourDoors } from './BdspRoom'
 import { DOOR_OPEN } from './roomWalls'
@@ -324,6 +326,25 @@ withModels(...[...new Set(['c01r0101', 'c07r0201', 'c08gym0101', 'c10r0101', 'c0
     expect(sm).not.toBeNull()
     expect([sm!.transparent, sm!.depthWrite, sm!.opacity, sm!.side]).toEqual([true, false, SMOKE_OPACITY, DoubleSide])
     expect(sm!.alphaMap).toBe(sm!.map)
+  })
+
+  // 게임은 `liveMotionMaterials`를 먼저 부른다(`BdspRoom`) — 그 뒤의 연기는 `MeshStandardMaterial`이 아니라 노드 재질이다.
+  // 위 시험은 갈아 끼우기 전 재질만 봐서, 노드 재질을 건너뛰어 선단 체육관이 회색 덩이로 덮여도 지나갔다
+  it.each(['c03gym0101', 'c05gym0102', 'c05gym0113', 'c09gym0101'])('%s — 움직이는 재질로 바뀐 뒤에도 연기는 옅다', (name) => {
+    const gym = loadRoom(name)
+    // 굽는 쪽이 `extras`에 적은 흐름 — `loadRoom`은 `extras`를 안 옮긴다
+    gym.traverse((o) => { if (o instanceof Mesh) for (const m of matsOf(o)) if (isSmoke(m)) m.userData.texVel = [0.1, -0.05] })
+    liveMotionMaterials(gym)
+    shellRoom(gym, [])
+    const smoke = new Set<Material>()
+    gym.traverse((o) => { if (o instanceof Mesh) for (const m of matsOf(o)) if (isSmoke(m)) smoke.add(m) })
+    expect(smoke.size).toBeGreaterThan(0)
+    for (const m of smoke) {
+      expect(m).toBeInstanceOf(MeshStandardNodeMaterial)
+      const n = m as MeshStandardNodeMaterial
+      expect([n.transparent, n.depthWrite, n.opacity, n.side]).toEqual([true, false, SMOKE_OPACITY, DoubleSide])
+      expect(n.opacityNode, '농도가 그림을 안 따라간다').not.toBeNull()
+    }
   })
 
   it('3인칭 — 바닥 남쪽 끝 너머 문빛 · 문턱은 숨길 목록에 든다', () => {

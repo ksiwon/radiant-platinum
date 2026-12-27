@@ -12,6 +12,7 @@ import {
   AdditiveBlending, Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Vector3, type Material, type Object3D,
 } from 'three'
+import type { Node } from 'three/webgpu'
 import { DOOR_OPEN } from './roomWalls'
 
 /** 빛 줄기의 세기 — 더해지는 빛이라 1이면 바닥이 하얗게 탄다. 0.35에서 낮 실내의 줄기가 사람 모양 흰 덩이로 읽혔다 */
@@ -63,8 +64,30 @@ export const isLightShaft = (m: Material): boolean =>
 /** 바닥에 붙은 깔개 · 문 매트 · 마크(`…_Mat_01` · `…_Mark_01_B1F_01`). `TableMat`은 탁자보라 아니다 */
 export const isFloorDecal = (m: Material): boolean => /_(Mat|Mark)_\d/.test(m.name)
 
-/** 연고 체육관 안개 방의 연기 판 */
+/** 체육관 안개의 연기 판 — 무쇠 · 연고 · 선단 */
 export const isSmoke = (m: Material): boolean => /FieldSmoke/.test(m.name)
+
+/**
+ * 연기 재질을 안개로 — 그림의 밝기를 농도로 쓰고 전체를 `SMOKE_OPACITY`로 옅게 한다.
+ *
+ * ⚠️ **`instanceof MeshStandardMaterial`로 가르면 안 된다.** 연기는 그림이 흘러서(`texVel`) `liveMotionMaterials`가 먼저 노드 재질로
+ * 바꿔 놓는데, 노드 재질은 그 클래스를 안 물려받는다. 그 검사가 여기를 통째로 건너뛰게 해서 선단 체육관 바닥이 짙은 회색
+ * 덩이로 덮였다(걸을 수 있는 532칸 중 77칸에서 몸이 가렸다).
+ *
+ * 노드 재질의 `colorNode`는 이미 흐르는 그림 × (색, `opacity`)다. 그 밝기를 농도로 곱하면 농도도 그림과 같이 흐른다.
+ * `alphaMap`을 달면 농도가 제자리에 서고 `opacity`가 두 번 곱해진다
+ */
+function thinSmoke(m: Material): void {
+  m.transparent = true
+  m.depthWrite = false
+  m.alphaTest = 0
+  m.opacity = SMOKE_OPACITY
+  m.side = DoubleSide
+  const node = m as Material & { colorNode?: Node<'vec4'> | null, opacityNode?: unknown }
+  if (node.colorNode) node.opacityNode = node.colorNode.g
+  else if (m instanceof MeshStandardMaterial) m.alphaMap = m.map
+  m.needsUpdate = true
+}
 
 /**
  * **그림 없는 새까만 덮개.** BDSP는 벽 꼭대기 · 기둥 머리 · 승강기 지붕을 그림 없는 검정(`baseColorFactor` 0,0,0)으로 덮었다
@@ -321,16 +344,7 @@ function dressMaterials(root: Object3D): { shafts: Mesh[], ceilings: Mesh[] } {
       return
     }
     if (mats.some(isSmoke)) {
-      for (const m of mats) {
-        if (!(m instanceof MeshStandardMaterial)) continue
-        m.transparent = true
-        m.depthWrite = false
-        m.alphaMap = m.map
-        m.alphaTest = 0
-        m.opacity = SMOKE_OPACITY
-        m.side = DoubleSide
-        m.needsUpdate = true
-      }
+      for (const m of mats) thinSmoke(m)
       o.castShadow = false; o.receiveShadow = false; o.renderOrder = 9
       return
     }

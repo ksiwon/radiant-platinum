@@ -1397,14 +1397,23 @@ if (ACTS.has('3')) {
     }
     if (!cameCredits) throw new Error('전당에서 크레딧으로 안 넘어간다')
     const credits = Date.now() - t0
+    // ⚠️ **열린 순간에 찍지 않는다.** 크레딧은 원작대로 검정에서 시작하고, 글과 무대를 다 받을 때까지 시계가 0에 서 있다.
+    // 그때 찍으면 색이 1이나 45(「넘기기」 안내뿐)라 멀쩡한 화면이 떨어지거나, 빈 화면이 안내 덕에 붙는다(8번 중 4번이 45였다).
+    // 시계가 흐르고 검정이 다 걷힌 뒤에 잰다. 끝내 안 걷히면 그것이 고장이다
+    const lit = await page.waitForFunction(() => {
+      const v = globalThis.__credits?.clock.view()
+      return v !== undefined && v.tick > 0 && v.sceneDim === 0 && v.screenDim === 0
+    }, null, { timeout: 30_000, polling: 50 }).then(() => true, () => false)
+    if (!lit) throw new Error('크레딧의 시계가 안 흐르거나 시작 검정이 안 걷힌다')
+    await page.waitForTimeout(500)
     const png = await page.screenshot()
     const cpix = statsOf(png)
     mkdirSync(OUT, { recursive: true })
     writeFileSync(resolve(OUT, '99-credits.png'), png)
     // ⚠️ **크레딧에는 `looksFlat`을 안 쓴다.** 검은 바탕에 글이 흐르는 화면이라
     // 색 수가 원래 적다 — 장면용 자를 들이대면 **맞는 화면이 떨어진다**.
-    // 여기서 가릴 것은 「아무것도 안 그렸는가」 하나다
-    if (cpix.colors < 4) throw new Error(`크레딧이 통째로 비었다 (색 ${cpix.colors})`)
+    // 여기서 가릴 것은 「아무것도 안 그렸는가」 하나다. 안내만 선 빈 화면이 45, 무대와 글이 선 화면은 32번 재어 1445가 가장 적었다
+    if (cpix.colors < 200) throw new Error(`크레딧이 통째로 비었다 (색 ${cpix.colors})`)
 
     // 처음 깬 판에서도 Z 한 번에 3D 장면을 넘겨 「The End」로, 한 번 더(페이드인 뒤)에 만든 사람 화면으로, 한 번 더에 타이틀로 (PARITY §8.12)
     // — 타이틀은 통째로 다시 켜진다(`location.assign`)
